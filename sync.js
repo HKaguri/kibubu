@@ -79,7 +79,7 @@
   const NAMES = { henry: 'Henry', essie: 'Essie' };
   const compose = t => { const body = [t.note, t.story].filter(Boolean).join(' — '); const who = NAMES[t.by] || ''; return body + (body && who ? ' · ' : '') + who; };
   const sigL = t => JSON.stringify([t.d, t.type, t.cat, Math.round(+t.amt * 100) / 100, t.note || '', t.story || '', t.by || '']);
-  const st = LS.get('kibubu-cloud', {}); st.synced = st.synced || {}; st.setSynced = st.setSynced || {};
+  const st = LS.get('kibubu-cloud', {}); st.synced = st.synced || {}; st.setSynced = st.setSynced || {}; st.why = st.why || {};
   if (!st.url && CFG.syncUrl && !/PASTE/i.test(CFG.syncUrl)) st.url = CFG.syncUrl;
   const saveSt = () => LS.set('kibubu-cloud', st);
   let busy = false, again = false, timer = null; const listeners = [];
@@ -102,7 +102,7 @@
       const t = local[id], sg = sigL(t);
       if (st.synced[id] !== sg) { changes.push({ id, d: t.d, type: t.type, cat: t.cat, amt: +t.amt, note: t.note || '', story: t.story || '', by: t.by || '', byName: NAMES[t.by] || '', details: compose(t), at: t.at || 0 }); sent[id] = sg; }
     }
-    for (const id of Object.keys(st.synced)) if (!local[id]) changes.push({ id, del: true });
+    for (const id of Object.keys(st.synced)) if (!local[id]) changes.push({ id, del: true, reason: st.why[id] || '' });
     const settings = pendingSettings();
     const res = await call({ key: st.code, changes, settings });
     st.sheet = res.sheetUrl || st.sheet;
@@ -120,7 +120,7 @@
       if (server.has(id)) continue;
       if (st.synced[id] !== undefined && sigL(now[id]) === st.synced[id]) { await LocalDB.doc('tx/' + id).delete({ fromCloud: true }); pulled++; }   // deleted on the other phone or in the sheet
     }
-    for (const id of Object.keys(st.synced)) if (!server.has(id)) delete st.synced[id];
+    for (const id of Object.keys(st.synced)) if (!server.has(id)) { delete st.synced[id]; delete st.why[id]; }
     if (Array.isArray(res.settings)) {
       st.oldScript = false;
       const mine = LocalDB.all('settings');
@@ -146,7 +146,7 @@
   function buildChanges() {
     const local = LocalDB.all('tx'), changes = [];
     for (const id of Object.keys(local)) { const t = local[id]; if (st.synced[id] !== sigL(t)) changes.push({ id, d: t.d, type: t.type, cat: t.cat, amt: +t.amt, note: t.note || '', story: t.story || '', by: t.by || '', byName: NAMES[t.by] || '', details: compose(t), at: t.at || 0 }); }
-    for (const id of Object.keys(st.synced)) if (!local[id]) changes.push({ id, del: true });
+    for (const id of Object.keys(st.synced)) if (!local[id]) changes.push({ id, del: true, reason: st.why[id] || '' });
     return changes;
   }
   function publishPending() {
@@ -194,6 +194,7 @@
       if (st.oldScript && !n) return '';
       return nn + ' waiting to sync…';
     },
+    setDeleteReason(id, reason) { st.why[id] = String(reason || '').slice(0, 200); saveSt(); },
     setup(url, code) { st.url = (url || '').trim(); st.code = (code || '').trim(); st.err = null; saveSt(); notify(); this.soon(100); },
     soon(ms) { clearTimeout(timer); timer = setTimeout(() => this.sync(), ms == null ? 1200 : ms); notify(); },
     async sync() {

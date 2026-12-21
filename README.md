@@ -54,6 +54,35 @@ Version 8 shares Henry's budget changes and your photos between the phones. To d
 
 A new tab, **Kibubu Settings**, appears in the sheet after the next sync. Leave it as it is.
 
+## Double entry (Kibubu 10)
+- **Expenses** ask which account paid (for example M-Pesa Henry). Kibubu also logs a matching Savings line that takes the amount off that account.
+- **Income** asks which account received it. The matching line adds the amount to that account.
+- **Savings** entries ask which account the money came from (or went into, for a withdrawal).
+- Choose **No account** to skip the matching line. Kibubu remembers each person's last choice.
+- History shows one line per entry, for example "Transport to Work · from M-Pesa Henry". The matching lines are still in the sheet and the workbook as Savings rows.
+- **Edit:** tap any entry in History. Changing the amount, date or account updates both lines.
+- **Delete:** a reason is required (Wrongly added, Duplicate, Wrong amount, Wrong category, Other). It removes both lines. The Google Sheet keeps them, marked "yes — reason (who)" in the Deleted column, as a record.
+- **Opening balances:** accounts start from zero. To start an account from its real balance, log a Savings entry into it with the note "Opening balance" and choose **No account**.
+
+## Live Excel workbook (v11)
+**CONSOLIDATED FAMILY BUDGET WORKBOOK v11 live.xlsx** pulls Kibubu entries straight from the family sheet when you click **Data → Refresh All**. There's nothing to download and no second copy.
+
+**First, update the sync script once.** The new Code.gs adds a private feed for Excel. Replace the code in Apps Script, click Save, then **Deploy → Manage deployments → ✏️ → Version: New version → Deploy**.
+
+**Then connect the workbook once, in Excel on a computer.** The **Kibubu Live** tab has these steps in column H:
+1. Type the sync address in **I4** and the family code in **I5**.
+2. Click **I7** and press **Ctrl+C**.
+3. Go to **Data → Get Data → From Other Sources → Blank Query → Advanced Editor**. Select all, press **Ctrl+V**, then click **Done**.
+4. If Excel asks how to connect, choose **Anonymous → Connect**. If it asks about privacy, choose **Ignore** or **Public**.
+5. Click **Close & Load To… → Table → Existing worksheet** `='Kibubu Live'!$A$1` → **OK**.
+6. In the query's properties, tick **Refresh data when opening the file** and **Refresh every 10 minutes**.
+
+**How it works**
+- Budget Tracking has 2,000 live rows (rows 1681 onwards) that fill from the query. Empty ones look blank.
+- The Dashboard, Savings, Calculations and Breakdowns tabs use the live rows like any other entry.
+- To type an entry by hand, right-click **row 1681 → Insert → Table Rows Above**, so your typed rows sit above the live rows.
+- Refreshing works in Excel for Windows and Mac. Excel on a phone shows the data from the last refresh.
+
 ## Updating the app later
 Change the files on GitHub and raise `VERSION` in `sw.js` (for example `kibubu-6.1`). Phones show **"A new revamped Kibubu is here"** and update when you tap it. You only need a new APK if the name or icon changes.
 
