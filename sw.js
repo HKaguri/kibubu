@@ -1,5 +1,5 @@
 /* Kibubu offline shell. Change VERSION on every release so phones get the "new revamped update" banner. */
-const VERSION = 'kibubu-6.0';
+const VERSION = 'kibubu-6.1';
 const SHELL = ['./', 'index.html', 'sync.js', 'xlsxfill.js', 'workbook.json', 'jszip.min.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'config.js'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => { if (!self.registration.active) return self.skipWaiting(); }));
@@ -23,3 +23,21 @@ self.addEventListener('fetch', e => {
   }
   e.respondWith(caches.match(req, { ignoreSearch: true }).then(r => r || fetch(req)));
 });
+
+/* ---- background sync: send entries that are waiting, even if Kibubu is closed ---- */
+async function sendPending() {
+  const c = await caches.open('kibubu-user');
+  const r = await c.match('_pending'); if (!r) return;
+  const p = await r.json();
+  if (!p.url || !p.key || !p.changes || !p.changes.length) return;
+  const res = await fetch(p.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: p.key, changes: p.changes }), redirect: 'follow' });
+  const j = await res.json();
+  if (!j.ok) { if (j.error === 'key') return; throw new Error('sync failed'); }
+  const latest = await (await c.match('_pending')).json();                     // keep anything logged meanwhile
+  const sent = new Set(p.changes.map(x => x.id + JSON.stringify(x)));
+  latest.changes = (latest.changes || []).filter(x => !sent.has(x.id + JSON.stringify(x)));
+  await c.put('_pending', new Response(JSON.stringify(latest), { headers: { 'Content-Type': 'application/json' } }));
+  (await self.clients.matchAll()).forEach(cl => cl.postMessage('bg-synced'));
+}
+self.addEventListener('sync', e => { if (e.tag === 'kibubu-sync') e.waitUntil(sendPending()); });
+self.addEventListener('periodicsync', e => { if (e.tag === 'kibubu-periodic') e.waitUntil(sendPending().catch(() => {})); });

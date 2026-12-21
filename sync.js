@@ -83,7 +83,7 @@
   if (!st.url && CFG.syncUrl && !/PASTE/i.test(CFG.syncUrl)) st.url = CFG.syncUrl;
   const saveSt = () => LS.set('kibubu-cloud', st);
   let busy = false, again = false, timer = null; const listeners = [];
-  const notify = () => listeners.forEach(f => { try { f(); } catch (e) {} });
+  const notify = () => { listeners.forEach(f => { try { f(); } catch (e) {} }); if (typeof publishPending === 'function') publishPending(); };
 
   async function call(body) {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 30000);
@@ -124,6 +124,37 @@
     return { sent: changes.length, pulled };
   }
 
+  /* ---- background sync: lets Android send waiting entries even when Kibubu is closed ---- */
+  let bgTimer = null;
+  function buildChanges() {
+    const local = LocalDB.all('tx'), changes = [];
+    for (const id of Object.keys(local)) { const t = local[id]; if (st.synced[id] !== sigL(t)) changes.push({ id, d: t.d, type: t.type, cat: t.cat, amt: +t.amt, note: t.note || '', story: t.story || '', by: t.by || '', byName: NAMES[t.by] || '', details: compose(t), at: t.at || 0 }); }
+    for (const id of Object.keys(st.synced)) if (!local[id]) changes.push({ id, del: true });
+    return changes;
+  }
+  function publishPending() {
+    clearTimeout(bgTimer);
+    bgTimer = setTimeout(async () => {
+      try {
+        const changes = st.url && st.code ? buildChanges() : [];
+        const c = await caches.open('kibubu-user');
+        await c.put(new Request('_pending'), new Response(JSON.stringify({ url: st.url || '', key: st.code || '', changes }), { headers: { 'Content-Type': 'application/json' } }));
+        if (changes.length && 'serviceWorker' in navigator) {
+          const reg = await navigator.serviceWorker.ready;
+          if (reg.sync) await reg.sync.register('kibubu-sync').catch(() => {});
+        }
+      } catch (e) {}
+    }, 300);
+  }
+  async function registerPeriodic() {
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      if (!reg.periodicSync) return;
+      const p = await navigator.permissions.query({ name: 'periodic-background-sync' });
+      if (p.state === 'granted') await reg.periodicSync.register('kibubu-periodic', { minInterval: 60 * 60 * 1000 });
+    } catch (e) {}
+  }
+
   const Cloud = {
     on(fn) { listeners.push(fn); },
     configured: () => !!(st.url && st.code),
@@ -160,6 +191,7 @@
     }
   };
   addEventListener('online', () => Cloud.soon(300));
+  if ('serviceWorker' in navigator && !window.KIBUBU_NO_SW) { registerPeriodic(); navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'bg-synced') Cloud.soon(200); }); }
   addEventListener('offline', () => notify());
   setInterval(() => { if (!document.hidden) Cloud.sync(); }, 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) Cloud.soon(500); });
