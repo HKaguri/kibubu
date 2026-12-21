@@ -310,7 +310,7 @@ h2.sec button{font:600 14px "Instrument Sans",sans-serif;color:var(--red);min-he
 .prog u{display:block;height:100%;width:0;background:#ff4a1c;text-decoration:none;transition:width .3s}
 </style>
 <section class="view" id="v-me" hidden>
-  <h1 style="font-size:46px;margin:4px 0 14px" id="mename">You</h1>
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 14px"><h1 style="font-size:46px;margin:0" id="mename">You</h1><button class="btn ghost" id="logout" style="flex:none">Log out</button></div>
   <div class="card frame">
     <h3>Our family frame</h3>
     <div class="pics"><figure><div class="ph" id="ph-henry">H</div><figcaption>Henry</figcaption></figure><figure><div class="ph" id="ph-essie">E</div><figcaption>Essie</figcaption></figure></div>
@@ -520,9 +520,9 @@ const QUOTES = [
  {"k":"Modern","t":"Small daily improvements over time lead to stunning results.","e":"","s":"Robin Sharma"}
 ]
 ;
-const APP_VERSION = 8;
+const APP_VERSION = 9;
 const APP_RELEASED = '21 December 2026';
-const WHATS_NEW = ['Henry can adjust the budget for any month, for one month or the rest of the year, and both phones see it', 'A family photo frame in Me: add your own photo and change it whenever you like', 'About Kibubu in Me: the version you are on, why Kibubu exists and where we are going', 'Kibubu locks when your screen goes off, so it always asks for your PIN', 'Tap your photo, top left, to open Me. Tap it again to go back to where you were'];
+const WHATS_NEW = ['Log out button: tap your photo, top left, then Log out', 'Henry can adjust the budget for any month, for one month or the rest of the year, and both phones see it', 'A family photo frame in Me: add your own photo and change it whenever you like', 'About Kibubu in Me: the version you are on, why Kibubu exists and where we are going', 'Kibubu locks when your screen goes off, so it always asks for your PIN', 'Tap your photo, top left, to open Me. Tap it again to go back to where you were'];
 const PEOPLE = { henry: { name: 'Henry', i: 'H', cls: '' }, essie: { name: 'Essie', i: 'E', cls: 'e' } };
 const DEFAULT_PIN = '2027';
 const $ = id => document.getElementById(id);
@@ -651,7 +651,7 @@ function unlock(w, isDefault) {
   S.who = w; entry = ''; drawDots(); S.unlockAt = Date.now(); lastAct = Date.now();
   $('lock').hidden = true; $('app').hidden = false; $('tabs').hidden = false;
   render();
-  if (isDefault) setTimeout(() => toast('You are using the default PIN 2027. Change it in Me (tap your initial, top left).'), 400);
+  if (isDefault) setTimeout(() => toast('You are using the default PIN 2027. Change it in Me (tap your photo, top left).'), 400);
   let seen = 0; try { seen = +localStorage.getItem('kibubu-seen-' + w) || 0; } catch (e) {}
   if (seen < APP_VERSION) setTimeout(() => dialog('<h3>New in Kibubu ' + APP_VERSION + '</h3><p>Fresh features for you:</p><ul style="margin:0;padding-left:20px;display:grid;gap:6px">' + WHATS_NEW.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul><button class="btn red" id="wn-ok">Let\'s go</button>', c => $('wn-ok').onclick = () => { try { localStorage.setItem('kibubu-seen-' + w, APP_VERSION); } catch (e) {} c(); }), 700);
 }
@@ -1175,6 +1175,14 @@ $('csv').onclick = async () => {
   const rows = [['Date', 'Type', 'Category', 'Amount', 'Details', 'Narration', 'Logged by'], ...allTx().slice().sort((a, b) => a.d.localeCompare(b.d) || a.at - b.at).map(t => [t.d, t.type, t.cat, t.amt, t.note, t.story, PEOPLE[t.by]?.name])];
   try { await dlc.save({ filename: 'Kibubu entries ' + todayStr() + '.csv', data: rows.map(r => r.map(q).join(',')).join('\r\n') }); $('devmsg').textContent = 'CSV saved.'; }
   catch (err) { $('devmsg').textContent = err?.code === 'declined' ? 'Cancelled.' : 'Could not save the CSV.'; }
+};
+
+/* ---------- log out ---------- */
+$('logout').onclick = () => {
+  dialog('<h3>Log out?</h3><p>Kibubu goes back to the lock screen. Your entries stay safe and keep syncing.</p><div class="btns"><button class="btn red" id="lo-y">Log out</button><button class="btn ghost" id="lo-n">Cancel</button></div>', close => {
+    $('lo-n').onclick = close;
+    $('lo-y').onclick = () => { close(); S.prevTab = null; S.prevSheet = false; lockApp(); go('home'); lockMsg('Logged out. Choose your name, then enter your PIN.'); };
+  });
 };
 
 /* ---------- family photo frame ---------- */
