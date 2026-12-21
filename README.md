@@ -54,6 +54,14 @@ Version 8 shares Henry's budget changes and your photos between the phones. To d
 
 A new tab, **Kibubu Settings**, appears in the sheet after the next sync. Leave it as it is.
 
+## Whose phone is it? (Kibubu 11)
+- The first time Kibubu opens on a phone, it asks **"Whose phone is this?"**. Type **Henry** or **Essie**.
+- **On Essie's phone:** the lock screen shows only Essie. She sees everyone's entries in History, but Henry's open read-only.
+- **On Henry's phone:** both names show, because Henry is the developer.
+- **Henry on any phone:** tap **Developer sign-in** on Essie's lock screen and enter Henry's PIN. Typing Henry's PIN while Essie is selected opens Essie's profile with developer rights, so Henry can edit or delete any of her entries.
+- **PINs are the same on both phones.** They sync, stored scrambled, through the family sheet. Henry should change his PIN from 2027 first, because his PIN is the developer key.
+- **To re-assign a phone:** Henry goes to Me → Developer tools → **Set up this phone for someone else**.
+
 ## Double entry (Kibubu 10)
 - **Expenses** ask which account paid (for example M-Pesa Henry). Kibubu also logs a matching Savings line that takes the amount off that account.
 - **Income** asks which account received it. The matching line adds the amount to that account.

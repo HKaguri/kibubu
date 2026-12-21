@@ -55,8 +55,21 @@ button{cursor:pointer;border:0;background:none;padding:0}
 .pad button{height:64px;border-radius:22px;background:rgba(255,255,255,.12);color:#fff;font:800 30px/1 "Sofia Sans Condensed",sans-serif;transition:background .1s,transform .1s}
 .pad button:active{background:#fff;color:#111;transform:scale(.94)}
 #lockmsg{min-height:22px;font-weight:600;text-align:center}
+#setup{position:fixed;inset:0;z-index:40;background:#ff4a1c;display:flex;flex-direction:column;justify-content:center;padding:24px;overflow:auto}
+#setup .disc,#setup .mark{pointer-events:none}
 .linkish{text-decoration:underline;text-underline-offset:3px;font-weight:600;min-height:44px}
 </style>
+<section id="setup" aria-label="Set up this phone" hidden>
+  <div class="disc"></div>
+  <div class="mark" aria-hidden="true">kibubu</div>
+  <div class="body" style="max-width:420px;margin:0 auto;width:100%">
+    <h2 style="font:900 40px/1 'Sofia Sans Condensed',sans-serif;margin:0 0 8px;color:#fff">Whose phone is this?</h2>
+    <p style="margin:0 0 16px;color:#fff;opacity:.85">Type your first name to set Kibubu up for you. You only do this once.</p>
+    <input id="su-name" type="text" autocomplete="given-name" autocapitalize="words" placeholder="Your name" aria-label="Your name" style="width:100%;padding:16px;border-radius:18px;border:0;font-size:22px;font-weight:700">
+    <div id="su-e" role="status" style="min-height:24px;margin:10px 0;color:#fff;font-weight:700"></div>
+    <button class="btn" id="su-go" style="width:100%;background:#fff;color:#111;font-size:20px;padding:16px">Continue</button>
+  </div>
+</section>
 <section id="lock" aria-label="Unlock Kibubu">
   <div class="disc"></div>
   <div class="mark" aria-hidden="true">kibubu</div>
@@ -70,7 +83,7 @@ button{cursor:pointer;border:0;background:none;padding:0}
     <div id="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <div id="lockmsg" role="status">Choose your name, then enter your PIN</div>
     <div class="pad" id="pinpad"></div>
-    <button class="linkish" id="forgot">Forgot PIN?</button>
+    <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><button class="linkish" id="forgot">Forgot PIN?</button><button class="linkish" id="devin" hidden>Developer sign-in</button></div>
   </div>
 </section>
 
@@ -366,6 +379,8 @@ h2.sec button{font:600 14px "Instrument Sans",sans-serif;color:var(--red);min-he
     <p id="tpltxt" style="margin-bottom:8px">Workbook template: built-in v10.</p>
     <div class="btns"><label class="btn ghost" id="uplbl" for="upl">Upload updated workbook</label><input id="upl" type="file" accept=".xlsx" hidden><button class="btn ghost" id="revert" hidden>Use built-in v10</button><button class="btn ghost" id="csv">Export entries (CSV)</button></div>
     <p id="devmsg" role="status" style="margin:10px 0 0"></p>
+    <p id="phonetxt" style="margin:14px 0 8px"></p>
+    <div class="btns"><button class="btn ghost" id="phonechg">Set up this phone for someone else</button></div>
   </div>
 </section>
 
@@ -455,7 +470,7 @@ nav.tabs .fab svg{width:32px;height:32px;stroke-width:3}
 <!-- ============ DIALOG ============ -->
 <style>
 #dlg{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.5)}
-#dlg .box{background:var(--bg);border-radius:26px;padding:22px;width:min(420px,100%);display:grid;gap:12px}
+#dlg .box{background:var(--bg);border-radius:26px;padding:22px;width:min(420px,100%);display:grid;gap:12px;max-height:calc(100dvh - 40px);overflow-y:auto}
 #dlg h3{font-size:30px}
 #dlg p{margin:0;color:var(--mute)}
 #dlg input{height:52px;border-radius:14px;border:0;background:var(--card);padding:0 14px;font-size:18px;width:100%}
@@ -527,9 +542,9 @@ const QUOTES = [
  {"k":"Modern","t":"Small daily improvements over time lead to stunning results.","e":"","s":"Robin Sharma"}
 ]
 ;
-const APP_VERSION = 10;
+const APP_VERSION = 11;
 const APP_RELEASED = '21 December 2026';
-const WHATS_NEW = ['Double entry: choose which account an expense is paid from or an income goes into. That account goes down or up by itself, in Kibubu and in the workbook', 'Moving money into savings asks which account it came from', 'Edit or delete any entry from History: deleting asks for a reason and removes both sides of the entry', 'Log out button: tap your photo, top left, then Log out', 'Henry can adjust the budget for any month, for one month or the rest of the year, and both phones see it', 'A family photo frame in Me: add your own photo and change it whenever you like', 'About Kibubu in Me: the version you are on, why Kibubu exists and where we are going', 'Kibubu locks when your screen goes off, so it always asks for your PIN', 'Tap your photo, top left, to open Me. Tap it again to go back to where you were'];
+const WHATS_NEW = ['Each phone now belongs to one person: type your name once when setting up. Essie\'s phone shows only Essie', 'Your PIN is now the same on both phones', 'Entries logged by someone else open read-only. Only Henry, as the developer, can change anyone\'s entries', 'Henry can sign in on any phone with Developer sign-in, and his PIN opens any profile'];
 const PEOPLE = { henry: { name: 'Henry', i: 'H', cls: '' }, essie: { name: 'Essie', i: 'E', cls: 'e' } };
 const DEFAULT_PIN = '2027';
 const $ = id => document.getElementById(id);
@@ -548,7 +563,7 @@ const S = {
   draft: { type: 'Expenses', amt: '', cat: '', d: todayStr(), note: '', story: '', sign: 1 }, editId: null, svPer: 'month', unlockAt: 0, lastNudge: 0, nudgeOff: false
 };
 let db = null, user = null, dlc = null, assets = null, dict = null;
-Object.defineProperty(S, 'owner', { get() { return S.who === 'henry'; }, set() {}, configurable: true });
+Object.defineProperty(S, 'owner', { get() { return S.who === 'henry' || !!(S.who && S.devAs); }, set() {}, configurable: true });
 
 /* ---------- offline outbox: entries wait on this phone until they reach Kibubu storage ---------- */
 const OUTBOX_KEY = 'kibubu-outbox';
@@ -632,6 +647,33 @@ const pinKeys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'];
 $('pinpad').innerHTML = pinKeys.map(k => k ? '<button data-k="' + k + '" aria-label="' + (k === '⌫' ? 'Delete' : k) + '">' + k + '</button>' : '<span></span>').join('');
 function drawDots() { [...$('dots').children].forEach((d, i) => d.classList.toggle('on', i < entry.length)); }
 function lockMsg(t) { $('lockmsg').textContent = t; }
+/* ---------- this phone's owner ---------- */
+const phoneOwner = () => { try { const v = localStorage.getItem('kibubu-phone'); return PEOPLE[v] ? v : null; } catch (e) { return null; } };
+function drawPeople(showAll) {
+  const o = phoneOwner();
+  document.querySelectorAll('#people .who').forEach(b => { b.hidden = !!(o && o !== 'henry' && b.dataset.who !== o && !showAll); });
+  $('devin').hidden = !(o && o !== 'henry') || !!showAll;
+}
+function selectWho(w) {
+  pick = w; entry = ''; drawDots();
+  document.querySelectorAll('#people .who').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.who === w)));
+  lockMsg('Hi ' + PEOPLE[w].name + ', enter your PIN');
+}
+function startScreens() {
+  const o = phoneOwner();
+  if (!o) { $('setup').hidden = false; $('lock').hidden = true; setTimeout(() => $('su-name').focus(), 300); return; }
+  $('setup').hidden = true; $('lock').hidden = false; drawPeople(false);
+  if (!pick && o !== 'henry') selectWho(o);
+}
+$('su-go').onclick = () => {
+  const v = $('su-name').value.trim().toLowerCase().split(/\s+/)[0] || '';
+  const w = v === 'henry' ? 'henry' : (v === 'essie' || v === 'esther') ? 'essie' : null;
+  if (!w) { $('su-e').textContent = v ? 'Kibubu is set up for Henry and Essie. Type one of those names.' : 'Type your name first.'; return; }
+  try { localStorage.setItem('kibubu-phone', w); } catch (e) {}
+  startScreens(); selectWho(w);
+};
+$('su-name').addEventListener('keydown', e => { if (e.key === 'Enter') $('su-go').click(); });
+$('devin').onclick = () => { drawPeople(true); selectWho('henry'); lockMsg('Developer sign-in: Henry, enter your PIN'); };
 document.querySelectorAll('#people .who').forEach(b => b.addEventListener('click', () => {
   pick = b.dataset.who; entry = ''; drawDots();
   document.querySelectorAll('#people .who').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
@@ -647,7 +689,9 @@ $('pinpad').addEventListener('click', async e => {
   if (entry.length === 4) {
     if (!S.profLoaded) { lockMsg('Still connecting, try again in a moment'); entry = ''; drawDots(); return; }
     const ok = await checkPin(pick, entry);
-    if (ok) { fails = 0; unlock(pick, entry === DEFAULT_PIN && !S.prof[pick]?.h); }
+    const dev = !ok && pick !== 'henry' && S.prof.henry && S.prof.henry.h && await checkPin('henry', entry);
+    if (ok) { fails = 0; S.devAs = false; unlock(pick, entry === DEFAULT_PIN && !S.prof[pick]?.h); }
+    else if (dev) { fails = 0; S.devAs = true; unlock(pick, false); setTimeout(() => toast('Developer access: you are in ' + PEOPLE[pick].name + '\'s profile'), 300); }
     else {
       fails++; $('dots').classList.remove('shake'); void $('dots').offsetWidth; $('dots').classList.add('shake');
       if (fails >= 5) { waitUntil = Date.now() + 30000; fails = 0; lockMsg('Wrong PIN 5 times. Wait 30 seconds.'); }
@@ -670,7 +714,8 @@ function unlock(w, isDefault) {
   if (seen < APP_VERSION) setTimeout(() => dialog('<h3>New in Kibubu ' + APP_VERSION + '</h3><p>Fresh features for you:</p><ul style="margin:0;padding-left:20px;display:grid;gap:6px">' + WHATS_NEW.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul><button class="btn red" id="wn-ok">Let\'s go</button>', c => $('wn-ok').onclick = () => { try { localStorage.setItem('kibubu-seen-' + w, APP_VERSION); } catch (e) {} c(); }), 700);
 }
 function lockApp(keep) {
-  $('nudge').hidden = true;
+  $('nudge').hidden = true; S.devAs = false; drawPeople(false);
+  if (!keep && phoneOwner() && phoneOwner() !== 'henry') keep = phoneOwner();
   S.who = null; pick = keep || null; entry = ''; drawDots(); closeSheet(); try { $('dlg').hidden = true; } catch (e) {}
   document.querySelectorAll('#people .who').forEach(x => x.setAttribute('aria-pressed', String(!!keep && x.dataset.who === keep)));
   lockMsg(keep ? 'Hi ' + PEOPLE[keep].name + ', enter your PIN' : 'Choose your name, then enter your PIN');
@@ -736,11 +781,12 @@ $('forgot').addEventListener('click', () => {
     });
   }
 });
+async function saveProfile(w, data) { const now = Date.now(); data = { ...data, syncAt: now }; await db.doc('profiles/' + w).set(data); await setSetting('profile:' + w, data); }
 async function resetPin(w) {
   const cur = { ...(S.prof[w] || {}) };
   delete cur.h; delete cur.s;
   cur.at = Date.now();
-  await db.doc('profiles/' + w).set(cur);
+  await saveProfile(w, cur);
 }
 
 /* ---------- navigation ---------- */
@@ -863,6 +909,7 @@ function render() {
     const pending = entriesForExcel();
     $('dltxt').textContent = (outbox.length ? outbox.length + ' entries are still waiting to sync and are included below. ' : '') + 'Download the family workbook' + (S.cfg.templateName ? ' (' + S.cfg.templateName + ')' : ' (v10)') + ' with ' + pending.length + ' Kibubu ' + (pending.length === 1 ? 'entry' : 'entries') + ' added to Budget Tracking. Every tab recalculates when you open it in Excel.';
     $('dlbtn').hidden = !dlc; drawCloud();
+    $('phonetxt').textContent = 'This phone is set up for ' + (PEOPLE[phoneOwner()] || { name: 'nobody yet' }).name + '.' + (S.devAs ? ' You are in ' + PEOPLE[S.who].name + '\'s profile with developer access.' : '');
     $('abver').textContent = 'Kibubu ' + APP_VERSION; $('abdate').textContent = APP_RELEASED; $('abnewh').textContent = 'New in version ' + APP_VERSION;
     $('abnew').innerHTML = WHATS_NEW.map(x => '<li>' + esc(x) + '</li>').join('');
     if (!dlc) $('dlmsg').textContent = 'Downloads are not available here.';
@@ -1040,7 +1087,11 @@ function drawSheet() {
 }
 function openSheet(t) {
   if (t) {
-    if (t.by !== S.who && !S.owner) { toast(PEOPLE[t.by]?.name + ' logged this one'); return; }
+    if (t.by !== S.who && !S.owner) {
+      const m0 = mainOf(t) || t, lk0 = linkOf(m0.id);
+      dialog('<h3>' + esc(m0.cat) + '</h3><p>KES ' + fmt(m0.amt) + ' · ' + esc(m0.type) + ' · ' + esc(m0.d) + (lk0 ? '<br>' + (m0.type === 'Income' ? 'Into ' : 'From ') + esc(lk0.cat) : '') + (m0.note ? '<br>' + esc(m0.note) : '') + (m0.story ? '<br><em>' + esc(m0.story) + '</em>' : '') + '</p><p>Logged by ' + esc(PEOPLE[m0.by]?.name || '') + '. ' + (m0.by === 'henry' ? 'Only Henry can change it.' : 'Only ' + esc(PEOPLE[m0.by]?.name || '') + ' or Henry can change it.') + '</p><div class="btns"><button class="btn ghost" id="ro-x">Close</button></div>', close => { $('ro-x').onclick = close; });
+      return;
+    }
     const m = mainOf(t); if (m) t = m;
     const lk = linkOf(t.id);
     S.editId = t.id; S.draft = { type: t.type, amt: String(Math.abs(t.amt)), cat: t.cat, d: t.d, note: t.note || '', story: t.story || '', sign: t.amt < 0 ? -1 : 1, acct: lk ? lk.cat : '' };
@@ -1139,7 +1190,7 @@ $('chpin').onclick = () => dialog('<h3>Change your PIN</h3><p>Four digits. You w
     if (n !== n2) { $('p-e').textContent = 'The new PINs do not match.'; return; }
     const s = salt(), cur = { ...(S.prof[S.who] || {}) };
     cur.s = s; cur.h = await sha(s + ':' + n); cur.at = Date.now();
-    await db.doc('profiles/' + S.who).set(cur); close(); toast('PIN changed'); render();
+    await saveProfile(S.who, cur); close(); toast('PIN changed'); render();
   };
 });
 $('recq').onclick = () => dialog('<h3>Recovery question</h3><p>If you forget your PIN, answering this resets it to 2027. Pick something only you know.</p><input id="r-q" type="text" maxlength="80" placeholder="e.g. Name of my first school" autocomplete="off" value="' + esc(S.prof[S.who]?.q || '') + '"><input id="r-a" type="text" maxlength="60" placeholder="Answer" autocomplete="off"><div class="err" id="r-e"></div><div class="btns"><button class="btn red" id="r-go">Save</button><button class="btn ghost" id="r-x">Cancel</button></div>', close => {
@@ -1149,7 +1200,7 @@ $('recq').onclick = () => dialog('<h3>Recovery question</h3><p>If you forget you
     if (q.length < 4 || a.length < 2) { $('r-e').textContent = 'Write a question and an answer.'; return; }
     const cur = { ...(S.prof[S.who] || {}) }, s = salt();
     cur.q = q; cur.as = s; cur.ah = await sha(s + ':' + a); cur.at = Date.now();
-    await db.doc('profiles/' + S.who).set(cur); close(); toast('Recovery question saved'); render();
+    await saveProfile(S.who, cur); close(); toast('Recovery question saved'); render();
   };
 });
 $('lockbtn').onclick = lockApp;
@@ -1216,11 +1267,16 @@ $('csv').onclick = async () => {
   catch (err) { $('devmsg').textContent = err?.code === 'declined' ? 'Cancelled.' : 'Could not save the CSV.'; }
 };
 
+$('phonechg').onclick = () => dialog('<h3>Set up this phone again?</h3><p>Kibubu will ask whose phone this is. Entries stay safe.</p><div class="btns"><button class="btn red" id="pc-y">Yes</button><button class="btn ghost" id="pc-n">Cancel</button></div>', close => {
+  $('pc-n').onclick = close;
+  $('pc-y').onclick = () => { try { localStorage.removeItem('kibubu-phone'); } catch (e) {} close(); lockApp(); go('home'); startScreens(); };
+});
+
 /* ---------- log out ---------- */
 $('logout').onclick = () => {
   dialog('<h3>Log out?</h3><p>Kibubu goes back to the lock screen. Your entries stay safe and keep syncing.</p><div class="btns"><button class="btn red" id="lo-y">Log out</button><button class="btn ghost" id="lo-n">Cancel</button></div>', close => {
     $('lo-n').onclick = close;
-    $('lo-y').onclick = () => { close(); S.prevTab = null; S.prevSheet = false; lockApp(); go('home'); lockMsg('Logged out. Choose your name, then enter your PIN.'); };
+    $('lo-y').onclick = () => { close(); S.prevTab = null; S.prevSheet = false; lockApp(); go('home'); lockMsg(phoneOwner() && phoneOwner() !== 'henry' ? 'Logged out. Hi ' + PEOPLE[phoneOwner()].name + ', enter your PIN.' : 'Logged out. Choose your name, then enter your PIN.'); };
   });
 };
 
@@ -1314,7 +1370,12 @@ window.KibubuDebug = { get S() { return S; }, planOf, photoOf, budOv };
     drawSync(); render(); if (!$('sheet').hidden) drawSheet();
   });
   db.doc('config/app').onSnapshot(s => { S.cfg = s.exists ? { ...s.data() } : {}; render(); });
-  db.collection('settings').onSnapshot(s => { S.set = {}; s.docs.forEach(d => S.set[d.id] = d.data()); render(); drawPhotos(); });
+  db.collection('settings').onSnapshot(s => {
+    S.set = {}; s.docs.forEach(d => S.set[d.id] = d.data());
+    ['henry', 'essie'].forEach(w => { const x = S.set['profile:' + w]; if (x && x.v && typeof x.v === 'object' && (+x.at || 0) > (+(S.prof[w] || {}).syncAt || 0)) db.doc('profiles/' + w).set({ ...x.v, syncAt: +x.at }); });
+    render(); drawPhotos();
+  });
+  if (!S.started) { S.started = true; startScreens(); }
   flushOutbox();
   G.Cloud.on(() => { drawSync(); if (S.tab === 'me') drawCloud(); });
   G.Cloud.onSynced = r => toast(r.pulled && !r.sent ? 'Updated from the other phone' : 'Synced with the family sheet');
