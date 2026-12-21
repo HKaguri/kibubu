@@ -39,7 +39,66 @@
   function fromSerial(n) { const d = new Date(Date.UTC(1899, 11, 30) + n * 86400000); return [d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()]; }
   function toSerial(y, m, d) { return (Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 86400000; }
 
-  async function buildWorkbook(JSZip, template, entries) {
+
+  /* ---- budget changes made in Kibubu go into Budget Planning ---- */
+  function colNum(c) { let n = 0; for (const ch of c) n = n * 26 + ch.charCodeAt(0) - 64; return n; }
+  function colLet(n) { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+  function putCell(sheet, ref, inner, tAttr) {
+    const [, col, row] = ref.match(/^([A-Z]+)(\d+)$/);
+    const cellRe = new RegExp('<c r="' + ref + '"([^>]*?)(?:/>|>([\\s\\S]*?)</c>)');
+    const m = sheet.match(cellRe);
+    if (m) {
+      if (/<f t="shared" ref="[A-Z]+\d+:[A-Z]+\d+"/.test(m[2] || '')) return null;      // master of a shared formula: leave it
+      const sA = attr('<c' + m[1] + '>', 's');
+      return sheet.replace(m[0], '<c r="' + ref + '"' + (sA ? ' s="' + sA + '"' : '') + (tAttr ? ' t="' + tAttr + '"' : '') + '>' + inner + '</c>');
+    }
+    const rowRe = new RegExp('<row r="' + row + '"([^>]*?)(?:/>|>([\\s\\S]*?)</row>)');
+    const rm = sheet.match(rowRe); if (!rm) return null;
+    const cells = (rm[2] || '').match(/<c r="[A-Z]+\d+"[^>]*?(?:\/>|>[\s\S]*?<\/c>)/g) || [];
+    const mine = '<c r="' + ref + '"' + (tAttr ? ' t="' + tAttr + '"' : '') + '>' + inner + '</c>';
+    const at = cells.findIndex(c => colNum(c.match(/<c r="([A-Z]+)/)[1]) > colNum(col));
+    if (at >= 0) cells.splice(at, 0, mine); else cells.push(mine);
+    return sheet.replace(rm[0], '<row r="' + row + '"' + rm[1].replace(/\/$/, '') + '>' + cells.join('') + '</row>');
+  }
+  function applyPlan(files, wb, wbRels, plan) {
+    const out = { done: 0, skipped: [] };
+    if (!plan || !Object.keys(plan).length) return out;
+    const tag = (wb.match(/<sheet\b[^>]*>/g) || []).find(t => decode(attr(t, 'name') || '') === 'Budget Planning'); if (!tag) return out;
+    const rt = (wbRels.match(/<Relationship\b[^>]*>/g) || []).find(t => attr(t, 'Id') === attr(tag, 'r:id')); if (!rt) return out;
+    const path = resolve('xl/workbook.xml', attr(rt, 'Target'));
+    const f = files.get(path); if (!f || f.k !== 't') return out;
+    let sheet = f.c;
+    const sst = sharedStrings(files.has('xl/sharedStrings.xml') ? files.get('xl/sharedStrings.xml').c : '');
+    const label = r => String(cellText(cellRaw(sheet, 'C' + r), sst) || '').trim();
+    const startYear = +((cellRaw(sheet, 'E3') || {}).v) || 2026;
+    const sections = {};
+    for (const T of ['Income', 'Expenses', 'Savings']) {
+      let a = 0; for (let r = 6; r < 120; r++) if (label(r) === T) { a = r; break; }
+      if (!a) continue; let b = a + 1; while (b < a + 80 && label(b) !== 'Total') b++;
+      sections[T] = [a + 1, b - 1];
+    }
+    for (const ym of Object.keys(plan)) {
+      const [y, m] = ym.split('-').map(Number), col = colLet(colNum('E') + 14 * (y - startYear) + (m - 1));
+      if (y < startYear || colNum(col) > colNum('FO')) { out.skipped.push(ym); continue; }
+      for (const T of Object.keys(plan[ym])) {
+        const sec = sections[T]; if (!sec) continue;
+        for (const [cat, amt] of Object.entries(plan[ym][T])) {
+          let row = 0; for (let r = sec[0]; r <= sec[1]; r++) if (label(r) === String(cat).trim()) { row = r; break; }
+          if (!row) {
+            for (let r = sec[0]; r <= sec[1]; r++) if (/^Enter .*Category/.test(label(r))) { row = r; break; }
+            if (!row) { out.skipped.push(ym + ' ' + cat); continue; }
+            const lab = putCell(sheet, 'C' + row, '<is><t xml:space="preserve">' + esc(cat) + '</t></is>', 'inlineStr'); if (lab) sheet = lab;
+          }
+          const nx = putCell(sheet, col + row, '<v>' + (Math.round(+amt * 100) / 100) + '</v>');
+          if (nx) { sheet = nx; out.done++; } else out.skipped.push(ym + ' ' + cat);
+        }
+      }
+    }
+    files.set(path, { k: 't', c: sheet });
+    return out;
+  }
+
+  async function buildWorkbook(JSZip, template, entries, opts) {
     const files = new Map();
     for (const [p, k, c] of template.parts) files.set(p, { k, c });
     const text = p => { const f = files.get(p); if (!f || f.k !== 't') throw new Error('Missing part ' + p); return f.c; };
@@ -154,6 +213,7 @@
     }
     files.set(sheetPath, { k: 't', c: sheet });
 
+    const planRes = applyPlan(files, wb, wbRels, opts && opts.plan);
     // make Excel recalculate everything on open; drop the stale calculation chain
     let wbx = wb;
     if (/<calcPr\b/.test(wbx)) wbx = wbx.replace(/<calcPr\b([^>]*?)\s*\/>/, (m, a) => '<calcPr' + a.replace(/\sfullCalcOnLoad="[^"]*"/, '') + ' fullCalcOnLoad="1"/>');
@@ -172,7 +232,7 @@
       if (f.k === 't') zip.file(p, f.c); else zip.file(p, f.c, { base64: true });
     }
     const out = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE', compressionOptions: { level: 6 } });
-    return { bytes: out, rows: sorted.length, firstRow: lastFilled + 1, lastRow: r };
+    return { bytes: out, rows: sorted.length, firstRow: lastFilled + 1, lastRow: r, planned: planRes.done, planSkipped: planRes.skipped };
   }
 
   async function templateFromXlsx(JSZip, arrayBuffer, name) {

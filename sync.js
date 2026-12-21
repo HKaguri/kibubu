@@ -32,7 +32,7 @@
     doc(path) {
       const [name, id] = split(path);
       return {
-        async set(v, opts) { const all = coll(name); all[id] = JSON.parse(JSON.stringify(v)); LS.set('kdb:' + name, all); emit(name); if (name === 'tx' && !(opts && opts.fromCloud)) Cloud.soon(); },
+        async set(v, opts) { const all = coll(name); all[id] = JSON.parse(JSON.stringify(v)); LS.set('kdb:' + name, all); emit(name); if ((name === 'tx' || name === 'settings') && !(opts && opts.fromCloud)) Cloud.soon(); },
         async delete(opts) { const all = coll(name); delete all[id]; LS.set('kdb:' + name, all); emit(name); if (name === 'tx' && !(opts && opts.fromCloud)) Cloud.soon(); },
         onSnapshot(fn) { (docSubs[path] = docSubs[path] || []).push(fn); setTimeout(() => fn(docSnap(id, coll(name)[id])), 0); return () => {}; }
       };
@@ -79,7 +79,7 @@
   const NAMES = { henry: 'Henry', essie: 'Essie' };
   const compose = t => { const body = [t.note, t.story].filter(Boolean).join(' — '); const who = NAMES[t.by] || ''; return body + (body && who ? ' · ' : '') + who; };
   const sigL = t => JSON.stringify([t.d, t.type, t.cat, Math.round(+t.amt * 100) / 100, t.note || '', t.story || '', t.by || '']);
-  const st = LS.get('kibubu-cloud', {}); st.synced = st.synced || {};
+  const st = LS.get('kibubu-cloud', {}); st.synced = st.synced || {}; st.setSynced = st.setSynced || {};
   if (!st.url && CFG.syncUrl && !/PASTE/i.test(CFG.syncUrl)) st.url = CFG.syncUrl;
   const saveSt = () => LS.set('kibubu-cloud', st);
   let busy = false, again = false, timer = null; const listeners = [];
@@ -103,7 +103,8 @@
       if (st.synced[id] !== sg) { changes.push({ id, d: t.d, type: t.type, cat: t.cat, amt: +t.amt, note: t.note || '', story: t.story || '', by: t.by || '', byName: NAMES[t.by] || '', details: compose(t), at: t.at || 0 }); sent[id] = sg; }
     }
     for (const id of Object.keys(st.synced)) if (!local[id]) changes.push({ id, del: true });
-    const res = await call({ key: st.code, changes });
+    const settings = pendingSettings();
+    const res = await call({ key: st.code, changes, settings });
     st.sheet = res.sheetUrl || st.sheet;
     const server = new Map((res.entries || []).map(e => [String(e.id), e]));
     const now = LocalDB.all('tx'); let pulled = 0;
@@ -120,10 +121,26 @@
       if (st.synced[id] !== undefined && sigL(now[id]) === st.synced[id]) { await LocalDB.doc('tx/' + id).delete({ fromCloud: true }); pulled++; }   // deleted on the other phone or in the sheet
     }
     for (const id of Object.keys(st.synced)) if (!server.has(id)) delete st.synced[id];
+    if (Array.isArray(res.settings)) {
+      st.oldScript = false;
+      const mine = LocalDB.all('settings');
+      for (const x of res.settings) {
+        const L = mine[x.key], at = +x.at || 0;
+        let v; try { v = JSON.parse(x.v); } catch (e) { v = x.v; }
+        if (!L || at > (+L.at || 0)) { await LocalDB.doc('settings/' + x.key).set({ v, at, by: x.by || '' }, { fromCloud: true }); pulled++; }
+        if (!L || at >= (+L.at || 0)) st.setSynced[x.key] = at;
+      }
+      for (const x of settings) if (st.setSynced[x.key] === undefined || st.setSynced[x.key] < x.at) st.setSynced[x.key] = x.at;
+    } else if (settings.length) st.oldScript = true;
     saveSt();
-    return { sent: changes.length, pulled };
+    return { sent: changes.length + settings.length, pulled };
   }
 
+  function pendingSettings() {
+    const all = LocalDB.all('settings'), out = [];
+    for (const k of Object.keys(all)) { const x = all[k]; if ((+x.at || 0) > (st.setSynced[k] || 0)) out.push({ key: k, v: JSON.stringify(x.v === undefined ? null : x.v), at: +x.at || 0, by: x.by || '' }); }
+    return out;
+  }
   /* ---- background sync: lets Android send waiting entries even when Kibubu is closed ---- */
   let bgTimer = null;
   function buildChanges() {
@@ -138,8 +155,9 @@
       try {
         const changes = st.url && st.code ? buildChanges() : [];
         const c = await caches.open('kibubu-user');
-        await c.put(new Request('_pending'), new Response(JSON.stringify({ url: st.url || '', key: st.code || '', changes }), { headers: { 'Content-Type': 'application/json' } }));
-        if (changes.length && 'serviceWorker' in navigator) {
+        const settings = st.url && st.code && !st.oldScript ? pendingSettings() : [];
+        await c.put(new Request('_pending'), new Response(JSON.stringify({ url: st.url || '', key: st.code || '', changes, settings }), { headers: { 'Content-Type': 'application/json' } }));
+        if ((changes.length || settings.length) && 'serviceWorker' in navigator) {
           const reg = await navigator.serviceWorker.ready;
           if (reg.sync) await reg.sync.register('kibubu-sync').catch(() => {});
         }
@@ -162,9 +180,10 @@
       const local = LocalDB.all('tx'); let n = 0;
       for (const id of Object.keys(local)) if (st.synced[id] !== sigL(local[id])) n++;
       for (const id of Object.keys(st.synced)) if (!local[id]) n++;
+      if (!st.oldScript) n += pendingSettings().length;
       return n;
     },
-    state() { return { configured: this.configured(), busy, last: st.last || 0, err: st.err || null, url: st.url || '', code: st.code || '', sheet: st.sheet || '', pending: this.pending(), online: navigator.onLine }; },
+    state() { return { oldScript: !!st.oldScript, configured: this.configured(), busy, last: st.last || 0, err: st.err || null, url: st.url || '', code: st.code || '', sheet: st.sheet || '', pending: this.pending(), online: navigator.onLine }; },
     statusLine() {
       const s = this.state(), n = s.pending, nn = n + (n === 1 ? ' entry' : ' entries');
       if (!n && !s.err) return '';
@@ -172,6 +191,7 @@
       if (!s.online) return nn + ' saved on this phone. They sync when you are back online.';
       if (s.busy) return 'Syncing ' + nn + '…';
       if (s.err) return (n ? nn + ' waiting. ' : '') + s.err;
+      if (st.oldScript && !n) return '';
       return nn + ' waiting to sync…';
     },
     setup(url, code) { st.url = (url || '').trim(); st.code = (code || '').trim(); st.err = null; saveSt(); notify(); this.soon(100); },

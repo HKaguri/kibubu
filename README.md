@@ -47,6 +47,13 @@ If you'd rather not use an APK, open the link in Chrome on the phone and tap **�
 - **The Excel workbook:** Me → **Download workbook** builds v10 with every entry from both phones added to Budget Tracking. Save it to your laptop or OneDrive as usual.
 - **Workbook updates:** if you change the workbook later (for example Planning), Henry can use **Me → Developer tools → Upload updated workbook**. Downloads then use your new version and add only entries logged after the upload.
 
+## Updating the sync script (needed once for version 8)
+Version 8 shares Henry's budget changes and your photos between the phones. To do that, the Google Sheet needs the new script:
+1. Open the **Kibubu Sync** sheet. Go to **Extensions → Apps Script**, replace everything with the new **Code.gs**, and click **Save**.
+2. Click **Deploy → Manage deployments**, then the ✏️ pencil. Under **Version**, choose **New version**, then click **Deploy**. The web app address stays the same, so you don't need to change anything on the phones.
+
+A new tab, **Kibubu Settings**, appears in the sheet after the next sync. Leave it as it is.
+
 ## Updating the app later
 Change the files on GitHub and raise `VERSION` in `sw.js` (for example `kibubu-6.1`). Phones show **"A new revamped Kibubu is here"** and update when you tap it. You only need a new APK if the name or icon changes.
 

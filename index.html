@@ -90,10 +90,26 @@ main{max-width:760px;margin:0 auto}
 .sync{font-size:13px;color:var(--mute);padding:0 18px 8px;max-width:760px;margin:0 auto}
 .sync.pending{color:#111;background:#ffd9cc;border-radius:14px;padding:8px 14px;margin:0 auto 10px;width:calc(100% - 36px);font-weight:600}
 .tx .t b .wait{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;background:var(--red);color:#111;border-radius:999px;padding:1px 8px;vertical-align:middle}
+.av{overflow:hidden}.av img{width:100%;height:100%;object-fit:cover;display:block}
+#v-me .card.frame{background:linear-gradient(135deg,#ff4a1c,#ff9a6c);color:#111}
+#v-me .card.frame p,#v-me .card.frame figcaption{color:#2a1208}
+.pics{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:12px 0 14px}
+.pics figure{margin:0;text-align:center}
+.pics .ph{aspect-ratio:1;border-radius:22px;background:#fff;border:6px solid #111;box-shadow:0 8px 0 #111;display:grid;place-items:center;overflow:hidden;font:900 64px/1 "Sofia Sans Condensed",sans-serif;color:#ff4a1c}
+.pics .ph img{width:100%;height:100%;object-fit:cover}
+.pics figcaption{font-weight:700;margin-top:12px}
+#v-me .card.frame .btn{background:#111;color:#fff}#v-me .card.frame .btn.ghost{background:transparent;color:#111;border:2px solid #111}
+.about dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:8px 0 12px}.about dt{font-weight:700}.about dd{margin:0;color:var(--mute)}
+.about h4{margin:14px 0 4px;font-size:15px}.about p{margin:0 0 6px}
+.bud.edit{cursor:pointer}.bud .tag{font-size:11px;font-weight:700;background:#ffe1d6;color:#c2300c;border-radius:999px;padding:1px 8px;margin-left:6px;vertical-align:middle}
+.budhint{color:var(--mute);font-size:14px;margin:12px 0}
+.dlg-in{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:20px;margin:6px 0 10px}
+#dlgbox .chk{display:flex;gap:12px;align-items:center;justify-content:flex-start;margin:6px 0 4px;font-weight:600;text-align:left}
+#dlgbox .chk input{width:24px!important;height:24px;min-width:24px;flex:none;margin:0;padding:0;accent-color:#ff4a1c}
 </style>
 <div id="app" hidden>
   <header class="top">
-    <button class="av sm" id="meav" data-go="me" aria-label="Me and settings">H</button>
+    <button class="av sm" id="meav" aria-label="Me, family sync and about">H</button>
     <div class="hi"><b id="hiname">Hi</b><span id="hisub"></span></div>
     <div class="monthbar"><button id="mprev" aria-label="Previous month">‹</button><span id="mlabel"></span><button id="mnext" aria-label="Next month">›</button></div>
   </header>
@@ -295,6 +311,12 @@ h2.sec button{font:600 14px "Instrument Sans",sans-serif;color:var(--red);min-he
 </style>
 <section class="view" id="v-me" hidden>
   <h1 style="font-size:46px;margin:4px 0 14px" id="mename">You</h1>
+  <div class="card frame">
+    <h3>Our family frame</h3>
+    <div class="pics"><figure><div class="ph" id="ph-henry">H</div><figcaption>Henry</figcaption></figure><figure><div class="ph" id="ph-essie">E</div><figcaption>Essie</figcaption></figure></div>
+    <div class="btns"><label class="btn" for="phfile" id="phbtn">Add my photo</label><input id="phfile" type="file" accept="image/*" hidden><button class="btn ghost" id="phdel" hidden>Remove my photo</button></div>
+    <p id="phmsg" role="status" style="margin:10px 0 0">Each of you adds your own photo. It shows on both phones.</p>
+  </div>
   <div class="card" id="odcard">
     <h3>Family sync</h3>
     <p id="odstate">Checking…</p>
@@ -304,6 +326,16 @@ h2.sec button{font:600 14px "Instrument Sans",sans-serif;color:var(--red);min-he
     <input id="odcode" type="text" inputmode="numeric" autocomplete="off" placeholder="6 digits" style="width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg)">
     <div class="btns" style="margin-top:12px"><button class="btn" id="odsave">Save and sync</button><button class="btn ghost" id="odsync">Sync now</button><button class="btn ghost" id="odopen" hidden>Open Google Sheet</button></div>
     <p id="odmsg" role="status" style="margin:10px 0 0"></p>
+  </div>
+  <div class="card about">
+    <h3>About Kibubu</h3>
+    <dl><dt>Version</dt><dd id="abver"></dd><dt>Released</dt><dd id="abdate"></dd><dt>Made for</dt><dd>Henry and Essie</dd></dl>
+    <h4>Purpose</h4>
+    <p>Kibubu, Swahili for piggy bank, is our family money app. It makes logging every shilling we spend, earn and save take seconds, even with no internet, and keeps our family budget workbook complete and honest.</p>
+    <h4>Vision</h4>
+    <p>A home that plans together, spends on purpose and grows its savings every month: free of debt, ready for surprises, and building the future we want for our family.</p>
+    <h4 id="abnewh">New in this version</h4>
+    <ul id="abnew" style="margin:0;padding-left:20px;display:grid;gap:4px"></ul>
   </div>
   <div class="card dl">
     <h3>Excel workbook</h3>
@@ -324,7 +356,7 @@ h2.sec button{font:600 14px "Instrument Sans",sans-serif;color:var(--red);min-he
   </div>
   <div class="card">
     <h3>Lock Kibubu</h3>
-    <p>Hand the phone over safely. Kibubu locks itself after 5 minutes without a tap.</p>
+    <p>Hand the phone over safely. Kibubu locks itself when your screen goes off, when you leave the app for more than 15 seconds, and after 5 minutes without a tap.</p>
     <button class="btn ghost" id="lockbtn">Lock now</button>
   </div>
   <div class="card" id="devcard" hidden>
@@ -488,8 +520,9 @@ const QUOTES = [
  {"k":"Modern","t":"Small daily improvements over time lead to stunning results.","e":"","s":"Robin Sharma"}
 ]
 ;
-const APP_VERSION = 7;
-const WHATS_NEW = ['Kibubu is now its own app on your phone. It opens and works with no internet at all', 'Syncs by itself as soon as your internet is back, even when Kibubu is closed', 'Entries sync between both phones through your free family Google Sheet', 'Download workbook gives the full Excel workbook with every entry from both phones in Budget Tracking', 'Updated to workbook v10: Gas on Essie\'s budget is per month, Sokoni stands alone, Essie\'s personal items count as supermarket shopping'];
+const APP_VERSION = 8;
+const APP_RELEASED = '21 December 2026';
+const WHATS_NEW = ['Henry can adjust the budget for any month, for one month or the rest of the year, and both phones see it', 'A family photo frame in Me: add your own photo and change it whenever you like', 'About Kibubu in Me: the version you are on, why Kibubu exists and where we are going', 'Kibubu locks when your screen goes off, so it always asks for your PIN', 'Tap your photo, top left, to open Me. Tap it again to go back to where you were'];
 const PEOPLE = { henry: { name: 'Henry', i: 'H', cls: '' }, essie: { name: 'Essie', i: 'E', cls: 'e' } };
 const DEFAULT_PIN = '2027';
 const $ = id => document.getElementById(id);
@@ -549,7 +582,14 @@ async function sha(s) {
 }
 const salt = () => [...crypto.getRandomValues(new Uint8Array(12))].map(x => x.toString(16).padStart(2, '0')).join('');
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('on'), 2200); }
-function avatar(w, extra = '') { const p = PEOPLE[w] || { i: '?', cls: '' }; return '<span class="av ' + p.cls + ' ' + extra + '">' + p.i + '</span>'; }
+const photoOf = w => { const x = (S.set || {})['photo:' + w]; return x && typeof x.v === 'string' && x.v.startsWith('data:image/') ? x.v : null; };
+const avInner = w => { const ph = photoOf(w); return ph ? '<img src="' + ph + '" alt="">' : esc((PEOPLE[w] || { i: '?' }).i); };
+function avatar(w, extra = '') { const p = PEOPLE[w] || { i: '?', cls: '' }; return '<span class="av ' + p.cls + ' ' + extra + '">' + avInner(w) + '</span>'; }
+function drawPhotos() {
+  document.querySelectorAll('#people .who').forEach(b => { const a = b.querySelector('.av'); if (a) a.innerHTML = avInner(b.dataset.who); });
+  ['henry', 'essie'].forEach(w => { const el = $('ph-' + w); if (el) el.innerHTML = photoOf(w) ? '<img src="' + photoOf(w) + '" alt="' + PEOPLE[w].name + '">' : PEOPLE[w].i; });
+  if (S.who) { $('meav').innerHTML = avInner(S.who); $('phbtn').textContent = photoOf(S.who) ? 'Change my photo' : 'Add my photo'; $('phdel').hidden = !photoOf(S.who); }
+}
 
 /* ---------- dialog ---------- */
 function dialog(html, onMount) {
@@ -615,19 +655,27 @@ function unlock(w, isDefault) {
   let seen = 0; try { seen = +localStorage.getItem('kibubu-seen-' + w) || 0; } catch (e) {}
   if (seen < APP_VERSION) setTimeout(() => dialog('<h3>New in Kibubu ' + APP_VERSION + '</h3><p>Fresh features for you:</p><ul style="margin:0;padding-left:20px;display:grid;gap:6px">' + WHATS_NEW.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul><button class="btn red" id="wn-ok">Let\'s go</button>', c => $('wn-ok').onclick = () => { try { localStorage.setItem('kibubu-seen-' + w, APP_VERSION); } catch (e) {} c(); }), 700);
 }
-function lockApp() {
+function lockApp(keep) {
   $('nudge').hidden = true;
-  S.who = null; pick = null; entry = ''; drawDots(); closeSheet();
-  document.querySelectorAll('#people .who').forEach(x => x.setAttribute('aria-pressed', 'false'));
-  lockMsg('Choose your name, then enter your PIN');
+  S.who = null; pick = keep || null; entry = ''; drawDots(); closeSheet(); try { $('dlg').hidden = true; } catch (e) {}
+  document.querySelectorAll('#people .who').forEach(x => x.setAttribute('aria-pressed', String(!!keep && x.dataset.who === keep)));
+  lockMsg(keep ? 'Hi ' + PEOPLE[keep].name + ', enter your PIN' : 'Choose your name, then enter your PIN');
   $('lock').hidden = false; $('app').hidden = true; $('tabs').hidden = true;
 }
 let lastAct = Date.now();
 ['pointerdown', 'keydown', 'touchstart', 'wheel', 'input'].forEach(ev => addEventListener(ev, () => { lastAct = Date.now(); }, { capture: true, passive: true }));
 function idleCheck() {
-  if (S.who && Date.now() - lastAct > 5 * 60000) { lockApp(); lockMsg('Locked after 5 minutes without a tap. Enter your PIN.'); }
+  if (S.who && Date.now() - lastAct > 5 * 60000) { const w = S.who; lockApp(w); lockMsg('Locked after 5 minutes without a tap. Hi ' + PEOPLE[w].name + ', enter your PIN.'); }
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) idleCheck(); });
+const AWAY_LOCK_MS = 15000;
+let hiddenAt = 0;
+function awayCheck() {
+  if (S.who && hiddenAt && Date.now() - hiddenAt >= AWAY_LOCK_MS && !(S.picking && Date.now() - S.picking < 3 * 60000)) { const w = S.who; lockApp(w); lockMsg('Locked while you were away. Hi ' + PEOPLE[w].name + ', enter your PIN.'); }
+  hiddenAt = 0;
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) hiddenAt = Date.now(); else { awayCheck(); idleCheck(); } });
+addEventListener('pagehide', () => { if (!hiddenAt) hiddenAt = Date.now(); });
+addEventListener('pageshow', () => { if (!document.hidden) awayCheck(); });
 function hourlyNudge() {
   if (!S.who || S.nudgeOff || !$('sheet').hidden || !$('dlg').hidden) return;
   const mine = Math.max(0, ...allTx().filter(t => t.by === S.who).map(t => t.at || 0));
@@ -690,6 +738,10 @@ function go(tab) {
   render(); window.scrollTo(0, 0); snap();
 }
 document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) go(g.dataset.go); });
+$('meav').addEventListener('click', () => {
+  if (S.tab === 'me') { const back = S.prevTab && S.prevTab !== 'me' ? S.prevTab : 'home', sh = S.prevSheet; S.prevTab = null; S.prevSheet = false; go(back); if (sh) openSheet(); }
+  else { S.prevTab = S.tab; S.prevSheet = !$('sheet').hidden; if (S.prevSheet) closeSheet(); go('me'); }
+});
 $('mprev').onclick = () => { S.month = shiftMonth(S.month, -1); render(); snap(); };
 $('mnext').onclick = () => { S.month = shiftMonth(S.month, 1); render(); snap(); };
 
@@ -701,7 +753,10 @@ function agg(ym, type) {           // workbook history + Kibubu entries, by cate
   return o;
 }
 const baseCount = ym => (APP.base && APP.base[ym]) ? true : false;
-const planOf = (ym, type) => (APP.plan[ym] || {})[type] || {};
+const budOv = ym => { const x = (S.set || {})['budget:' + ym]; return (x && x.v && typeof x.v === 'object') ? x.v : {}; };
+const planOf = (ym, type) => ({ ...((APP.plan[ym] || {})[type] || {}), ...(budOv(ym)[type] || {}) });
+function setSetting(key, v) { return db.doc('settings/' + key).set({ v, at: Date.now(), by: S.who }); }
+function allPlanChanges() { const o = {}; Object.keys(S.set || {}).forEach(k => { if (k.startsWith('budget:')) { const v = S.set[k].v; if (v && Object.keys(v).some(T => Object.keys(v[T] || {}).length)) o[k.slice(7)] = v; } }); return o; }
 const sum = (arr, f) => arr.reduce((a, x) => a + (f ? f(x) : x), 0);
 function streak() {
   const days = new Set(allTx().map(t => t.d)); let n = 0; const d = new Date();
@@ -718,9 +773,10 @@ function txRow(t) {
   return '<button class="tx" data-id="' + esc(t.id) + '">' + avatar(t.by) + '<span class="t"><b>' + esc(t.cat) + (t.pending ? '<span class="wait">waiting to sync</span>' : '') + '</b><span>' + esc(sub || PEOPLE[t.by]?.name || '') + '</span></span><span class="a ' + cls + '">' + sign + fmt(t.amt) + '</span></button>';
 }
 function render() {
+  drawPhotos();
   if (!S.who) return;
   const me = PEOPLE[S.who];
-  $('meav').className = 'av sm ' + me.cls; $('meav').textContent = me.i;
+  $('meav').className = 'av sm ' + me.cls; $('meav').innerHTML = avInner(S.who);
   const h = new Date().getHours();
   $('hiname').textContent = 'Hi, ' + me.name;
   $('hisub').textContent = h < 12 ? 'Habari ya asubuhi' : h < 17 ? 'Habari ya mchana' : 'Habari ya jioni';
@@ -763,11 +819,13 @@ function render() {
     const act = agg(S.month, T);
     const names = [...new Set([...Object.keys(plan), ...Object.keys(act)])];
     const rows = names.map(n => ({ n, p: plan[n] || 0, a: act[n] || 0 })).sort((x, y) => (y.p ? y.a / y.p : 9) - (x.p ? x.a / x.p : 9));
-    $('budsub').textContent = monthName(S.month) + ' · ' + T.toLowerCase() + (baseCount(S.month) ? ' from workbook v7 and Kibubu' : ' logged in Kibubu') + ' against the plan in Budget Planning.';
+    $('budsub').textContent = monthName(S.month) + ' · ' + T.toLowerCase() + (baseCount(S.month) ? ' from the workbook and Kibubu' : ' logged in Kibubu') + ' against the plan' + (Object.keys(budOv(S.month)).length ? ' (with Henry\'s changes).' : ' in Budget Planning.');
     $('budlist').innerHTML = rows.length ? rows.map(r => {
       const pc = r.p ? r.a / r.p * 100 : 100, over = T === 'Expenses' && r.a > r.p;
-      return '<div class="bud' + (over ? ' over' : '') + '"><div class="h">' + esc(r.n) + '<span>' + fmt(r.a) + (r.p ? ' / ' + fmt(r.p) : ' · not planned') + '</span></div><div class="track"><u style="width:' + Math.max(0, Math.min(100, pc)) + '%"></u></div></div>';
+      const adj = (budOv(S.month)[T] || {})[r.n] !== undefined, ed = S.owner;
+      return '<div class="bud' + (over ? ' over' : '') + (ed ? ' edit' : '') + '"' + (ed ? ' role="button" tabindex="0" data-bcat="' + esc(r.n) + '" aria-label="Change the ' + esc(r.n) + ' budget"' : '') + '><div class="h">' + esc(r.n) + (adj ? '<span class="tag">adjusted</span>' : '') + '<span>' + fmt(r.a) + (r.p ? ' / ' + fmt(r.p) : ' · not planned') + '</span></div><div class="track"><u style="width:' + Math.max(0, Math.min(100, pc)) + '%"></u></div></div>';
     }).join('') : '<div class="empty">No plan or entries for this month.</div>';
+    $('budlist').innerHTML += S.owner ? '<p class="budhint">Tap any line to change its budget.</p><button class="btn ghost" id="budadd">+ Budget another category</button>' : '<p class="budhint">Only Henry can change the budget.</p>';
     document.querySelectorAll('#budtype .chip').forEach(c => c.setAttribute('aria-pressed', String(c.dataset.t === T)));
   }
   if (S.tab === 'history') {
@@ -790,6 +848,8 @@ function render() {
     const pending = entriesForExcel();
     $('dltxt').textContent = (outbox.length ? outbox.length + ' entries are still waiting to sync and are included below. ' : '') + 'Download the family workbook' + (S.cfg.templateName ? ' (' + S.cfg.templateName + ')' : ' (v10)') + ' with ' + pending.length + ' Kibubu ' + (pending.length === 1 ? 'entry' : 'entries') + ' added to Budget Tracking. Every tab recalculates when you open it in Excel.';
     $('dlbtn').hidden = !dlc; drawCloud();
+    $('abver').textContent = 'Kibubu ' + APP_VERSION; $('abdate').textContent = APP_RELEASED; $('abnewh').textContent = 'New in version ' + APP_VERSION;
+    $('abnew').innerHTML = WHATS_NEW.map(x => '<li>' + esc(x) + '</li>').join('');
     if (!dlc) $('dlmsg').textContent = 'Downloads are not available here.';
     $('devcard').hidden = !S.owner;
     $('tpltxt').textContent = S.cfg.templateAsset ? 'Workbook template: ' + (S.cfg.templateName || 'uploaded workbook') + ', uploaded ' + new Date(S.cfg.templateAt).toLocaleString('en-GB') + '. Downloads add only entries logged after that.' : 'Workbook template: built-in v10. Downloads add every Kibubu entry.';
@@ -899,6 +959,36 @@ $('svper').addEventListener('click', e => { const c = e.target.closest('.chip');
 
 /* filters */
 $('budtype').addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; S.budType = c.dataset.t; render(); });
+$('budlist').addEventListener('click', e => { if (!S.owner) return; if (e.target.closest('#budadd')) return editBudget(null); const b = e.target.closest('[data-bcat]'); if (b) editBudget(b.dataset.bcat); });
+$('budlist').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset.bcat) { e.preventDefault(); editBudget(e.target.dataset.bcat); } });
+function editBudget(cat) {
+  if (!S.owner) return;
+  const T = S.budType, ym = S.month, y = ym.slice(0, 4), mo = +ym.slice(5);
+  const wbPlan = ((APP.plan[ym] || {})[T] || {}), cur = cat ? (planOf(ym, T)[cat] || 0) : '';
+  const hasOv = cat && (budOv(ym)[T] || {})[cat] !== undefined;
+  const cats = ((APP.cats || {})[T] || []).filter(c => !(c in planOf(ym, T)) || !planOf(ym, T)[c]);
+  const pickHtml = cat ? '' : '<label for="b-cat" style="font-weight:600">Category</label><select id="b-cat" class="dlg-in" style="font-size:17px">' + cats.map(c => '<option>' + esc(c) + '</option>').join('') + '<option value="__new">Something new…</option></select><input id="b-new" class="dlg-in" placeholder="Name the new category" hidden style="font-size:17px">';
+  dialog('<h3>' + (cat ? esc(cat) : 'Budget another category') + '</h3><p>' + monthName(ym) + ' · ' + T.toLowerCase() + (cat && wbPlan[cat] !== undefined ? '. Workbook plan: KES ' + fmt(wbPlan[cat]) + '.' : '.') + '</p>' + pickHtml +
+    '<label for="b-amt" style="font-weight:600">Monthly budget (KES)</label><input id="b-amt" class="dlg-in" type="number" inputmode="decimal" min="0" step="1" value="' + cur + '">' +
+    (mo < 12 ? '<label class="chk"><input type="checkbox" id="b-rest"> Also use it for the rest of ' + y + ' (' + MONTHS[mo].slice(0, 3) + '–Dec)</label>' : '') +
+    '<div class="err" id="b-e"></div><div class="btns"><button class="btn red" id="b-save">Save</button>' + (hasOv ? '<button class="btn ghost" id="b-reset">Back to workbook plan</button>' : '') + '<button class="btn ghost" id="b-x">Cancel</button></div>', close => {
+    $('b-x').onclick = close;
+    if ($('b-cat')) $('b-cat').onchange = () => { $('b-new').hidden = $('b-cat').value !== '__new'; };
+    const months = () => { const L = [ym]; if ($('b-rest') && $('b-rest').checked) for (let m = mo + 1; m <= 12; m++) L.push(y + '-' + pad2(m)); return L; };
+    $('b-save').onclick = async () => {
+      let c = cat || ($('b-cat').value === '__new' ? $('b-new').value.trim() : $('b-cat').value);
+      const a = +$('b-amt').value;
+      if (!c) { $('b-e').textContent = 'Choose or name a category.'; return; }
+      if (!(a >= 0) || $('b-amt').value === '') { $('b-e').textContent = 'Type an amount of 0 or more.'; return; }
+      for (const m of months()) { const v = JSON.parse(JSON.stringify(budOv(m))); v[T] = v[T] || {}; v[T][c] = Math.round(a * 100) / 100; await setSetting('budget:' + m, v); }
+      close(); toast(months().length > 1 ? 'Budget saved for ' + months().length + ' months' : 'Budget saved'); render();
+    };
+    if ($('b-reset')) $('b-reset').onclick = async () => {
+      for (const m of months()) { const v = JSON.parse(JSON.stringify(budOv(m))); if (v[T]) { delete v[T][cat]; if (!Object.keys(v[T]).length) delete v[T]; } await setSetting('budget:' + m, v); }
+      close(); toast('Back to the workbook plan'); render();
+    };
+  });
+}
 $('htype').addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; if (c.dataset.t) S.hType = c.dataset.t; else S.hWho = S.hWho === c.dataset.w ? null : c.dataset.w; render(); });
 $('hsearch').addEventListener('input', e => { S.q = e.target.value; render(); });
 document.addEventListener('click', e => { const r = e.target.closest('.tx'); if (r) openSheet(allTx().find(t => t.id === r.dataset.id)); });
@@ -1048,12 +1138,12 @@ $('dlbtn').onclick = async () => {
     const tpl = await fetchJson(url, p => bar.style.width = (4 + p * 60) + '%');
     $('dlmsg').textContent = 'Adding your entries…'; bar.style.width = '70%';
     const list = entriesForExcel().map(t => ({ d: t.d, type: t.type, cat: t.cat, amt: t.amt, note: [t.note, t.story].filter(Boolean).join(' — ') + (t.note || t.story ? ' · ' : '') + (PEOPLE[t.by]?.name || ''), at: t.at }));
-    const res = await KibubuXlsx.buildWorkbook(JSZip, tpl, list);
+    const res = await KibubuXlsx.buildWorkbook(JSZip, tpl, list, { plan: allPlanChanges() });
     bar.style.width = '100%';
     const name = 'CONSOLIDATED FAMILY BUDGET WORKBOOK ' + todayStr() + '.xlsx';
     $('dlmsg').textContent = 'Ready. Confirm the download.';
     await dlc.save({ filename: name, data: new Blob([res.bytes]) });
-    $('dlmsg').textContent = 'Saved ' + name + ' with ' + res.rows + ' Kibubu ' + (res.rows === 1 ? 'entry' : 'entries') + ' in Budget Tracking (rows ' + res.firstRow + '–' + res.lastRow + ').';
+    $('dlmsg').textContent = 'Saved ' + name + (res.rows ? ' with ' + res.rows + ' Kibubu ' + (res.rows === 1 ? 'entry' : 'entries') + ' in Budget Tracking (rows ' + res.firstRow + '–' + res.lastRow + ').' : '.') + (res.planned ? ' Henry\'s ' + res.planned + ' budget ' + (res.planned === 1 ? 'change is' : 'changes are') + ' in Budget Planning.' : '');
     burst('Income');
   } catch (err) {
     const c = err && err.code;
@@ -1087,6 +1177,29 @@ $('csv').onclick = async () => {
   catch (err) { $('devmsg').textContent = err?.code === 'declined' ? 'Cancelled.' : 'Could not save the CSV.'; }
 };
 
+/* ---------- family photo frame ---------- */
+async function shrinkPhoto(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('That file is not a photo Kibubu can read.')); i.src = url; });
+    const side = Math.min(img.naturalWidth, img.naturalHeight), sx = (img.naturalWidth - side) / 2, sy = (img.naturalHeight - side) / 2;
+    for (const [px, q] of [[240, .8], [200, .72], [160, .65]]) {
+      const cv = document.createElement('canvas'); cv.width = cv.height = px;
+      cv.getContext('2d').drawImage(img, sx, sy, side, side, 0, 0, px, px);
+      const d = cv.toDataURL('image/jpeg', q); if (d.length < 45000) return d;
+    }
+    throw new Error('That photo is too detailed. Try another one.');
+  } finally { URL.revokeObjectURL(url); }
+}
+$('phbtn').addEventListener('click', () => { S.picking = Date.now(); });
+$('phfile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; S.picking = 0; if (!f || !S.who) return;
+  $('phmsg').textContent = 'Fitting your photo into the frame…';
+  try { const d = await shrinkPhoto(f); await setSetting('photo:' + S.who, d); $('phmsg').textContent = 'Looking good! Your photo shows on both phones after the next sync.'; burst('Income'); }
+  catch (err) { $('phmsg').textContent = err.message || 'Could not use that photo.'; }
+});
+$('phdel').onclick = async () => { await setSetting('photo:' + S.who, null); $('phmsg').textContent = 'Photo removed.'; };
+
 /* ---------- confetti ---------- */
 function burst(type) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -1114,6 +1227,7 @@ function drawCloud() {
   let t = !c.configured ? 'Not set up yet. Paste the sync address and family code from the setup guide. Entries are safe on this phone meanwhile.'
     : (c.pending ? c.pending + (c.pending === 1 ? ' change' : ' changes') + ' waiting. ' : 'Both phones are in sync. ') + (when ? 'Last sync ' + when + '.' : '');
   if (c.err) t += ' ' + c.err;
+  if (c.oldScript) t += ' Budgets and photos are not shared yet: Henry needs to update the Google Apps Script (see the setup guide, "Updating the sync script").';
   if (!c.online) t += ' You are offline.';
   $('odstate').textContent = t;
   if (document.activeElement !== $('odurl')) $('odurl').value = c.url;
@@ -1130,6 +1244,7 @@ $('odsave').onclick = () => {
 $('odsync').onclick = () => { $('odmsg').textContent = ''; KibubuGo.Cloud.sync(); };
 $('odopen').onclick = () => { const u = KibubuGo.Cloud.state().sheet; if (u) window.open(u, '_blank'); };
 
+window.KibubuDebug = { get S() { return S; }, planOf, photoOf, budOv };
 /* ---------- start: everything lives on this phone ---------- */
 (async () => {
   const G = window.KibubuGo;
@@ -1152,6 +1267,7 @@ $('odopen').onclick = () => { const u = KibubuGo.Cloud.state().sheet; if (u) win
     drawSync(); render(); if (!$('sheet').hidden) drawSheet();
   });
   db.doc('config/app').onSnapshot(s => { S.cfg = s.exists ? { ...s.data() } : {}; render(); });
+  db.collection('settings').onSnapshot(s => { S.set = {}; s.docs.forEach(d => S.set[d.id] = d.data()); render(); drawPhotos(); });
   flushOutbox();
   G.Cloud.on(() => { drawSync(); if (S.tab === 'me') drawCloud(); });
   G.Cloud.onSynced = r => toast(r.pulled && !r.sent ? 'Updated from the other phone' : 'Synced with the family sheet');
