@@ -54,6 +54,31 @@ Version 8 shares Henry's budget changes and your photos between the phones. To d
 
 A new tab, **Kibubu Settings**, appears in the sheet after the next sync. Leave it as it is.
 
+## Kibubu 13
+- **M-Pesa SMS:** on the + screen, tap **📩 Paste M-Pesa SMS**, or long-press the SMS in Messages and tap **Share → Kibubu** (this needs a rebuilt APK, see below). Kibubu reads the amount, date, who, code and fee, and suggests the category and account. It learns your choices for each shop or person. The M-Pesa fee is logged as Transaction Charges. Pasting the same message twice is blocked.
+- **Transfer:** the fourth type on the + screen. It moves money between accounts without counting as spending, income or saving.
+- **Plan tools** on Home and in Me:
+  - **🔁 Recurring:** rent, salaries, wifi and so on, monthly, every 2 months, weekly or yearly. They appear under **Heads up** when due, and **Log** saves them in one tap.
+  - **🎯 Goals:** a target, a deadline and an account (or all savings). Kibubu shows how much to save each month to make it.
+  - **🧾 Bills & debts:** what you owe or are owed, with payments. A payment can also log an entry.
+  - **🏆 Challenges:** no spending on a category for N days, keep a category under an amount, save an amount this month, or log every day.
+  - **📊 Report:** the monthly family summary, shareable on WhatsApp. Home reminds you of it in the first 5 days of each month.
+- **Heads up (alerts):** categories at 80% or over budget, recurring entries due within 3 days, and bills due within 7 days.
+- **Fix a balance:** tap the 🐷 bubble, then an account, and type its real balance. Kibubu logs the difference as a balance correction.
+- **Receipts:** **📎 Add receipt photo** on any entry. Receipts stay on the phone that took them. They don't go to the sheet, to keep syncing fast.
+- **History filters:** by account, period or date range, and amount, on top of search, which now also covers narration and amounts.
+- **Trends:** in Budget, each category's last 6 months and the change from last month.
+- **Meals:** Home shows today's meals from the workbook's Meal Plan (January 2027) and compares the week's planned meal cost with food spending.
+- **Shortcuts:** long-press the Kibubu icon for New expense, New income, Transfer or M-Pesa SMS (this needs a rebuilt APK).
+
+### Rebuilding the APK for Shortcuts and Share → Kibubu
+These two come from the app's settings file, which Android reads only when the APK is built:
+1. On pwabuilder.com, enter `https://hkaguri.github.io/kibubu/` and choose **Android → Generate package**.
+2. In the options, choose **Use mine** for the signing key, and upload the key file and passwords from your **first** PWABuilder zip.
+3. Install the new APK over the old one. Your data stays.
+
+Everything else in Kibubu 13 works with the normal **Update** banner.
+
 ## Kibubu 12
 - **Fingerprint login:** in Me, under **Fingerprint login**, tap **Turn on fingerprint** and touch the sensor. On the lock screen, tap **Use fingerprint**. Your PIN always works too. It's set up per phone and per person, using the phone's own fingerprint sensor. Your fingerprint never leaves the phone.
 - **Themes:** in Me, under **Your theme**, choose Kibubu, Midnight, Savanna, Ocean or Bloom. Each person's theme syncs and stays until they change it. The lock screen always uses the Kibubu colours.

@@ -184,6 +184,7 @@ h2.sec button{font:600 14px "Instrument Sans",sans-serif;color:var(--red);min-he
     <div class="of" id="heroof"></div>
   </div>
   <p class="basenote" id="basenote" hidden></p>
+  <div id="fx-home"></div>
   <h2 class="sec" style="font-size:24px;margin-top:0">Quick add</h2>
   <div class="chips quick" id="quick" role="group" aria-label="Quick add"></div>
   <div class="stats">
@@ -221,6 +222,7 @@ h2.sec button{font:600 14px "Instrument Sans",sans-serif;color:var(--red);min-he
     <button class="chip" data-t="Savings" aria-pressed="false">Savings</button>
   </div>
   <div id="budlist"></div>
+  <div id="fx-trends"></div>
 </section>
 
 
@@ -265,6 +267,7 @@ h2.sec button{font:600 14px "Instrument Sans",sans-serif;color:var(--red);min-he
 .lvl span{font-size:13px;font-weight:600}
 </style>
 <section class="view" id="v-savings" hidden>
+  <div id="fx-goals"></div>
   <div class="svh"><div class="lab" id="svlab">Saved this year</div><div class="big num" id="svbig"><small>KES</small>0</div><div class="amb" id="svamb"></div></div>
   <div class="chips" id="svper" role="group" aria-label="Period">
     <button class="chip" data-p="week" aria-pressed="false">This week</button>
@@ -305,7 +308,7 @@ h2.sec button{font:600 14px "Instrument Sans",sans-serif;color:var(--red);min-he
     <button class="chip" data-w="henry" aria-pressed="false">Henry</button>
     <button class="chip" data-w="essie" aria-pressed="false">Essie</button>
   </div>
-  <p class="histhint">Tap any entry to edit it or delete it.</p><div id="hist"></div>
+  <div id="fx-hfilter"></div><p class="histhint">Tap any entry to edit it or delete it.</p><div id="hist"></div>
 </section>
 
 <!-- ME / SETTINGS -->
@@ -335,6 +338,7 @@ h2.sec button{font:600 14px "Instrument Sans",sans-serif;color:var(--red);min-he
     <div class="btns"><label class="btn" for="phfile" id="phbtn">Add my photo</label><input id="phfile" type="file" accept="image/*" hidden><button class="btn ghost" id="phdel" hidden>Remove my photo</button></div>
     <p id="phmsg" role="status" style="margin:10px 0 0">Each of you adds your own photo. It shows on both phones.</p>
   </div>
+  <div id="fx-me"></div>
   <div class="card" id="lookcard">
     <h3>Your theme</h3>
     <p>Only you see your theme. It stays until you change it, on any phone.</p>
@@ -426,8 +430,8 @@ nav.tabs .fab svg{width:32px;height:32px;stroke-width:3}
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:31;background:var(--bg);border-radius:30px 30px 0 0;max-width:760px;margin:0 auto;max-height:94vh;overflow:auto;padding:10px 18px calc(18px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .28s cubic-bezier(.2,.9,.3,1.1)}
 .sheet.on{transform:none}
 .grab{width:44px;height:5px;border-radius:9px;background:var(--line);margin:0 auto 10px}
-.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--card);border-radius:18px;padding:4px;gap:4px}
-.seg button{min-height:44px;border-radius:14px;font-weight:700}
+.seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;background:var(--card);border-radius:18px;padding:4px;gap:4px}
+.seg button{min-height:44px;border-radius:14px;font-weight:700;font-size:15px;padding:0 4px}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .amt{display:flex;align-items:baseline;justify-content:center;gap:8px;margin:14px 0 4px;font:900 clamp(58px,19vw,96px)/1 "Sofia Sans Condensed",sans-serif;letter-spacing:-.02em}
 .amt small{font-size:.32em;color:var(--mute)}
@@ -482,14 +486,18 @@ nav.tabs .fab svg{width:32px;height:32px;stroke-width:3}
     <button data-t="Expenses" aria-pressed="true">Expense</button>
     <button data-t="Income" aria-pressed="false">Income</button>
     <button data-t="Savings" aria-pressed="false">Savings</button>
+    <button data-t="Transfer" aria-pressed="false">Transfer</button>
   </div>
+  <div id="fx-sheet-top"></div>
   <div class="amt" id="amt"><small>KES</small><span id="amtv">0</span></div>
   <div class="flow" id="flow" hidden><button class="chip" data-s="1" aria-pressed="true">Put in</button><button class="chip" data-s="-1" aria-pressed="false">Took out</button></div>
+  <div class="acctl" id="catlbl" hidden><b aria-hidden="true">→</b><span>To which account?</span></div>
   <div class="cats" id="cats" role="group" aria-label="Category"></div>
   <div class="acctbox" id="acctbox"><div class="acctl"><b aria-hidden="true">⇄</b><span id="acctlbl">Paid from</span></div><p class="acctnote" id="acctnote"></p><div class="cats" id="accts" role="group" aria-label="Account"></div></div>
   <div class="fields"><input id="fdate" type="date" aria-label="Date"><input id="fnote" type="text" maxlength="120" placeholder="What was it? (optional)" aria-label="Details"></div>
   <button id="storybtn">+ Narrate this transaction</button>
   <div class="story" id="storybox" hidden><textarea id="fstory" maxlength="500" placeholder="Narrate it: what happened, why, who it was for. It goes into Details in Budget Tracking." aria-label="Narration"></textarea><button class="mic" id="mic" hidden aria-label="Dictate the narration"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><div class="live" id="miclive"></div></div>
+  <div id="fx-sheet-bottom"></div>
   <div class="kp" id="kp"></div>
   <button class="save" id="savebtn" disabled>Log it</button>
   <div class="sheetfoot"><button class="danger" id="delbtn" hidden>Delete entry</button><button class="linkish" id="cancel" style="margin-left:auto">Cancel</button></div>
@@ -529,6 +537,7 @@ nav.tabs .fab svg{width:32px;height:32px;stroke-width:3}
 <script src="jszip.min.js"></script>
 <script src="config.js"></script>
 <script src="sync.js"></script>
+<script src="features.js" defer></script>
 <script src="xlsxfill.js"></script>
 <script>
 {
@@ -572,9 +581,9 @@ const QUOTES = [
  {"k":"Modern","t":"Small daily improvements over time lead to stunning results.","e":"","s":"Robin Sharma"}
 ]
 ;
-const APP_VERSION = 12;
+const APP_VERSION = 13;
 const APP_RELEASED = '21 December 2026';
-const WHATS_NEW = ['Fingerprint login: turn it on in Me, then unlock with one touch', 'Five themes: pick yours in Me. Each of you keeps your own until you change it', 'The account side of every entry (paid from, received into, moved from) now stands out in its own highlighted box', 'A savings bubble on the right edge shows your total savings right now. Tap it for every account'];
+const WHATS_NEW = ['Paste or share an M-Pesa message and Kibubu fills in the entry', 'Recurring entries, bills and debts, savings goals with deadlines, and family challenges: tap Plan on Home', 'Budget alerts on Home when a category nears its limit or a bill is due', 'A monthly family report you can share on WhatsApp', 'Transfer between accounts, and fix an account balance in two taps from the savings bubble', 'Receipt photos, a better History search, trends in Budget, and this week\'s meals with their cost'];
 const PEOPLE = { henry: { name: 'Henry', i: 'H', cls: '' }, essie: { name: 'Essie', i: 'E', cls: 'e' } };
 const DEFAULT_PIN = '2027';
 const $ = id => document.getElementById(id);
@@ -693,7 +702,7 @@ function startScreens() {
   const o = phoneOwner();
   if (!o) { $('setup').hidden = false; $('lock').hidden = true; setTimeout(() => $('su-name').focus(), 300); return; }
   $('setup').hidden = true; $('lock').hidden = false; drawPeople(false);
-  if (!pick && o !== 'henry') selectWho(o);
+  if (!pick) selectWho(o);
 }
 $('su-go').onclick = () => {
   const v = $('su-name').value.trim().toLowerCase().split(/\s+/)[0] || '';
@@ -736,7 +745,7 @@ async function checkPin(w, pin) {
   return (await sha(p.s + ':' + pin)) === p.h;
 }
 function unlock(w, isDefault) {
-  S.who = w; entry = ''; drawDots(); S.unlockAt = Date.now(); lastAct = Date.now();
+  S.who = w; setTimeout(() => { try { window.KF && KF.onUnlock(); } catch (e) {} }, 900); entry = ''; drawDots(); S.unlockAt = Date.now(); lastAct = Date.now();
   $('lock').hidden = true; $('app').hidden = false; $('tabs').hidden = false;
   render();
   if (isDefault) setTimeout(() => toast('You are using the default PIN 2027. Change it in Me (tap your photo, top left).'), 400);
@@ -745,7 +754,7 @@ function unlock(w, isDefault) {
 }
 function lockApp(keep) {
   $('nudge').hidden = true; $('svbub').hidden = true; $('svpanel').hidden = true; S.devAs = false; drawPeople(false);
-  if (!keep && phoneOwner() && phoneOwner() !== 'henry') keep = phoneOwner();
+  if (!keep && phoneOwner()) keep = phoneOwner();
   S.who = null; pick = keep || null; entry = ''; drawDots(); closeSheet(); try { $('dlg').hidden = true; } catch (e) {} applySkin(); drawBioLock();
   document.querySelectorAll('#people .who').forEach(x => x.setAttribute('aria-pressed', String(!!keep && x.dataset.who === keep)));
   lockMsg(keep ? 'Hi ' + PEOPLE[keep].name + ', enter your PIN' : 'Choose your name, then enter your PIN');
@@ -865,6 +874,7 @@ function txRow(t) {
 }
 function render() {
   drawPhotos(); applySkin(); try { drawBubble(); } catch (e) {}
+  setTimeout(() => { try { window.KF && S.who && KF.render(); } catch (e) { console.error(e); } }, 0);
   if (!S.who) return;
   const me = PEOPLE[S.who];
   $('meav').className = 'av sm ' + me.cls; $('meav').innerHTML = avInner(S.who);
@@ -921,7 +931,7 @@ function render() {
   }
   if (S.tab === 'history') {
     const q = S.q.trim().toLowerCase();
-    const L = M.filter(t => !(isLinked(t) && mainOf(t))).filter(t => (S.hType === 'All' || t.type === S.hType) && (!S.hWho || t.by === S.hWho) && (!q || (t.cat + ' ' + (t.note || '')).toLowerCase().includes(q)))
+    const L = M.filter(t => !(isLinked(t) && mainOf(t))).filter(t => (S.hType === 'All' || t.type === S.hType) && (!S.hWho || t.by === S.hWho) && (!q || (t.cat + ' ' + (t.note || '') + ' ' + (t.story || '') + ' ' + Math.abs(t.amt) + ' ' + ((linkOf(t.id) || {}).cat || '')).toLowerCase().includes(q)) && (!window.KF || KF.histMatch(t)))
       .sort((a, b) => b.d.localeCompare(a.d) || b.at - a.at);
     const groups = {}; L.forEach(t => (groups[t.d] = groups[t.d] || []).push(t));
     $('hist').innerHTML = L.length ? Object.keys(groups).map(d => {
@@ -1093,26 +1103,27 @@ function drawSheet() {
   const D = S.draft;
   document.querySelectorAll('#ttype button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.t === D.type)));
   $('amtv').textContent = D.amt ? (+D.amt).toLocaleString('en-KE') : '0';
-  $('flow').hidden = D.type !== 'Savings';
+  const XF = D.type === 'Transfer';
+  $('flow').hidden = D.type !== 'Savings'; $('catlbl').hidden = !XF;
   document.querySelectorAll('#flow .chip').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.s === D.sign)));
   const rc = recentCats(D.type);
-  const list = (APP.cats[D.type] || []).slice().sort((a, b) => (rc[b] || 0) - (rc[a] || 0));
+  const list = (XF ? ACCTS() : (APP.cats[D.type] || [])).slice().sort((a, b) => (rc[b] || 0) - (rc[a] || 0));
   if (D.cat && !list.includes(D.cat)) list.unshift(D.cat);
   $('cats').innerHTML = list.map(c => '<button class="chip" data-c="' + esc(c) + '" aria-pressed="' + (c === D.cat) + '">' + esc(c) + '</button>').join('');
   $('fdate').value = D.d; $('fnote').value = D.note;
   if (document.activeElement !== $('fstory')) $('fstory').value = D.story || '';
   if (D.story) $('storybox').hidden = false;
   $('storybtn').hidden = !$('storybox').hidden;
-  $('acctlbl').textContent = D.type === 'Expenses' ? 'Paid from which account?' : D.type === 'Income' ? 'Received into which account?' : D.sign < 0 ? 'Moved into which account?' : 'Moved from which account?';
+  $('acctlbl').textContent = XF ? 'From which account?' : D.type === 'Expenses' ? 'Paid from which account?' : D.type === 'Income' ? 'Received into which account?' : D.sign < 0 ? 'Moved into which account?' : 'Moved from which account?';
   const use = {}; allTx().forEach(t => { if (isLinked(t) && t.by === S.who) use[t.cat] = (use[t.cat] || 0) + 1; });
-  let al = ACCTS().filter(a => !(D.type === 'Savings' && a === D.cat)).sort((x, y) => (use[y] || 0) - (use[x] || 0));
+  let al = ACCTS().filter(a => !((D.type === 'Savings' || XF) && a === D.cat)).sort((x, y) => (use[y] || 0) - (use[x] || 0));
   if (D.acct) al = [D.acct].concat(al.filter(a => a !== D.acct));
   const chip = a => '<button class="chip" data-a="' + esc(a) + '" aria-pressed="' + (a === (D.acct || '')) + '">' + esc(a || 'No account') + '</button>';
   $('accts').innerHTML = D.acct ? chip(D.acct) + chip('') + al.slice(1).map(chip).join('') : chip('') + al.map(chip).join('');
   if (!drawSheet.keepScroll) $('accts').scrollLeft = 0;
   const amtTxt = +D.amt > 0 ? 'KES ' + fmt(+D.amt) : 'the amount';
-  $('acctnote').textContent = !D.acct ? 'Second side of the entry: pick an account so its balance stays right.' : D.type === 'Expenses' ? D.acct + ' goes down by ' + amtTxt + '.' : D.type === 'Income' ? D.acct + ' goes up by ' + amtTxt + '.' : D.sign < 0 ? D.acct + ' goes up by ' + amtTxt + '.' : D.acct + ' goes down by ' + amtTxt + '.';
-  $('savebtn').disabled = !(+D.amt > 0 && D.cat && D.d);
+  $('acctnote').textContent = XF ? (D.acct && D.cat ? 'Moves ' + amtTxt + ' from ' + D.acct + ' to ' + D.cat + '. Not counted as spending, income or saving.' : 'Pick where the money comes from and where it goes.') : !D.acct ? 'Second side of the entry: pick an account so its balance stays right.' : D.type === 'Expenses' ? D.acct + ' goes down by ' + amtTxt + '.' : D.type === 'Income' ? D.acct + ' goes up by ' + amtTxt + '.' : D.sign < 0 ? D.acct + ' goes up by ' + amtTxt + '.' : D.acct + ' goes down by ' + amtTxt + '.';
+  $('savebtn').disabled = !(+D.amt > 0 && D.cat && D.d && (!XF || (D.acct && D.acct !== D.cat)));
   $('savebtn').textContent = S.editId ? 'Save changes' : D.type === 'Savings' ? (D.sign < 0 ? 'Log withdrawal' : 'Stash it') : D.type === 'Income' ? 'Cash in' : 'Log it';
   const t = S.editId && allTx().find(x => x.id === S.editId);
   $('delbtn').hidden = !(t && (t.by === S.who || S.owner));
@@ -1142,9 +1153,9 @@ function closeSheet() {
 }
 $('addbtn').onclick = () => { if (S.editId) { S.editId = null; S.draft = { type: 'Expenses', amt: '', cat: '', d: todayStr(), note: '', story: '', sign: 1 }; } openSheet(); };
 $('scrim').onclick = closeSheet; $('cancel').onclick = closeSheet;
-$('ttype').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (S.draft.type !== b.dataset.t) { S.draft.type = b.dataset.t; S.draft.cat = ''; S.draft.sign = 1; if (!S.editId) S.draft.acct = lastAcct(b.dataset.t); } drawSheet(); snap(); });
+$('ttype').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (S.draft.type !== b.dataset.t) { S.draft.type = b.dataset.t; S.draft.cat = ''; S.draft.sign = 1; if (!S.editId || b.dataset.t === 'Transfer') S.draft.acct = lastAcct(b.dataset.t === 'Transfer' ? 'Savings' : b.dataset.t); } drawSheet(); snap(); });
 $('flow').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; S.draft.sign = +b.dataset.s; drawSheet(); snap(); });
-$('cats').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; S.draft.cat = b.dataset.c; if (S.draft.type === 'Savings' && S.draft.acct === S.draft.cat) S.draft.acct = ''; drawSheet(); snap(); });
+$('cats').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; S.draft.cat = b.dataset.c; if ((S.draft.type === 'Savings' || S.draft.type === 'Transfer') && S.draft.acct === S.draft.cat) S.draft.acct = ''; drawSheet(); snap(); });
 $('accts').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; S.draft.acct = b.dataset.a; drawSheet(); snap(); });
 $('fdate').addEventListener('change', e => { S.draft.d = e.target.value; drawSheet(); snap(); });
 $('fnote').addEventListener('input', e => { S.draft.note = e.target.value; $('savebtn').disabled = !(+S.draft.amt > 0 && S.draft.cat && S.draft.d); snap(); });
@@ -1168,17 +1179,31 @@ function linkedData(main, D) {
 }
 async function writeTx(id, data) { outbox = outbox.filter(x => x.id !== id); saveOutbox(); await db.doc('tx/' + id).set(data); }
 async function removeTx(id, reason) { outbox = outbox.filter(x => x.id !== id); saveOutbox(); try { window.KibubuGo && KibubuGo.Cloud.setDeleteReason(id, reason); } catch (e) {} await db.doc('tx/' + id).delete(); }
+function normDraft(D0) {
+  const D = { ...D0 };
+  if (D.type === 'Transfer') { D.type = 'Savings'; D.sign = 1; if (!D.note) D.note = 'Transfer from ' + D.acct; }
+  return D;
+}
+async function addEntry(D0) {
+  const D = normDraft({ d: todayStr(), note: '', story: '', sign: 1, acct: '', ...D0 });
+  const amt = +D.amt * (D.type === 'Savings' ? (D.sign || 1) : 1);
+  const data = { d: D.d, type: D.type, cat: D.cat, amt, note: (D.note || '').trim(), story: (D.story || '').trim(), by: S.who, at: Date.now() };
+  const id = db.collection('tx').doc().id;
+  outbox.push({ id, data }); const ld = linkedData(data, D); if (ld) outbox.push({ id: id + 'L', data: ld });
+  saveOutbox(); flushOutbox(); render(); return id;
+}
 $('savebtn').onclick = async () => {
-  const D = S.draft, amt = +D.amt * (D.type === 'Savings' ? D.sign : 1);
+  const D = normDraft(S.draft), amt = +D.amt * (D.type === 'Savings' ? D.sign : 1);
   $('savebtn').disabled = true;
   try {
-    if (D.acct !== undefined) { try { localStorage.setItem(acctKey(D.type), D.acct || ''); } catch (e) {} }
+    if (D.acct !== undefined && S.draft.type !== 'Transfer') { try { localStorage.setItem(acctKey(D.type), D.acct || ''); } catch (e) {} }
     if (S.editId) {
       const old = allTx().find(t => t.id === S.editId) || {};
       const main = { d: D.d, type: D.type, cat: D.cat, amt, note: D.note.trim(), story: (D.story || '').trim(), by: old.by || S.who, at: old.at || Date.now(), editedAt: Date.now(), editedBy: S.who };
       await writeTx(S.editId, main);
       const ld = linkedData(main, D);
       if (ld) await writeTx(S.editId + 'L', ld); else if (linkOf(S.editId)) await removeTx(S.editId + 'L', 'Edited: no account');
+      try { window.KF && KF.afterSave(S.editId, S.draft); } catch (e) {}
       toast('Updated');
     } else {
       const data = { d: D.d, type: D.type, cat: D.cat, amt, note: D.note.trim(), story: (D.story || '').trim(), by: S.who, at: Date.now() };
@@ -1186,9 +1211,10 @@ $('savebtn').onclick = async () => {
       outbox.push({ id, data });
       const ld = linkedData(data, D); if (ld) outbox.push({ id: id + 'L', data: ld });
       saveOutbox(); render(); flushOutbox();
+      try { window.KF && KF.afterSave(id, S.draft); } catch (e) {}
       burst(D.type); toast((D.type === 'Savings' ? (amt < 0 ? 'Withdrawal logged' : 'Stashed. Nice one!') : D.type === 'Income' ? 'Money in!' : 'Logged') + (D.acct ? ' · ' + D.acct + ' updated' : ''));
     }
-    S.editId = null; S.draft = { type: D.type, amt: '', cat: '', d: todayStr(), note: '', story: '', sign: 1, acct: lastAcct(D.type) };
+    S.editId = null; S.draft = { type: S.draft.type, amt: '', cat: '', d: todayStr(), note: '', story: '', sign: 1, acct: lastAcct(D.type) };
     closeSheet();
   } catch (err) {
     $('savebtn').disabled = false;
@@ -1361,7 +1387,7 @@ function drawBubble() {
   const sg = tot < 0 ? '−' : '', at = Math.abs(tot);
   const short = sg + (at >= 1e6 ? (at / 1e6).toFixed(at >= 1e7 ? 1 : 2) + 'M' : at >= 1e4 ? Math.round(at / 1e3) + 'K' : fmt(at));
   $('svbv').textContent = short;
-  if (!$('svpanel').hidden) $('svpanel').innerHTML = '<h4>Total savings right now</h4><div class="tot">KES ' + (tot < 0 ? '−' : '') + fmt(Math.abs(tot)) + '</div>' + Object.entries(by).filter(([, a]) => Math.round(a)).sort((x, y) => y[1] - x[1]).map(([c, a]) => '<div class="r"><span>' + esc(c) + '</span><b class="' + (a < 0 ? 'neg' : '') + '">' + (a < 0 ? '−' : '') + fmt(Math.abs(a)) + '</b></div>').join('') + '<p style="font-size:12px;color:var(--mute);margin:10px 0 8px">All time: workbook history plus every Kibubu entry, whatever period the other tabs show.</p><button class="btn ghost" id="svgo" style="width:100%">Open Savings</button>';
+  if (!$('svpanel').hidden) $('svpanel').innerHTML = '<h4>Total savings right now</h4><div class="tot">KES ' + (tot < 0 ? '−' : '') + fmt(Math.abs(tot)) + '</div>' + Object.entries(Object.assign(Object.fromEntries(ACCTS().map(a => [a, 0])), by)).sort((x, y) => y[1] - x[1]).map(([c, a]) => '<div class="r" data-acct="' + esc(c) + '" role="button" tabindex="0" style="cursor:pointer"><span>' + esc(c) + '</span><b class="' + (a < 0 ? 'neg' : '') + '">' + (a < 0 ? '−' : '') + fmt(Math.abs(a)) + '</b></div>').join('') + '<p style="font-size:12px;color:var(--mute);margin:10px 0 8px">All time: workbook history plus every Kibubu entry, whatever period the other tabs show. Tap an account to fix its balance.</p><button class="btn ghost" id="svgo" style="width:100%">Open Savings</button>';
   if ($('svgo')) $('svgo').onclick = () => { $('svpanel').hidden = true; go('savings'); };
 }
 $('svbub').onclick = () => { $('svpanel').hidden = !$('svpanel').hidden; drawBubble(); };
@@ -1372,7 +1398,7 @@ setInterval(() => { if (S.who) drawBubble(); }, 1500);
 $('logout').onclick = () => {
   dialog('<h3>Log out?</h3><p>Kibubu goes back to the lock screen. Your entries stay safe and keep syncing.</p><div class="btns"><button class="btn red" id="lo-y">Log out</button><button class="btn ghost" id="lo-n">Cancel</button></div>', close => {
     $('lo-n').onclick = close;
-    $('lo-y').onclick = () => { close(); S.prevTab = null; S.prevSheet = false; lockApp(); go('home'); lockMsg(phoneOwner() && phoneOwner() !== 'henry' ? 'Logged out. Hi ' + PEOPLE[phoneOwner()].name + ', enter your PIN.' : 'Logged out. Choose your name, then enter your PIN.'); };
+    $('lo-y').onclick = () => { close(); S.prevTab = null; S.prevSheet = false; lockApp(); go('home'); lockMsg(phoneOwner() ? 'Logged out. Hi ' + PEOPLE[phoneOwner()].name + ', enter your PIN.' : 'Logged out. Choose your name, then enter your PIN.'); };
   });
 };
 
@@ -1443,6 +1469,12 @@ $('odsave').onclick = () => {
 $('odsync').onclick = () => { $('odmsg').textContent = ''; KibubuGo.Cloud.sync(); };
 $('odopen').onclick = () => { const u = KibubuGo.Cloud.state().sheet; if (u) window.open(u, '_blank'); };
 
+window.K = {
+  get S() { return S; }, get db() { return db; }, get APP() { return APP; }, PEOPLE, MONTHS,
+  allTx, render, go, openSheet, closeSheet, dialog, toast, fmt, esc, setSetting, savedBy, planOf, agg, burst, isLinked, linkOf, mainOf,
+  monthName, todayStr, pad2, ACCTS, addEntry, removeTx, drawBubble,
+  openNew(d) { S.editId = null; S.draft = { type: 'Expenses', amt: '', cat: '', d: todayStr(), note: '', story: '', sign: 1, acct: undefined, ...d }; openSheet(); drawSheet(); try { window.KF && KF.sheetOpened(); } catch (e) {} }
+};
 window.KibubuDebug = { get S() { return S; }, planOf, photoOf, budOv };
 /* ---------- start: everything lives on this phone ---------- */
 (async () => {

@@ -1,0 +1,559 @@
+/* Kibubu 13 features: M-Pesa SMS import, recurring entries, budget alerts, monthly report,
+   savings goals, bills & debts, balance fixes, receipts, History filters, shortcuts,
+   trends, meal plan, family challenges. Shared lists sync through the family sheet as settings. */
+(function () {
+  'use strict';
+  const K = window.K; if (!K) return;
+  const $ = id => document.getElementById(id);
+  const S = () => K.S;
+  const esc = K.esc, fmt = K.fmt;
+  const money = a => (a < 0 ? '−' : '') + 'KES ' + fmt(Math.abs(a));
+  const pad2 = n => String(n).padStart(2, '0');
+  const ds = x => x.getFullYear() + '-' + pad2(x.getMonth() + 1) + '-' + pad2(x.getDate());
+  const today = () => K.todayStr();
+  const addDays = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return ds(x); };
+  const ymOf = d => d.slice(0, 7);
+  const prevYm = ym => { const [y, m] = ym.split('-').map(Number); return m === 1 ? (y - 1) + '-12' : y + '-' + pad2(m - 1); };
+  const nice = d => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const setting = k => ((S().set || {})[k] || {}).v;
+  const listOf = k => Array.isArray(setting(k)) ? setting(k) : [];
+  const saveList = (k, L) => K.setSetting(k, L);
+  const canEdit = it => S().owner || !it.by || it.by === S().who;
+  const tx = () => K.allTx();
+  const mains = () => tx().filter(t => !(K.isLinked(t) && K.mainOf(t)));
+  const balances = () => K.savedBy('2000-01-01', '2999-12-31');
+  const catsOf = T => (K.APP.cats || {})[T] || [];
+  const opt = (v, cur, label) => '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(label == null ? v : label) + '</option>';
+  const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+
+  /* ---------- styles ---------- */
+  const css = document.createElement('style');
+  css.textContent = `
+  .fx-card{background:var(--card);border-radius:22px;padding:16px;margin:0 0 14px}
+  .fx-card h3{margin:0 0 8px;font-size:20px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .fx-card h3 small{font-size:13px;color:var(--mute);font-weight:600}
+  .fx-al{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line);font-size:15px}
+  .fx-al:first-of-type{border-top:0}.fx-al i{font-style:normal;font-size:18px;line-height:1.2}.fx-al .x{flex:1}
+  .fx-al .x small{display:block;color:var(--mute);font-size:13px}.fx-al.bad .x b{color:var(--red)}
+  .fx-al .go{flex:none;display:flex;gap:6px}.fx-al .go button{border-radius:999px;padding:6px 12px;font-weight:700;font-size:13px;background:var(--ink);color:var(--bg)}
+  .fx-al .go button.g{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+  .fx-tools{display:flex;gap:8px;overflow-x:auto;padding:2px 0 14px;scrollbar-width:none}
+  .fx-tools button{flex:none;display:grid;justify-items:center;gap:4px;min-width:84px;padding:12px 10px;border-radius:18px;background:var(--card);font-weight:700;font-size:13px}
+  .fx-tools button span{font-size:22px}
+  .fx-bar{height:10px;border-radius:9px;background:var(--line);overflow:hidden;margin:6px 0 2px}.fx-bar u{display:block;height:100%;background:var(--red);border-radius:9px;text-decoration:none}
+  .fx-row{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.fx-row:first-child{border-top:0}
+  .fx-row .x{flex:1;min-width:0}.fx-row .x b{display:block}.fx-row .x small{color:var(--mute);font-size:13px}
+  .fx-row .act{display:flex;gap:6px;align-items:center;flex:none}.fx-row .act button{font-size:13px;font-weight:700;padding:6px 10px;border-radius:999px;border:1.5px solid var(--line)}
+  .fx-form{display:grid;gap:8px;margin-top:10px}.fx-form label{font-weight:700;font-size:13px;color:var(--mute);margin-top:2px}
+  .fx-form input,.fx-form select,.fx-form textarea{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 12px;font-size:16px}
+  .fx-form textarea{min-height:130px;font-family:inherit}
+  .fx-two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .fx-sms{display:flex;gap:8px;margin:2px 0 8px}.fx-sms button{border-radius:999px;padding:8px 14px;font-weight:700;font-size:14px;background:var(--card)}
+  .fx-rc{display:flex;align-items:center;gap:10px;margin:4px 0 10px}.fx-rc button{border-radius:999px;padding:8px 14px;font-weight:700;font-size:14px;background:var(--card)}
+  .fx-rc img{width:52px;height:52px;object-fit:cover;border-radius:12px;cursor:zoom-in}
+  .fx-hf{display:grid;gap:8px;margin:-2px 0 10px}.fx-hf .r{display:flex;gap:8px}.fx-hf select,.fx-hf input{flex:1;min-width:0;height:42px;border-radius:12px;border:0;background:var(--card);color:var(--ink);padding:0 10px;font-size:14px}
+  .fx-tr{display:grid;grid-template-columns:1fr auto 84px;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+  .fx-tr .up{color:var(--red);font-weight:700}.fx-tr .dn{color:#2e9e5b;font-weight:700}.fx-tr svg{width:84px;height:28px}
+  .fx-goal{padding:12px 0;border-top:1px solid var(--line)}.fx-goal:first-of-type{border-top:0}.fx-goal b{font-size:17px}.fx-goal small{color:var(--mute);display:block}
+  .fx-meal{display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;font-size:14px}.fx-meal span:first-child{color:var(--mute);font-weight:700}
+  .fx-ch{padding:10px 0;border-top:1px solid var(--line)}.fx-ch:first-of-type{border-top:0}.fx-ch small{color:var(--mute)}
+  .fx-done{display:inline-block;background:#2e9e5b;color:#fff;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:800;margin-left:6px}
+  .fx-fail{display:inline-block;background:var(--line);color:var(--mute);border-radius:999px;padding:1px 9px;font-size:12px;font-weight:800;margin-left:6px}
+  .fx-report .big{font:900 30px/1.1 "Sofia Sans Condensed",sans-serif}
+  .fx-pill{display:inline-block;font-size:11px;font-weight:800;border-radius:999px;padding:1px 8px;background:var(--line);color:var(--mute);margin-left:6px;vertical-align:middle}
+  .tx .rc{margin-left:4px;font-size:13px}
+  `;
+  document.head.appendChild(css);
+
+  /* =====================================================================
+     1. M-PESA SMS IMPORT
+     ===================================================================== */
+  const HINTS = [[/kplc|token|prepaid|power/i, 'Electricity'], [/naivas|quickmart|quick mart|carrefour|chandarana|magunas|cleanshelf|tuskys|uchumi/i, 'Supermarket Shopping'],
+    [/safaricom home|zuku|faiba|wifi|internet/i, 'Wifi'], [/water/i, 'Water'], [/airtime|bundles?/i, 'Airtime'], [/uber|bolt|little cab|fare|matatu|sacco/i, 'Transport to Work'],
+    [/rent|landlord|apartments?/i, 'Rent'], [/gas|k-gas|pro ?gas|total gas/i, 'Gas'], [/pharm|chemist|hospital|clinic/i, 'Medication'], [/zeno/i, "Henry's Zeno Salary"], [/thika|sams/i, "Essie's Thika Sams Salary"],
+    [/market|soko|mama mboga/i, 'Soko Shopping'], [/salon|barber/i, 'Henry Grooming'], [/java|kfc|pizza|chicken inn|restaurant|cafe|hotel/i, 'Treat Eating Out']];
+  function parseMpesa(text) {
+    const t = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!/ksh/i.test(t)) return null;
+    const num = s => +String(s).replace(/,/g, '');
+    const code = (t.match(/\b([A-Z0-9]{10})\b\s+(?:Confirmed|confirmed)/) || t.match(/^([A-Z0-9]{10})\b/) || [])[1] || '';
+    const amtM = t.match(/Ksh\s?([\d,]+(?:\.\d{1,2})?)/i); if (!amtM) return null;
+    const amt = num(amtM[1]);
+    let d = today(); const dm = t.match(/on (\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+    if (dm) { const y = dm[3].length === 2 ? 2000 + +dm[3] : +dm[3]; d = y + '-' + pad2(+dm[2]) + '-' + pad2(+dm[1]); }
+    const fee = num((t.match(/Transaction cost,? Ksh\s?([\d,]+(?:\.\d{1,2})?)/i) || [])[1] || 0);
+    const bal = (t.match(/balance is Ksh\s?([\d,]+(?:\.\d{1,2})?)/i) || [])[1];
+    let kind = 'Expenses', party = '', how = '';
+    let m;
+    if ((m = t.match(/received Ksh\s?[\d,.]+ from (.+?)(?: \d{9,12})? on \d/i))) { kind = 'Income'; party = m[1]; how = 'Received'; }
+    else if ((m = t.match(/transferred (?:to|from) M-?Shwari/i))) { kind = 'Transfer'; party = 'M-Shwari'; how = /from M-?Shwari/i.test(t) ? 'From M-Shwari' : 'To M-Shwari'; }
+    else if ((m = t.match(/paid to (.+?)\.? on \d/i))) { party = m[1]; how = 'Paid'; }
+    else if ((m = t.match(/sent to (.+?)(?: for account (\S+))? on \d/i))) { party = m[1] + (m[2] ? ' (acc ' + m[2] + ')' : ''); how = 'Sent'; }
+    else if ((m = t.match(/Withdraw Ksh\s?[\d,.]+ from (.+?) New/i))) { kind = 'Transfer'; party = m[1]; how = 'Withdrawn'; }
+    else if (/bought Ksh\s?[\d,.]+ of airtime/i.test(t)) { party = 'Airtime'; how = 'Airtime'; }
+    party = party.replace(/\s+\d{9,12}$/, '').replace(/\s+/g, ' ').trim();
+    return { code, amt, d, fee, bal, kind, party, how, raw: t };
+  }
+  function guessCat(p) {
+    const learned = LS.get('kibubu-smscat', {});
+    const key = (p.party || '').toUpperCase();
+    if (learned[key] && learned[key].type === (p.kind === 'Income' ? 'Income' : 'Expenses')) return learned[key].cat;
+    const T = p.kind === 'Income' ? 'Income' : 'Expenses', cats = catsOf(T);
+    for (const [re, c] of HINTS) if (re.test(p.party + ' ' + p.how)) { const hit = cats.find(x => x.toLowerCase() === c.toLowerCase()) || cats.find(x => x.toLowerCase().includes(c.toLowerCase().split(' ')[0])); if (hit) return hit; }
+    return '';
+  }
+  const mpesaAcct = () => { const n = K.PEOPLE[S().who].name; return K.ACCTS().find(a => a === 'M-Pesa ' + n) || K.ACCTS().find(a => /m-?pesa/i.test(a)) || ''; };
+  const mshwariAcct = () => { const n = K.PEOPLE[S().who].name; return K.ACCTS().find(a => a === 'M-Shwari ' + n) || K.ACCTS().find(a => /m-?shwari/i.test(a)) || ''; };
+  function smsDialog(pre) {
+    K.dialog('<h3>Import an M-Pesa message</h3><p>Paste the whole SMS. Kibubu fills in the amount, date, who, category and account. You check it before saving.</p><div class="fx-form"><textarea id="sx-t" placeholder="QAB1CD2EFG Confirmed. Ksh1,500.00 paid to NAIVAS…">' + esc(pre || '') + '</textarea></div><div class="err" id="sx-e"></div><div class="btns"><button class="btn red" id="sx-go">Use this message</button>' + (navigator.clipboard && navigator.clipboard.readText ? '<button class="btn ghost" id="sx-paste">Paste</button>' : '') + '<button class="btn ghost" id="sx-x">Cancel</button></div>', close => {
+      $('sx-x').onclick = close;
+      if ($('sx-paste')) $('sx-paste').onclick = async () => { try { $('sx-t').value = await navigator.clipboard.readText(); } catch (e) { $('sx-e').textContent = 'Long-press the box and choose Paste.'; } };
+      $('sx-go').onclick = () => {
+        const p = parseMpesa($('sx-t').value);
+        if (!p) { $('sx-e').textContent = 'That doesn\'t look like an M-Pesa message. It should mention Ksh and an amount.'; return; }
+        if (p.code && tx().some(t => (t.note || '').includes(p.code))) { $('sx-e').textContent = 'Already logged: an entry with M-Pesa code ' + p.code + ' exists.'; return; }
+        close(); applySms(p);
+      };
+    });
+  }
+  function applySms(p) {
+    const note = (p.how ? p.how + ' ' : '') + (p.party && p.party !== 'Airtime' ? p.party : '') + (p.code ? ' · M-Pesa ' + p.code : '');
+    let d;
+    if (p.kind === 'Transfer') {
+      const toShwari = p.how === 'To M-Shwari', w = p.how === 'Withdrawn';
+      const cash = K.ACCTS().find(a => a === 'Cash ' + K.PEOPLE[S().who].name) || '';
+      d = { type: 'Transfer', amt: String(p.amt), d: p.d, note: note.trim(), acct: toShwari || w ? mpesaAcct() : mshwariAcct(), cat: toShwari ? mshwariAcct() : w ? cash : mpesaAcct() };
+    } else d = { type: p.kind, amt: String(p.amt), d: p.d, note: note.trim(), acct: mpesaAcct(), cat: guessCat(p) };
+    d.smsParty = (p.party || '').toUpperCase(); d.smsFee = p.fee > 0 ? p.fee : 0;
+    K.openNew(d);
+    K.toast(p.fee > 0 ? 'Filled in from the SMS. The KES ' + fmt(p.fee) + ' fee will be logged too.' : 'Filled in from the SMS. Check and tap Log it.');
+  }
+
+  /* =====================================================================
+     9. RECEIPTS (kept on this phone)
+     ===================================================================== */
+  const RC = 'kibubu-receipts';
+  const rcIds = () => LS.get('kibubu-rcids', []);
+  async function rcPut(id, dataUrl) { const c = await caches.open(RC); const b = await (await fetch(dataUrl)).blob(); await c.put(new Request('receipt/' + id), new Response(b, { headers: { 'Content-Type': 'image/jpeg' } })); const L = rcIds(); if (!L.includes(id)) { L.push(id); LS.set('kibubu-rcids', L); } }
+  async function rcGet(id) { try { const c = await caches.open(RC); const r = await c.match('receipt/' + id); if (!r) return null; const b = await r.blob(); return await new Promise(res => { const f = new FileReader(); f.onload = () => res(f.result); f.readAsDataURL(b); }); } catch (e) { return null; } }
+  async function rcDel(id) { try { const c = await caches.open(RC); await c.delete('receipt/' + id); } catch (e) {} LS.set('kibubu-rcids', rcIds().filter(x => x !== id)); }
+  async function shrink(file, px, q) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+      const k = Math.min(1, px / Math.max(img.naturalWidth, img.naturalHeight)), cv = document.createElement('canvas');
+      cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      return cv.toDataURL('image/jpeg', q);
+    } finally { URL.revokeObjectURL(url); }
+  }
+  function showReceipt(src) { K.dialog('<h3>Receipt</h3><img src="' + src + '" alt="Receipt" style="width:100%;border-radius:14px"><div class="btns"><button class="btn ghost" id="rv-x">Close</button></div>', c => { $('rv-x').onclick = c; }); }
+
+  /* ---------- entry sheet additions ---------- */
+  let sheetFor = null;
+  function drawSheetExtras() {
+    const D = S().draft || {}, Dn = () => S().draft || {};
+    $('fx-sheet-top').innerHTML = S().editId ? '' : '<div class="fx-sms"><button id="fx-smsbtn">📩 Paste M-Pesa SMS</button></div>';
+    if ($('fx-smsbtn')) $('fx-smsbtn').onclick = () => smsDialog('');
+    const has = D.receipt;
+    $('fx-sheet-bottom').innerHTML = '<div class="fx-rc">' + (has ? '<img id="fx-rcimg" src="' + has + '" alt="Receipt photo"><button id="fx-rcdel">Remove</button>' : '<label class="btn ghost" for="fx-rcfile" style="cursor:pointer">📎 Add receipt photo</label>') + '<input id="fx-rcfile" type="file" accept="image/*" hidden></div>';
+    $('fx-rcfile').onclick = () => { S().picking = Date.now(); };
+    $('fx-rcfile').onchange = async e => { const f = e.target.files[0]; S().picking = 0; if (!f) return; Dn().receipt = await shrink(f, 1100, .6); drawSheetExtras(); };
+    if ($('fx-rcdel')) $('fx-rcdel').onclick = () => { Dn().receipt = null; Dn().receiptRemoved = true; drawSheetExtras(); };
+    if ($('fx-rcimg')) $('fx-rcimg').onclick = () => showReceipt(Dn().receipt);
+  }
+  new MutationObserver(async () => {
+    if ($('sheet').hidden) { sheetFor = null; return; }
+    const key = (S().editId || 'new');
+    if (sheetFor === key) return; sheetFor = key;
+    const D = S().draft || {};
+    if (S().editId && D.receipt === undefined) D.receipt = await rcGet(S().editId);
+    drawSheetExtras();
+  }).observe($('sheet'), { attributes: true, attributeFilter: ['hidden'] });
+
+  /* =====================================================================
+     2. RECURRING ENTRIES
+     ===================================================================== */
+  const FREQ = { monthly: 'Every month', '2months': 'Every 2 months', weekly: 'Every week', yearly: 'Every year' };
+  function occurrences(it, from, to) {
+    const out = []; let d = it.start; let guard = 0;
+    while (d <= to && guard++ < 600) {
+      if (d >= from) out.push(d);
+      const x = new Date(d + 'T12:00:00');
+      if (it.freq === 'weekly') x.setDate(x.getDate() + 7);
+      else if (it.freq === 'yearly') x.setFullYear(x.getFullYear() + 1);
+      else { const step = it.freq === '2months' ? 2 : 1, day = +it.start.slice(8); x.setDate(1); x.setMonth(x.getMonth() + step); const dim = new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate(); x.setDate(Math.min(day, dim)); }
+      d = ds(x);
+    }
+    return out;
+  }
+  function dueRecurring(ahead) {
+    const out = [], t = today(), lim = addDays(t, ahead);
+    listOf('recurring').forEach(it => {
+      if (it.paused) return;
+      occurrences(it, addDays(t, -60), lim).forEach(d => { if (!(it.done || []).includes(d)) out.push({ it, d, late: d < t }); });
+    });
+    return out.sort((a, b) => a.d.localeCompare(b.d));
+  }
+  async function markRec(id, d) { const L = listOf('recurring').map(x => x.id === id ? { ...x, done: [...(x.done || []).filter(y => y >= addDays(today(), -120)), d] } : x); await saveList('recurring', L); }
+  function logRecurring(it, d) {
+    K.dialog('<h3>' + esc(it.cat) + '</h3><p>' + esc(FREQ[it.freq]) + (it.acct ? ' · ' + (it.type === 'Income' ? 'into ' : 'from ') + esc(it.acct) : '') + ' · due ' + nice(d) + '</p><div class="fx-form"><label for="rl-a">Amount (KES)</label><input id="rl-a" type="number" inputmode="decimal" value="' + it.amt + '"></div><div class="btns"><button class="btn red" id="rl-y">Log it</button><button class="btn ghost" id="rl-s">Skip this time</button><button class="btn ghost" id="rl-n">Later</button></div>', close => {
+      $('rl-n').onclick = close;
+      $('rl-s').onclick = async () => { await markRec(it.id, d); close(); K.toast('Skipped'); K.render(); };
+      $('rl-y').onclick = async () => {
+        const a = +$('rl-a').value; if (!(a > 0)) return;
+        await K.addEntry({ type: it.type, cat: it.cat, amt: String(a), sign: it.sign || 1, acct: it.acct || '', d: d <= today() ? d : today(), note: it.note || 'Recurring' });
+        await markRec(it.id, d); close(); K.burst(it.type); K.toast('Logged'); K.render();
+      };
+    });
+  }
+  function recurringManager() {
+    const L = listOf('recurring');
+    const rows = L.length ? L.map(it => '<div class="fx-row"><div class="x"><b>' + esc(it.cat) + ' · ' + money(it.amt) + (it.paused ? '<span class="fx-pill">paused</span>' : '') + '</b><small>' + esc(it.type) + ' · ' + esc(FREQ[it.freq]) + ' from ' + nice(it.start) + (it.acct ? ' · ' + esc(it.acct) : '') + (it.note ? ' · ' + esc(it.note) : '') + '</small></div><div class="act">' + (canEdit(it) ? '<button data-p="' + it.id + '">' + (it.paused ? 'Resume' : 'Pause') + '</button><button data-d="' + it.id + '">Delete</button>' : '') + '</div></div>').join('') : '<p>No recurring entries yet.</p>';
+    K.dialog('<h3>Recurring entries</h3><p>Kibubu reminds you on the day, then logs it in one tap.</p><div>' + rows + '</div><div class="btns"><button class="btn red" id="rc-add">+ Add recurring</button><button class="btn ghost" id="rc-x">Close</button></div>', close => {
+      $('rc-x').onclick = close; $('rc-add').onclick = () => recurringForm();
+      $('dlgbox').querySelectorAll('[data-d]').forEach(b => b.onclick = async () => { await saveList('recurring', listOf('recurring').filter(x => x.id !== b.dataset.d)); recurringManager(); });
+      $('dlgbox').querySelectorAll('[data-p]').forEach(b => b.onclick = async () => { await saveList('recurring', listOf('recurring').map(x => x.id === b.dataset.p ? { ...x, paused: !x.paused } : x)); recurringManager(); });
+    });
+  }
+  function recurringForm() {
+    const T0 = 'Expenses';
+    const catOpts = T => catsOf(T).map(c => opt(c, '')).join('');
+    K.dialog('<h3>New recurring entry</h3><div class="fx-form">' +
+      '<label for="rf-t">Type</label><select id="rf-t">' + ['Expenses', 'Income', 'Savings'].map(t => opt(t, T0)).join('') + '</select>' +
+      '<label for="rf-c">Category</label><select id="rf-c">' + catOpts(T0) + '</select>' +
+      '<div class="fx-two"><div><label for="rf-a">Amount (KES)</label><input id="rf-a" type="number" inputmode="decimal"></div><div><label for="rf-f">How often</label><select id="rf-f">' + Object.entries(FREQ).map(([k, v]) => opt(k, 'monthly', v)).join('') + '</select></div></div>' +
+      '<label for="rf-s">First (or next) date</label><input id="rf-s" type="date" value="' + today() + '">' +
+      '<label for="rf-ac">Account</label><select id="rf-ac">' + opt('', '', 'No account') + K.ACCTS().map(a => opt(a, '')).join('') + '</select>' +
+      '<label for="rf-n">Note (optional)</label><input id="rf-n" maxlength="80"></div><div class="err" id="rf-e"></div><div class="btns"><button class="btn red" id="rf-y">Save</button><button class="btn ghost" id="rf-x">Back</button></div>', () => {
+      $('rf-t').onchange = () => { $('rf-c').innerHTML = catOpts($('rf-t').value); };
+      $('rf-x').onclick = recurringManager;
+      $('rf-y').onclick = async () => {
+        const it = { id: uid(), type: $('rf-t').value, cat: $('rf-c').value, amt: +$('rf-a').value, freq: $('rf-f').value, start: $('rf-s').value, acct: $('rf-ac').value, note: $('rf-n').value.trim(), by: S().who, done: [] };
+        if (!it.cat || !(it.amt > 0) || !it.start) { $('rf-e').textContent = 'Fill in category, amount and date.'; return; }
+        await saveList('recurring', listOf('recurring').concat(it)); recurringManager(); K.toast('Recurring entry saved');
+      };
+    });
+  }
+
+  /* =====================================================================
+     6. BILLS & DEBTS
+     ===================================================================== */
+  const paid = it => (it.payments || []).reduce((a, p) => a + (+p.amt || 0), 0);
+  function debtsManager() {
+    const L = listOf('debts');
+    const rows = L.length ? L.map(it => { const left = it.total - paid(it); return '<div class="fx-row"><div class="x"><b>' + esc(it.name) + (left <= 0 ? '<span class="fx-done">settled</span>' : '') + '</b><small>' + (it.dir === 'owed' ? 'Owed to us' : 'We owe') + ' · ' + money(left) + ' left of ' + money(it.total) + (it.due ? ' · due ' + nice(it.due) : '') + '</small><div class="fx-bar"><u style="width:' + Math.min(100, paid(it) / it.total * 100) + '%"></u></div></div><div class="act">' + (left > 0 ? '<button data-pay="' + it.id + '">Payment</button>' : '') + (canEdit(it) ? '<button data-d="' + it.id + '">Delete</button>' : '') + '</div></div>'; }).join('') : '<p>Nothing tracked yet. Add loans, chama contributions, school-fee balances or money someone owes you.</p>';
+    K.dialog('<h3>Bills & debts</h3><div>' + rows + '</div><div class="btns"><button class="btn red" id="db-add">+ Add</button><button class="btn ghost" id="db-x">Close</button></div>', close => {
+      $('db-x').onclick = close; $('db-add').onclick = debtForm;
+      $('dlgbox').querySelectorAll('[data-d]').forEach(b => b.onclick = async () => { await saveList('debts', listOf('debts').filter(x => x.id !== b.dataset.d)); debtsManager(); });
+      $('dlgbox').querySelectorAll('[data-pay]').forEach(b => b.onclick = () => payForm(listOf('debts').find(x => x.id === b.dataset.pay)));
+    });
+  }
+  function debtForm() {
+    K.dialog('<h3>New bill or debt</h3><div class="fx-form"><label for="df-n">Name</label><input id="df-n" maxlength="60" placeholder="e.g. School fees balance, Chama, Loan from Mum">' +
+      '<label for="df-d">Direction</label><select id="df-d">' + opt('owe', 'owe', 'We owe / have to pay') + opt('owed', '', 'Someone owes us') + '</select>' +
+      '<div class="fx-two"><div><label for="df-t">Total (KES)</label><input id="df-t" type="number" inputmode="decimal"></div><div><label for="df-due">Due date</label><input id="df-due" type="date"></div></div>' +
+      '</div><div class="err" id="df-e"></div><div class="btns"><button class="btn red" id="df-y">Save</button><button class="btn ghost" id="df-x">Back</button></div>', () => {
+      $('df-x').onclick = debtsManager;
+      $('df-y').onclick = async () => {
+        const it = { id: uid(), name: $('df-n').value.trim(), dir: $('df-d').value, total: +$('df-t').value, due: $('df-due').value, payments: [], by: S().who };
+        if (!it.name || !(it.total > 0)) { $('df-e').textContent = 'Add a name and a total.'; return; }
+        await saveList('debts', listOf('debts').concat(it)); debtsManager();
+      };
+    });
+  }
+  function payForm(it) {
+    if (!it) return;
+    const T = it.dir === 'owed' ? 'Income' : 'Expenses', left = it.total - paid(it);
+    K.dialog('<h3>' + esc(it.name) + '</h3><p>' + money(left) + ' left.</p><div class="fx-form"><div class="fx-two"><div><label for="pf-a">Amount (KES)</label><input id="pf-a" type="number" inputmode="decimal" value="' + left + '"></div><div><label for="pf-d">Date</label><input id="pf-d" type="date" value="' + today() + '"></div></div>' +
+      '<label class="chk" style="display:flex;gap:10px;align-items:center;color:var(--ink)"><input type="checkbox" id="pf-log" checked style="width:22px;min-height:22px"> Also log it as ' + (T === 'Income' ? 'income' : 'an expense') + '</label>' +
+      '<label for="pf-c">Category</label><select id="pf-c">' + catsOf(T).map(c => opt(c, T === 'Income' ? 'Side Hustle' : 'Misceleneous Expenses')).join('') + '</select>' +
+      '<label for="pf-ac">Account</label><select id="pf-ac">' + opt('', '', 'No account') + K.ACCTS().map(a => opt(a, (K.ACCTS().find(x => x === 'M-Pesa ' + K.PEOPLE[S().who].name)) || '')).join('') + '</select>' +
+      '</div><div class="btns"><button class="btn red" id="pf-y">Save payment</button><button class="btn ghost" id="pf-x">Back</button></div>', () => {
+      $('pf-x').onclick = debtsManager;
+      $('pf-y').onclick = async () => {
+        const a = +$('pf-a').value, d = $('pf-d').value || today(); if (!(a > 0)) return;
+        await saveList('debts', listOf('debts').map(x => x.id === it.id ? { ...x, payments: [...(x.payments || []), { d, amt: a, by: S().who }] } : x));
+        if ($('pf-log').checked) await K.addEntry({ type: T, cat: $('pf-c').value, amt: String(a), d, acct: $('pf-ac').value, note: it.name });
+        K.toast(a >= left ? it.name + ' settled!' : 'Payment saved'); if (a >= left) K.burst('Income');
+        debtsManager();
+      };
+    });
+  }
+
+  /* =====================================================================
+     5. SAVINGS GOALS
+     ===================================================================== */
+  function goalState(g) {
+    const bal = balances(), cur = g.acct ? (bal[g.acct] || 0) : Object.values(bal).reduce((a, b) => a + b, 0);
+    const [y, m] = g.due.split('-').map(Number), now = new Date();
+    const monthsLeft = Math.max(1, (y - now.getFullYear()) * 12 + (m - (now.getMonth() + 1)) + 1);
+    const need = Math.max(0, g.target - cur), per = need / monthsLeft;
+    return { cur, need, per, monthsLeft, pc: Math.max(0, Math.min(100, cur / g.target * 100)) };
+  }
+  function goalsHtml(manage) {
+    const L = listOf('goals');
+    if (!L.length) return manage ? '<p>No goals yet. Set one, for example "Emergency fund KES 100,000 by Dec 2027".</p>' : '';
+    return L.map(g => { const s = goalState(g); return '<div class="fx-goal"><b>' + esc(g.name) + (s.need <= 0 ? '<span class="fx-done">reached</span>' : '') + '</b><div class="fx-bar"><u style="width:' + s.pc + '%"></u></div><small>' + money(s.cur) + ' of ' + money(g.target) + ' · ' + (g.acct ? esc(g.acct) : 'all savings') + ' · by ' + K.monthName(g.due) + (s.need > 0 ? ' · save <b>' + money(Math.ceil(s.per)) + '</b> a month to make it' : '') + '</small>' + (manage && canEdit(g) ? '<div class="act" style="margin-top:6px"><button class="btn ghost" data-d="' + g.id + '" style="padding:4px 12px;font-size:13px">Delete</button></div>' : '') + '</div>'; }).join('');
+  }
+  function goalsManager() {
+    K.dialog('<h3>Savings goals</h3><div>' + goalsHtml(true) + '</div><div class="btns"><button class="btn red" id="gl-add">+ New goal</button><button class="btn ghost" id="gl-x">Close</button></div>', close => {
+      $('gl-x').onclick = close;
+      $('dlgbox').querySelectorAll('[data-d]').forEach(b => b.onclick = async () => { await saveList('goals', listOf('goals').filter(x => x.id !== b.dataset.d)); goalsManager(); });
+      $('gl-add').onclick = () => {
+        const y = new Date().getFullYear() + 1;
+        K.dialog('<h3>New savings goal</h3><div class="fx-form"><label for="gf-n">Goal</label><input id="gf-n" maxlength="60" placeholder="e.g. Emergency fund">' +
+          '<div class="fx-two"><div><label for="gf-t">Target (KES)</label><input id="gf-t" type="number" inputmode="decimal"></div><div><label for="gf-d">By (month)</label><input id="gf-d" type="month" value="' + y + '-12"></div></div>' +
+          '<label for="gf-a">Count the balance of</label><select id="gf-a">' + opt('', '', 'All savings together') + K.ACCTS().map(a => opt(a, '')).join('') + '</select></div><div class="err" id="gf-e"></div><div class="btns"><button class="btn red" id="gf-y">Save goal</button><button class="btn ghost" id="gf-x">Back</button></div>', () => {
+          $('gf-x').onclick = goalsManager;
+          $('gf-y').onclick = async () => {
+            const g = { id: uid(), name: $('gf-n').value.trim(), target: +$('gf-t').value, due: $('gf-d').value, acct: $('gf-a').value, by: S().who };
+            if (!g.name || !(g.target > 0) || !g.due) { $('gf-e').textContent = 'Fill in the goal, target and month.'; return; }
+            await saveList('goals', listOf('goals').concat(g)); goalsManager(); K.burst('Savings');
+          };
+        });
+      };
+    });
+  }
+
+  /* =====================================================================
+     15. FAMILY CHALLENGES
+     ===================================================================== */
+  const CH = {
+    nospend: { label: 'No spending on a category', desc: c => 'No ' + c.cat + ' for ' + c.days + ' days' },
+    cap: { label: 'Keep a category under an amount this month', desc: c => 'Keep ' + c.cat + ' under ' + money(c.amt) + ' in ' + K.monthName(c.ym) },
+    save: { label: 'Save an amount this month', desc: c => 'Save ' + money(c.amt) + ' in ' + K.monthName(c.ym) },
+    streak: { label: 'Log something every day', desc: c => 'Log every day for ' + c.days + ' days' }
+  };
+  function chState(c) {
+    const t = today(), M = mains();
+    if (c.kind === 'nospend') {
+      const end = addDays(c.start, c.days - 1), spent = M.filter(x => x.type === 'Expenses' && x.cat === c.cat && x.d >= c.start && x.d <= end).reduce((a, x) => a + x.amt, 0);
+      const gone = Math.min(c.days, Math.max(0, Math.round((new Date(t) - new Date(c.start)) / 864e5) + 1));
+      return { pc: spent > 0 ? 100 : gone / c.days * 100, done: spent === 0 && t > end, fail: spent > 0, note: spent > 0 ? 'Broken: ' + money(spent) + ' spent' : gone + ' of ' + c.days + ' days clean', over: t > end };
+    }
+    if (c.kind === 'cap') {
+      const sp = K.agg(c.ym, 'Expenses')[c.cat] || 0, end = c.ym + '-31';
+      return { pc: Math.min(100, sp / c.amt * 100), done: sp <= c.amt && t > end, fail: sp > c.amt, note: money(sp) + ' of ' + money(c.amt), over: t > end };
+    }
+    if (c.kind === 'save') {
+      const sv = Object.values(K.agg(c.ym, 'Savings')).reduce((a, b) => a + b, 0), end = c.ym + '-31';
+      return { pc: Math.max(0, Math.min(100, sv / c.amt * 100)), done: sv >= c.amt, fail: sv < c.amt && t > end, note: money(sv) + ' of ' + money(c.amt), over: t > end };
+    }
+    const end = addDays(c.start, c.days - 1), days = new Set(tx().map(x => x.d)); let n = 0, broke = false;
+    for (let d = c.start; d <= end && d <= t; d = addDays(d, 1)) { if (days.has(d)) n++; else if (d < t) broke = true; }
+    return { pc: n / c.days * 100, done: n >= c.days, fail: broke, note: n + ' of ' + c.days + ' days', over: t > end };
+  }
+  function challengesHtml(manage) {
+    const L = listOf('challenges').filter(c => manage || !chState(c).over || chState(c).done && !LS.get('kibubu-chseen', {})[c.id]);
+    if (!L.length) return manage ? '<p>No challenges yet. Pick one and do it together.</p>' : '';
+    return L.map(c => { const s = chState(c); return '<div class="fx-ch"><b>' + esc(CH[c.kind].desc(c)) + (s.done ? '<span class="fx-done">done!</span>' : s.fail ? '<span class="fx-fail">missed</span>' : '') + '</b><div class="fx-bar"><u style="width:' + s.pc + '%;' + (s.fail ? 'background:var(--mute)' : s.done ? 'background:#2e9e5b' : '') + '"></u></div><small>' + esc(s.note) + '</small>' + (manage && canEdit(c) ? ' <button class="linkish" data-d="' + c.id + '" style="min-height:auto;font-size:13px">Remove</button>' : '') + '</div>'; }).join('');
+  }
+  function celebrate() {
+    const seen = LS.get('kibubu-chseen', {}); let any = false;
+    listOf('challenges').forEach(c => { if (!seen[c.id] && chState(c).done) { seen[c.id] = 1; any = c; } });
+    if (any) { LS.set('kibubu-chseen', seen); K.burst('Income'); K.toast('Challenge complete: ' + CH[any.kind].desc(any) + ' 🎉'); }
+  }
+  function challengesManager() {
+    K.dialog('<h3>Family challenges</h3><div>' + challengesHtml(true) + '</div><div class="btns"><button class="btn red" id="ch-add">+ New challenge</button><button class="btn ghost" id="ch-x">Close</button></div>', close => {
+      $('ch-x').onclick = close;
+      $('dlgbox').querySelectorAll('[data-d]').forEach(b => b.onclick = async () => { await saveList('challenges', listOf('challenges').filter(x => x.id !== b.dataset.d)); challengesManager(); });
+      $('ch-add').onclick = () => {
+        const ym = ymOf(today());
+        K.dialog('<h3>New challenge</h3><div class="fx-form"><label for="cf-k">Challenge</label><select id="cf-k">' + Object.entries(CH).map(([k, v]) => opt(k, 'nospend', v.label)).join('') + '</select>' +
+          '<label for="cf-c">Category</label><select id="cf-c">' + catsOf('Expenses').map(c => opt(c, 'Treat Eating Out')).join('') + '</select>' +
+          '<div class="fx-two"><div><label for="cf-n">Days</label><input id="cf-n" type="number" value="7" min="2" max="60"></div><div><label for="cf-a">Amount (KES)</label><input id="cf-a" type="number" inputmode="decimal" value="5000"></div></div>' +
+          '<label for="cf-s">Starts</label><input id="cf-s" type="date" value="' + today() + '"></div><div class="btns"><button class="btn red" id="cf-y">Start it</button><button class="btn ghost" id="cf-x">Back</button></div>', () => {
+          $('cf-x').onclick = challengesManager;
+          $('cf-y').onclick = async () => {
+            const k = $('cf-k').value, s0 = $('cf-s').value || today();
+            const c = { id: uid(), kind: k, cat: $('cf-c').value, days: Math.max(2, +$('cf-n').value || 7), amt: +$('cf-a').value || 0, start: s0, ym: ymOf(s0), by: S().who };
+            await saveList('challenges', listOf('challenges').concat(c)); challengesManager(); K.toast('Challenge on. You\'ve got this!');
+          };
+        });
+      };
+    });
+  }
+
+  /* =====================================================================
+     8. FIX A BALANCE
+     ===================================================================== */
+  function reconcile(acct) {
+    const cur = balances()[acct] || 0;
+    K.dialog('<h3>' + esc(acct) + '</h3><p>Kibubu balance: <b>' + money(cur) + '</b>. Type what the account really holds now, and Kibubu logs the difference as a balance correction.</p><div class="fx-form"><label for="rx-a">Real balance now (KES)</label><input id="rx-a" type="number" inputmode="decimal" value="' + Math.round(cur * 100) / 100 + '"></div><p id="rx-d" style="font-weight:700"></p><div class="btns"><button class="btn red" id="rx-y">Fix balance</button><button class="btn ghost" id="rx-x">Cancel</button></div>', close => {
+      const upd = () => { const d = (+$('rx-a').value || 0) - cur; $('rx-d').textContent = Math.abs(d) < .005 ? 'No change.' : (d > 0 ? 'Adds ' : 'Takes off ') + money(Math.abs(d)); };
+      $('rx-a').oninput = upd; upd(); $('rx-x').onclick = close;
+      $('rx-y').onclick = async () => {
+        const real = +$('rx-a').value || 0, d = Math.round((real - cur) * 100) / 100; if (Math.abs(d) < .005) { close(); return; }
+        await K.addEntry({ type: 'Savings', cat: acct, amt: String(Math.abs(d)), sign: d > 0 ? 1 : -1, acct: '', note: 'Balance correction' });
+        close(); K.toast(acct + ' is now ' + money(real)); K.render();
+      };
+    });
+  }
+  document.addEventListener('click', e => { const r = e.target.closest('#svpanel [data-acct]'); if (r) { $('svpanel').hidden = true; reconcile(r.dataset.acct); } });
+
+  /* =====================================================================
+     4. MONTHLY REPORT
+     ===================================================================== */
+  function reportText(ym) {
+    const sumT = T => Object.values(K.agg(ym, T)).reduce((a, b) => a + b, 0), planT = T => Object.values(K.planOf(ym, T)).reduce((a, b) => a + b, 0);
+    const inc = sumT('Income'), exp = sumT('Expenses'), sav = sumT('Savings'), pe = planT('Expenses'), pi = planT('Income'), ps = planT('Savings');
+    const top = Object.entries(K.agg(ym, 'Expenses')).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const M = mains().filter(t => ymOf(t.d) === ym), who = {};
+    M.forEach(t => { who[t.by] = who[t.by] || { n: 0, sp: 0 }; who[t.by].n++; if (t.type === 'Expenses') who[t.by].sp += t.amt; });
+    const big = M.filter(t => t.type === 'Expenses').sort((a, b) => b.amt - a.amt)[0];
+    const L = ['🐷 Kibubu family report · ' + K.monthName(ym), '',
+      'Income: ' + money(inc) + (pi ? ' (plan ' + money(pi) + ')' : ''),
+      'Spent: ' + money(exp) + (pe ? ' (plan ' + money(pe) + ', ' + (exp <= pe ? money(pe - exp) + ' under' : money(exp - pe) + ' over') + ')' : ''),
+      'Saved: ' + money(sav) + (ps ? ' (target ' + money(ps) + ')' : ''), 'Left over: ' + money(inc - exp - sav), '', 'Top spending:'];
+    top.forEach(([c, a], i) => L.push((i + 1) + '. ' + c + ' ' + money(a)));
+    if (big) L.push('', 'Biggest single expense: ' + big.cat + ' ' + money(big.amt) + ' on ' + nice(big.d));
+    const ws = Object.entries(who); if (ws.length) { L.push('', 'Logged in Kibubu:'); ws.forEach(([w, v]) => L.push('• ' + K.PEOPLE[w].name + ': ' + v.n + (v.n === 1 ? ' entry, ' : ' entries, ') + money(v.sp) + ' spent')); }
+    const G = listOf('goals'); if (G.length) { L.push('', 'Goals:'); G.forEach(g => { const s = goalState(g); L.push('• ' + g.name + ': ' + Math.round(s.pc) + '% (' + money(s.cur) + ' of ' + money(g.target) + ')'); }); }
+    const C = listOf('challenges').filter(c => c.ym === ym || ymOf(c.start) === ym); if (C.length) { L.push('', 'Challenges:'); C.forEach(c => { const s = chState(c); L.push('• ' + CH[c.kind].desc(c) + ': ' + (s.done ? 'done ✅' : s.fail ? 'missed' : 'in progress')); }); }
+    return L.join('\n');
+  }
+  function reportDialog(ym) {
+    ym = ym || (new Date().getDate() <= 5 ? prevYm(ymOf(today())) : ymOf(today()));
+    const txt = reportText(ym);
+    K.dialog('<div class="fx-report"><h3>' + esc(K.monthName(ym)) + ' report</h3><div style="display:flex;gap:8px;margin-bottom:8px"><button class="chip" id="rp-p">‹ Earlier</button><button class="chip" id="rp-n">Later ›</button></div><pre style="white-space:pre-wrap;font-family:inherit;font-size:15px;line-height:1.5;margin:0;background:var(--card);padding:14px;border-radius:16px">' + esc(txt) + '</pre></div><div class="btns"><button class="btn red" id="rp-s">Share on WhatsApp</button><button class="btn ghost" id="rp-c">Copy</button><button class="btn ghost" id="rp-x">Close</button></div>', close => {
+      $('rp-x').onclick = close;
+      $('rp-p').onclick = () => reportDialog(prevYm(ym));
+      $('rp-n').onclick = () => { const [y, m] = ym.split('-').map(Number); reportDialog(m === 12 ? (y + 1) + '-01' : y + '-' + pad2(m + 1)); };
+      $('rp-c').onclick = async () => { try { await navigator.clipboard.writeText(txt); K.toast('Copied'); } catch (e) { K.toast('Could not copy here'); } };
+      $('rp-s').onclick = async () => { if (navigator.share) { try { await navigator.share({ text: txt }); return; } catch (e) { if (e && e.name === 'AbortError') return; } } window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank'); };
+    });
+  }
+
+  /* =====================================================================
+     14. MEAL PLAN
+     ===================================================================== */
+  let MEALS = null;
+  fetch('meals.json').then(r => r.json()).then(j => { MEALS = j; render(); }).catch(() => {});
+  function mealsHtml() {
+    if (!MEALS) return '';
+    const t = today(), days = MEALS.days, keys = Object.keys(days).sort();
+    let d = days[t] ? t : keys.find(k => k >= t);
+    if (!d) return '';
+    const sun = (() => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() - x.getDay()); return ds(x); })(), sat = addDays(sun, 6);
+    const wk = keys.filter(k => k >= sun && k <= sat), plan = wk.reduce((a, k) => a + days[k].reduce((s, m) => s + m[2], 0), 0);
+    const FOOD = ['Supermarket Shopping', 'Soko Shopping', 'Treat Eating Out'];
+    const spent = mains().filter(x => x.type === 'Expenses' && FOOD.includes(x.cat) && x.d >= sun && x.d <= sat).reduce((a, x) => a + x.amt, 0);
+    const todayTot = days[d].reduce((s, m) => s + m[2], 0);
+    return '<div class="fx-card"><h3>' + (d === t ? 'Today\'s meals' : 'Meal plan starts ' + nice(d)) + '<small>' + money(todayTot) + '</small></h3><div class="fx-meal">' + days[d].map(m => '<span>' + esc(m[0]) + '</span><span>' + esc(m[1]) + '</span><span>' + fmt(m[2]) + '</span>').join('') + '</div>' +
+      '<p style="margin:10px 0 0;font-size:14px;color:var(--mute)">' + (d === t || wk.includes(t) ? 'This week' : 'Week of ' + nice(sun)) + ': meals planned at <b style="color:var(--ink)">' + money(plan) + '</b> · food spent ' + money(spent) + ' (supermarket, soko, eating out).</p></div>';
+  }
+
+  /* =====================================================================
+     3. ALERTS (+ due recurring, bills, report ready)
+     ===================================================================== */
+  function alerts() {
+    const A = [], ym = ymOf(today()), plan = K.planOf(ym, 'Expenses'), act = K.agg(ym, 'Expenses');
+    Object.keys(plan).forEach(c => { const p = plan[c], a = act[c] || 0; if (p > 0 && a >= .8 * p) A.push({ bad: a > p, i: a > p ? '🔴' : '🟠', t: c + (a > p ? ' is over budget' : ' is at ' + Math.round(a / p * 100) + '% of budget'), s: money(a) + ' of ' + money(p) + ' this month', w: a / p }); });
+    A.sort((x, y) => y.w - x.w);
+    const R = dueRecurring(3).slice(0, 4).map(o => ({ i: '🔁', bad: o.late, t: o.it.cat + ' ' + money(o.it.amt) + (o.late ? ' was due ' : ' due ') + nice(o.d), s: FREQ[o.it.freq] + (o.it.acct ? ' · ' + o.it.acct : ''), rec: o }));
+    const D = listOf('debts').filter(x => x.due && x.total - paid(x) > 0 && x.due <= addDays(today(), 7)).map(x => ({ i: '🧾', bad: x.due < today(), t: x.name + ': ' + money(x.total - paid(x)) + (x.due < today() ? ' overdue since ' : ' due ') + nice(x.due), s: x.dir === 'owed' ? 'Someone owes us' : 'To pay', debt: x }));
+    const out = [...R, ...D, ...A.slice(0, 4)];
+    if (new Date().getDate() <= 5) out.push({ i: '📊', t: K.monthName(prevYm(ym)) + ' report is ready', s: 'Share it with the family', report: 1 });
+    return out;
+  }
+  function homeHtml() {
+    const al = alerts();
+    const tools = '<div class="fx-tools" role="group" aria-label="Plan tools"><button data-tool="rec"><span>🔁</span>Recurring</button><button data-tool="goals"><span>🎯</span>Goals</button><button data-tool="debts"><span>🧾</span>Bills & debts</button><button data-tool="ch"><span>🏆</span>Challenges</button><button data-tool="report"><span>📊</span>Report</button><button data-tool="sms"><span>📩</span>M-Pesa SMS</button></div>';
+    const alHtml = al.length ? '<div class="fx-card"><h3>Heads up<small>' + al.length + '</small></h3>' + al.map((a, i) => '<div class="fx-al' + (a.bad ? ' bad' : '') + '"><i>' + a.i + '</i><div class="x"><b>' + esc(a.t) + '</b><small>' + esc(a.s) + '</small></div>' + (a.rec ? '<div class="go"><button data-rl="' + i + '">Log</button></div>' : a.debt ? '<div class="go"><button data-dp="' + i + '">Pay</button></div>' : a.report ? '<div class="go"><button data-rp="1">Open</button></div>' : '') + '</div>').join('') + '</div>' : '';
+    const ch = challengesHtml(false), gl = listOf('goals').length ? '<div class="fx-card"><h3>Goals<small><button class="linkish" data-tool="goals" style="min-height:auto">Manage</button></small></h3>' + goalsHtml(false) + '</div>' : '';
+    return { html: tools + alHtml + (ch ? '<div class="fx-card"><h3>Challenges</h3>' + ch + '</div>' : '') + mealsHtml(), al, gl };
+  }
+  function trendsHtml() {
+    const T = S().budType || 'Expenses', ym = S().month, yms = []; let x = ym; for (let i = 0; i < 6; i++) { yms.unshift(x); x = prevYm(x); }
+    const data = yms.map(m => K.agg(m, T)), cur = data[5], prev = data[4];
+    const cats = Object.keys(cur).filter(c => cur[c]).sort((a, b) => cur[b] - cur[a]).slice(0, 8);
+    if (!cats.length) return '';
+    return '<h2 class="sec">Trends · last 6 months</h2>' + cats.map(c => {
+      const v = data.map(d => d[c] || 0), mx = Math.max(...v, 1), p = prev[c] || 0, ch = p ? (cur[c] - p) / p * 100 : null;
+      const up = T === 'Expenses' ? ch > 0 : ch < 0;
+      const bars = v.map((a, i) => '<rect x="' + (i * 14) + '" y="' + (28 - a / mx * 26) + '" width="10" height="' + Math.max(1, a / mx * 26) + '" rx="2" fill="' + (i === 5 ? 'var(--red)' : 'var(--mute)') + '" opacity="' + (i === 5 ? 1 : .45) + '"/>').join('');
+      return '<div class="fx-tr"><span><b>' + esc(c) + '</b><br><small style="color:var(--mute)">' + money(cur[c]) + '</small></span><span class="' + (ch == null ? '' : up ? 'up' : 'dn') + '">' + (ch == null ? 'new' : (ch > 0 ? '▲ ' : '▼ ') + Math.abs(Math.round(ch)) + '%') + '</span><svg viewBox="0 0 84 28" aria-hidden="true">' + bars + '</svg></div>';
+    }).join('') + '<p style="font-size:12px;color:var(--mute)">Compared with ' + K.monthName(yms[4]) + '. Bars show each month from ' + K.monthName(yms[0]) + '.</p>';
+  }
+
+  /* =====================================================================
+     10. HISTORY FILTERS
+     ===================================================================== */
+  const HF = { acct: '', per: 'all', from: '', to: '', min: '', max: '' };
+  function hfHtml() {
+    return '<div class="fx-hf"><div class="r"><select id="hf-a" aria-label="Account">' + opt('', HF.acct, 'Any account') + K.ACCTS().map(a => opt(a, HF.acct)).join('') + '</select><select id="hf-p" aria-label="Period">' + [['all', 'Any time'], ['month', 'This month'], ['last', 'Last month'], ['year', 'This year'], ['custom', 'Pick dates…']].map(([k, v]) => opt(k, HF.per, v)).join('') + '</select></div>' +
+      (HF.per === 'custom' ? '<div class="r"><input id="hf-f" type="date" value="' + HF.from + '" aria-label="From"><input id="hf-t" type="date" value="' + HF.to + '" aria-label="To"></div>' : '') +
+      '<div class="r"><input id="hf-min" type="number" inputmode="decimal" placeholder="Min KES" value="' + HF.min + '"><input id="hf-max" type="number" inputmode="decimal" placeholder="Max KES" value="' + HF.max + '"></div></div>';
+  }
+  function bindHf() {
+    const ch = () => { HF.acct = $('hf-a').value; HF.per = $('hf-p').value; HF.from = $('hf-f') ? $('hf-f').value : ''; HF.to = $('hf-t') ? $('hf-t').value : ''; HF.min = $('hf-min').value; HF.max = $('hf-max').value; hfDrawn = ''; K.render(); };
+    ['hf-a', 'hf-p', 'hf-f', 'hf-t'].forEach(i => { if ($(i)) $(i).onchange = ch; });
+    ['hf-min', 'hf-max'].forEach(i => { $(i).onchange = ch; });
+  }
+  let hfDrawn = '';
+  function histMatch(t) {
+    if (HF.acct && t.cat !== HF.acct && ((K.linkOf(t.id) || {}).cat !== HF.acct)) return false;
+    const ym = ymOf(today());
+    if (HF.per === 'month' && ymOf(t.d) !== ym) return false;
+    if (HF.per === 'last' && ymOf(t.d) !== prevYm(ym)) return false;
+    if (HF.per === 'year' && t.d.slice(0, 4) !== ym.slice(0, 4)) return false;
+    if (HF.per === 'custom' && ((HF.from && t.d < HF.from) || (HF.to && t.d > HF.to))) return false;
+    const a = Math.abs(t.amt);
+    if (HF.min !== '' && a < +HF.min) return false;
+    if (HF.max !== '' && a > +HF.max) return false;
+    return true;
+  }
+
+  /* =====================================================================
+     RENDER + HOOKS
+     ===================================================================== */
+  let lastAlerts = [];
+  function render() {
+    if (!S().who) return;
+    const tab = S().tab;
+    if (tab === 'home' && $('fx-home')) {
+      const h = homeHtml(); lastAlerts = h.al;
+      $('fx-home').innerHTML = h.html;
+      $('fx-home').querySelectorAll('[data-rl]').forEach(b => b.onclick = () => { const a = lastAlerts[+b.dataset.rl]; logRecurring(a.rec.it, a.rec.d); });
+      $('fx-home').querySelectorAll('[data-dp]').forEach(b => b.onclick = () => payForm(lastAlerts[+b.dataset.dp].debt));
+      $('fx-home').querySelectorAll('[data-rp]').forEach(b => b.onclick = () => reportDialog());
+      celebrate();
+    }
+    if (tab === 'budget' && $('fx-trends')) $('fx-trends').innerHTML = trendsHtml();
+    if (tab === 'savings' && $('fx-goals')) { const g = goalsHtml(false); $('fx-goals').innerHTML = '<div class="fx-card"><h3>Goals<small><button class="linkish" data-tool="goals" style="min-height:auto">' + (g ? 'Manage' : '+ Set a goal') + '</button></small></h3>' + (g || '<p style="margin:0;color:var(--mute)">Give your savings a target and a deadline. Kibubu tells you how much to put away each month.</p>') + '</div>'; }
+    if (tab === 'history' && $('fx-hfilter')) { const key = JSON.stringify(HF); if (hfDrawn !== key) { $('fx-hfilter').innerHTML = hfHtml(); bindHf(); hfDrawn = key; } }
+    if (tab === 'me' && $('fx-me') && !$('fx-me').innerHTML) $('fx-me').innerHTML = '<div class="card"><h3>Plan tools</h3><div class="fx-tools" style="padding-bottom:4px"><button data-tool="rec"><span>🔁</span>Recurring</button><button data-tool="goals"><span>🎯</span>Goals</button><button data-tool="debts"><span>🧾</span>Bills & debts</button><button data-tool="ch"><span>🏆</span>Challenges</button><button data-tool="report"><span>📊</span>Report</button><button data-tool="sms"><span>📩</span>M-Pesa SMS</button></div></div>';
+    const ids = new Set(rcIds());
+    document.querySelectorAll('.tx[data-id]').forEach(r => { if (ids.has(r.dataset.id) && !r.querySelector('.rc')) { const b = r.querySelector('.t b'); if (b) b.insertAdjacentHTML('beforeend', '<span class="rc" title="Has a receipt">📎</span>'); } });
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-tool]'); if (!b) return;
+    ({ rec: recurringManager, goals: goalsManager, debts: debtsManager, ch: challengesManager, report: () => reportDialog(), sms: () => { K.openNew({}); setTimeout(() => smsDialog(''), 250); } })[b.dataset.tool]();
+  });
+
+  async function afterSave(id, D) {
+    if (D && D.receipt) await rcPut(id, D.receipt); else if (D && D.receiptRemoved) await rcDel(id);
+    if (D && D.smsParty && D.cat) { const L = LS.get('kibubu-smscat', {}); L[D.smsParty] = { type: D.type === 'Income' ? 'Income' : 'Expenses', cat: D.cat }; LS.set('kibubu-smscat', L); }
+    if (D && D.smsFee > 0 && !S().editId) {
+      const feeCat = catsOf('Expenses').find(c => /transaction charges/i.test(c)) || catsOf('Expenses').find(c => /charge|fee/i.test(c)) || 'Transaction Charges';
+      await K.addEntry({ type: 'Expenses', cat: feeCat, amt: String(D.smsFee), d: D.d, acct: D.acct || mpesaAcct(), note: 'M-Pesa fee' + (D.note ? ' · ' + D.note : '') });
+    }
+  }
+
+  /* ---------- 12. shortcuts and shared SMS ---------- */
+  function onUnlock() {
+    const q = new URLSearchParams(location.search); let used = false;
+    const shared = q.get('text') || q.get('title');
+    if (shared) { used = true; const p = parseMpesa(shared); if (p) applySms(p); else smsDialog(shared); }
+    const add = q.get('add');
+    if (add && ['Expenses', 'Income', 'Savings', 'Transfer'].includes(add)) { used = true; K.openNew({ type: add }); }
+    if (q.get('sms') !== null) { used = true; K.openNew({}); setTimeout(() => smsDialog(''), 250); }
+    if (used) history.replaceState(null, '', location.pathname);
+    render();
+  }
+
+  window.KF = { sheetOpened() { sheetFor = null; drawSheetExtras(); }, render, histMatch, afterSave, onUnlock, parseMpesa, reconcile, reportText, _test: { occurrences, dueRecurring, chState, goalState, HF } };
+  if (S().who) render();
+})();
