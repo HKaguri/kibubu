@@ -54,6 +54,12 @@ Version 8 shares Henry's budget changes and your photos between the phones. To d
 
 A new tab, **Kibubu Settings**, appears in the sheet after the next sync. Leave it as it is.
 
+## Kibubu 12
+- **Fingerprint login:** in Me, under **Fingerprint login**, tap **Turn on fingerprint** and touch the sensor. On the lock screen, tap **Use fingerprint**. Your PIN always works too. It's set up per phone and per person, using the phone's own fingerprint sensor. Your fingerprint never leaves the phone.
+- **Themes:** in Me, under **Your theme**, choose Kibubu, Midnight, Savanna, Ocean or Bloom. Each person's theme syncs and stays until they change it. The lock screen always uses the Kibubu colours.
+- **Account box:** when you log an entry, the account side (paid from, received into, moved from) sits in a highlighted box that says what will happen, for example "M-Pesa Henry goes down by KES 750".
+- **Savings bubble:** the 🐷 bubble on the right edge shows total savings right now (all time), whatever period the other tabs show. Tap it to see every account.
+
 ## Whose phone is it? (Kibubu 11)
 - The first time Kibubu opens on a phone, it asks **"Whose phone is this?"**. Type **Henry** or **Essie**.
 - **On Essie's phone:** the lock screen shows only Essie. She sees everyone's entries in History, but Henry's open read-only.

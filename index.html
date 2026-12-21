@@ -13,6 +13,10 @@
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#120d0b);--ink:light-dark(#111111,#f7efe9);--mute:light-dark(#6d6763,#a99c94);--line:light-dark(#ece8e5,#2b211d);--card:light-dark(#f5f2ef,#1d1512);--red:light-dark(#ff4a1c,#ff5a2e);--on:#ffffff;--dark:#111111}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root[data-skin=midnight]{color-scheme:dark;--bg:#0f1115;--ink:#f2f4f8;--mute:#9aa3b2;--line:#262a33;--card:#1a1d24;--red:#ff6a3d}
+:root[data-skin=savanna]{color-scheme:light;--bg:#fbf6ec;--ink:#2b2116;--mute:#7a6a55;--line:#e9dcc3;--card:#f3e9d6;--red:#d9822b}
+:root[data-skin=ocean]{color-scheme:dark;--bg:#062a33;--ink:#e8fbff;--mute:#8fc3cf;--line:#12505d;--card:#0b3a45;--red:#2ad4c4}
+:root[data-skin=bloom]{color-scheme:light;--bg:#fff6fa;--ink:#2a1030;--mute:#86667f;--line:#f3d3e4;--card:#fbe7f1;--red:#e0218a}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
@@ -82,6 +86,7 @@ button{cursor:pointer;border:0;background:none;padding:0}
     </div>
     <div id="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <div id="lockmsg" role="status">Choose your name, then enter your PIN</div>
+    <button id="biobtn" hidden><span aria-hidden="true" style="font-size:22px">👆</span> Use fingerprint</button>
     <div class="pad" id="pinpad"></div>
     <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><button class="linkish" id="forgot">Forgot PIN?</button><button class="linkish" id="devin" hidden>Developer sign-in</button></div>
   </div>
@@ -101,10 +106,10 @@ header.top .hi span{color:var(--mute);font-size:14px}
 main{max-width:760px;margin:0 auto}
 .view{padding:0 18px}
 .sync{font-size:13px;color:var(--mute);padding:0 18px 8px;max-width:760px;margin:0 auto}
-.sync.pending{color:#111;background:#ffd9cc;border-radius:14px;padding:8px 14px;margin:0 auto 10px;width:calc(100% - 36px);font-weight:600}
+.sync.pending{color:var(--ink);background:color-mix(in srgb,var(--red) 22%,var(--bg));border-radius:14px;padding:8px 14px;margin:0 auto 10px;width:calc(100% - 36px);font-weight:600}
 .tx .t b .wait{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;background:var(--red);color:#111;border-radius:999px;padding:1px 8px;vertical-align:middle}
 .av{overflow:hidden}.av img{width:100%;height:100%;object-fit:cover;display:block}
-#v-me .card.frame{background:linear-gradient(135deg,#ff4a1c,#ff9a6c);color:#111}
+#v-me .card.frame{background:linear-gradient(135deg,var(--red),color-mix(in srgb,var(--red) 55%,#fff));color:#111}
 #v-me .card.frame p,#v-me .card.frame figcaption{color:#2a1208}
 .pics{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:12px 0 14px}
 .pics figure{margin:0;text-align:center}
@@ -330,6 +335,15 @@ h2.sec button{font:600 14px "Instrument Sans",sans-serif;color:var(--red);min-he
     <div class="btns"><label class="btn" for="phfile" id="phbtn">Add my photo</label><input id="phfile" type="file" accept="image/*" hidden><button class="btn ghost" id="phdel" hidden>Remove my photo</button></div>
     <p id="phmsg" role="status" style="margin:10px 0 0">Each of you adds your own photo. It shows on both phones.</p>
   </div>
+  <div class="card" id="lookcard">
+    <h3>Your theme</h3>
+    <p>Only you see your theme. It stays until you change it, on any phone.</p>
+    <div class="skins" id="skins" role="group" aria-label="Theme"></div>
+    <h3 style="margin-top:16px">Fingerprint login</h3>
+    <p id="biotxt">Checking this phone…</p>
+    <div class="btns"><button class="btn" id="bioon" hidden>Turn on fingerprint</button><button class="btn ghost" id="biooff" hidden>Turn off</button></div>
+    <p id="biomsg" role="status" style="margin:8px 0 0"></p>
+  </div>
   <div class="card" id="odcard">
     <h3>Family sync</h3>
     <p id="odstate">Checking…</p>
@@ -443,7 +457,21 @@ nav.tabs .fab svg{width:32px;height:32px;stroke-width:3}
 .acctbox{margin:4px 0 8px}.acctl{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);margin:6px 0 6px}
 #accts .chip[aria-pressed=true]{background:#111;color:#fff;border-color:#111}
 #accts{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;max-height:none;padding:2px 0 8px;scrollbar-width:none}#accts::-webkit-scrollbar{display:none}#accts .chip{flex:none;white-space:nowrap}
-.acctbox{position:relative;clear:both;border-top:1px solid var(--line);padding-top:4px}
+.acctbox{position:relative;clear:both;margin:6px 0 10px;padding:10px 12px 4px;border:2px solid var(--red);border-radius:20px;background:color-mix(in srgb,var(--red) 10%,var(--bg))}
+.acctl{color:var(--red)!important;font-size:14px!important;display:flex;align-items:center;gap:8px}
+.acctl b{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--red);color:#fff;font-size:15px}
+.acctnote{font-size:13px;color:var(--mute);margin:0 0 6px;min-height:18px}
+#accts .chip[aria-pressed=true]{background:var(--red)!important;color:#fff!important;border-color:var(--red)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--red) 30%,transparent)}
+#svbub{position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:30;border:0;border-radius:22px 0 0 22px;background:var(--ink);color:var(--bg);padding:10px 12px 10px 14px;display:grid;justify-items:center;gap:2px;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer;min-width:64px}
+#svbub .i{font-size:20px;line-height:1}#svbub .v{font:900 17px/1 "Sofia Sans Condensed",sans-serif}#svbub .k{font-size:10px;font-weight:700;opacity:.75;text-transform:uppercase;letter-spacing:.05em}
+#svpanel{position:fixed;right:76px;top:50%;transform:translateY(-50%);z-index:31;width:min(300px,calc(100vw - 96px));max-height:70vh;overflow:auto;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:22px;padding:16px;box-shadow:0 16px 40px rgba(0,0,0,.3)}
+#svpanel h4{margin:0 0 2px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute)}#svpanel .tot{font:900 34px/1.1 "Sofia Sans Condensed",sans-serif;margin:0 0 10px}
+#svpanel .r{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line);font-size:14px}#svpanel .r b{white-space:nowrap}#svpanel .neg{color:var(--red)}
+.skins{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:10px 0 6px}
+.skin{border:3px solid transparent;border-radius:18px;padding:0;background:none;cursor:pointer;text-align:center;font-size:12px;font-weight:700;color:var(--ink)}
+.skin i{display:block;aspect-ratio:1;border-radius:14px;margin-bottom:4px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)}
+.skin[aria-pressed=true] i{outline:3px solid var(--red);outline-offset:2px}
+#biobtn{display:flex;align-items:center;justify-content:center;gap:10px;margin:6px auto 0;background:#fff;color:#111;border-radius:999px;padding:12px 22px;font-weight:800;font-size:17px}
 .histhint{color:var(--mute);font-size:13px;margin:0 0 8px}
 .reasons{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 </style>
@@ -458,7 +486,7 @@ nav.tabs .fab svg{width:32px;height:32px;stroke-width:3}
   <div class="amt" id="amt"><small>KES</small><span id="amtv">0</span></div>
   <div class="flow" id="flow" hidden><button class="chip" data-s="1" aria-pressed="true">Put in</button><button class="chip" data-s="-1" aria-pressed="false">Took out</button></div>
   <div class="cats" id="cats" role="group" aria-label="Category"></div>
-  <div class="acctbox" id="acctbox"><div class="acctl" id="acctlbl">Paid from</div><div class="cats" id="accts" role="group" aria-label="Account"></div></div>
+  <div class="acctbox" id="acctbox"><div class="acctl"><b aria-hidden="true">⇄</b><span id="acctlbl">Paid from</span></div><p class="acctnote" id="acctnote"></p><div class="cats" id="accts" role="group" aria-label="Account"></div></div>
   <div class="fields"><input id="fdate" type="date" aria-label="Date"><input id="fnote" type="text" maxlength="120" placeholder="What was it? (optional)" aria-label="Details"></div>
   <button id="storybtn">+ Narrate this transaction</button>
   <div class="story" id="storybox" hidden><textarea id="fstory" maxlength="500" placeholder="Narrate it: what happened, why, who it was for. It goes into Details in Budget Tracking." aria-label="Narration"></textarea><button class="mic" id="mic" hidden aria-label="Dictate the narration"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><div class="live" id="miclive"></div></div>
@@ -479,6 +507,8 @@ nav.tabs .fab svg{width:32px;height:32px;stroke-width:3}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 #fx{position:fixed;inset:0;z-index:69;pointer-events:none}
 </style>
+<button id="svbub" hidden aria-label="Savings balance"><span class="i" aria-hidden="true">🐷</span><span class="v" id="svbv">0</span><span class="k">Savings</span></button>
+<div id="svpanel" hidden role="dialog" aria-label="Savings by account"></div>
 <div id="dlg" hidden role="dialog" aria-modal="true"><div class="box" id="dlgbox"></div></div>
 <style>
 .banner{position:fixed;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top));z-index:65;max-width:620px;margin:0 auto;border-radius:22px;padding:14px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 12px 30px rgba(0,0,0,.3);animation:drop .35s cubic-bezier(.2,.9,.3,1.2)}
@@ -542,9 +572,9 @@ const QUOTES = [
  {"k":"Modern","t":"Small daily improvements over time lead to stunning results.","e":"","s":"Robin Sharma"}
 ]
 ;
-const APP_VERSION = 11;
+const APP_VERSION = 12;
 const APP_RELEASED = '21 December 2026';
-const WHATS_NEW = ['Each phone now belongs to one person: type your name once when setting up. Essie\'s phone shows only Essie', 'Your PIN is now the same on both phones', 'Entries logged by someone else open read-only. Only Henry, as the developer, can change anyone\'s entries', 'Henry can sign in on any phone with Developer sign-in, and his PIN opens any profile'];
+const WHATS_NEW = ['Fingerprint login: turn it on in Me, then unlock with one touch', 'Five themes: pick yours in Me. Each of you keeps your own until you change it', 'The account side of every entry (paid from, received into, moved from) now stands out in its own highlighted box', 'A savings bubble on the right edge shows your total savings right now. Tap it for every account'];
 const PEOPLE = { henry: { name: 'Henry', i: 'H', cls: '' }, essie: { name: 'Essie', i: 'E', cls: 'e' } };
 const DEFAULT_PIN = '2027';
 const $ = id => document.getElementById(id);
@@ -655,7 +685,7 @@ function drawPeople(showAll) {
   $('devin').hidden = !(o && o !== 'henry') || !!showAll;
 }
 function selectWho(w) {
-  pick = w; entry = ''; drawDots();
+  pick = w; entry = ''; drawDots(); setTimeout(drawBioLock, 0);
   document.querySelectorAll('#people .who').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.who === w)));
   lockMsg('Hi ' + PEOPLE[w].name + ', enter your PIN');
 }
@@ -675,7 +705,7 @@ $('su-go').onclick = () => {
 $('su-name').addEventListener('keydown', e => { if (e.key === 'Enter') $('su-go').click(); });
 $('devin').onclick = () => { drawPeople(true); selectWho('henry'); lockMsg('Developer sign-in: Henry, enter your PIN'); };
 document.querySelectorAll('#people .who').forEach(b => b.addEventListener('click', () => {
-  pick = b.dataset.who; entry = ''; drawDots();
+  pick = b.dataset.who; entry = ''; drawDots(); drawBioLock();
   document.querySelectorAll('#people .who').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
   lockMsg(S.profLoaded ? 'Hi ' + PEOPLE[pick].name + ', enter your PIN' : 'Connecting…');
 }));
@@ -714,9 +744,9 @@ function unlock(w, isDefault) {
   if (seen < APP_VERSION) setTimeout(() => dialog('<h3>New in Kibubu ' + APP_VERSION + '</h3><p>Fresh features for you:</p><ul style="margin:0;padding-left:20px;display:grid;gap:6px">' + WHATS_NEW.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul><button class="btn red" id="wn-ok">Let\'s go</button>', c => $('wn-ok').onclick = () => { try { localStorage.setItem('kibubu-seen-' + w, APP_VERSION); } catch (e) {} c(); }), 700);
 }
 function lockApp(keep) {
-  $('nudge').hidden = true; S.devAs = false; drawPeople(false);
+  $('nudge').hidden = true; $('svbub').hidden = true; $('svpanel').hidden = true; S.devAs = false; drawPeople(false);
   if (!keep && phoneOwner() && phoneOwner() !== 'henry') keep = phoneOwner();
-  S.who = null; pick = keep || null; entry = ''; drawDots(); closeSheet(); try { $('dlg').hidden = true; } catch (e) {}
+  S.who = null; pick = keep || null; entry = ''; drawDots(); closeSheet(); try { $('dlg').hidden = true; } catch (e) {} applySkin(); drawBioLock();
   document.querySelectorAll('#people .who').forEach(x => x.setAttribute('aria-pressed', String(!!keep && x.dataset.who === keep)));
   lockMsg(keep ? 'Hi ' + PEOPLE[keep].name + ', enter your PIN' : 'Choose your name, then enter your PIN');
   $('lock').hidden = false; $('app').hidden = true; $('tabs').hidden = true;
@@ -834,7 +864,7 @@ function txRow(t) {
   return '<button class="tx" data-id="' + esc(t.id) + '">' + avatar(t.by) + '<span class="t"><b>' + esc(t.cat) + (t.pending ? '<span class="wait">waiting to sync</span>' : '') + '</b><span>' + esc(sub || PEOPLE[t.by]?.name || '') + '</span></span><span class="a ' + cls + '">' + sign + fmt(t.amt) + '</span></button>';
 }
 function render() {
-  drawPhotos();
+  drawPhotos(); applySkin(); try { drawBubble(); } catch (e) {}
   if (!S.who) return;
   const me = PEOPLE[S.who];
   $('meav').className = 'av sm ' + me.cls; $('meav').innerHTML = avInner(S.who);
@@ -908,7 +938,7 @@ function render() {
     $('recq').textContent = p.q ? 'Change recovery question' : 'Set recovery question';
     const pending = entriesForExcel();
     $('dltxt').textContent = (outbox.length ? outbox.length + ' entries are still waiting to sync and are included below. ' : '') + 'Download the family workbook' + (S.cfg.templateName ? ' (' + S.cfg.templateName + ')' : ' (v10)') + ' with ' + pending.length + ' Kibubu ' + (pending.length === 1 ? 'entry' : 'entries') + ' added to Budget Tracking. Every tab recalculates when you open it in Excel.';
-    $('dlbtn').hidden = !dlc; drawCloud();
+    $('dlbtn').hidden = !dlc; drawCloud(); drawBio();
     $('phonetxt').textContent = 'This phone is set up for ' + (PEOPLE[phoneOwner()] || { name: 'nobody yet' }).name + '.' + (S.devAs ? ' You are in ' + PEOPLE[S.who].name + '\'s profile with developer access.' : '');
     $('abver').textContent = 'Kibubu ' + APP_VERSION; $('abdate').textContent = APP_RELEASED; $('abnewh').textContent = 'New in version ' + APP_VERSION;
     $('abnew').innerHTML = WHATS_NEW.map(x => '<li>' + esc(x) + '</li>').join('');
@@ -1080,6 +1110,8 @@ function drawSheet() {
   const chip = a => '<button class="chip" data-a="' + esc(a) + '" aria-pressed="' + (a === (D.acct || '')) + '">' + esc(a || 'No account') + '</button>';
   $('accts').innerHTML = D.acct ? chip(D.acct) + chip('') + al.slice(1).map(chip).join('') : chip('') + al.map(chip).join('');
   if (!drawSheet.keepScroll) $('accts').scrollLeft = 0;
+  const amtTxt = +D.amt > 0 ? 'KES ' + fmt(+D.amt) : 'the amount';
+  $('acctnote').textContent = !D.acct ? 'Second side of the entry: pick an account so its balance stays right.' : D.type === 'Expenses' ? D.acct + ' goes down by ' + amtTxt + '.' : D.type === 'Income' ? D.acct + ' goes up by ' + amtTxt + '.' : D.sign < 0 ? D.acct + ' goes up by ' + amtTxt + '.' : D.acct + ' goes down by ' + amtTxt + '.';
   $('savebtn').disabled = !(+D.amt > 0 && D.cat && D.d);
   $('savebtn').textContent = S.editId ? 'Save changes' : D.type === 'Savings' ? (D.sign < 0 ? 'Log withdrawal' : 'Stash it') : D.type === 'Income' ? 'Cash in' : 'Log it';
   const t = S.editId && allTx().find(x => x.id === S.editId);
@@ -1271,6 +1303,70 @@ $('phonechg').onclick = () => dialog('<h3>Set up this phone again?</h3><p>Kibubu
   $('pc-n').onclick = close;
   $('pc-y').onclick = () => { try { localStorage.removeItem('kibubu-phone'); } catch (e) {} close(); lockApp(); go('home'); startScreens(); };
 });
+
+/* ---------- themes ---------- */
+const SKINS = [['kibubu', 'Kibubu', 'linear-gradient(135deg,#ff4a1c 50%,#111 50%)', '#ff4a1c'], ['midnight', 'Midnight', 'linear-gradient(135deg,#0f1115 50%,#ff6a3d 50%)', '#0f1115'], ['savanna', 'Savanna', 'linear-gradient(135deg,#f3e9d6 50%,#d9822b 50%)', '#d9822b'], ['ocean', 'Ocean', 'linear-gradient(135deg,#062a33 50%,#2ad4c4 50%)', '#062a33'], ['bloom', 'Bloom', 'linear-gradient(135deg,#fbe7f1 50%,#e0218a 50%)', '#e0218a']];
+const skinOf = w => { const x = (S.set || {})['theme:' + w]; return x && SKINS.some(k => k[0] === x.v) ? x.v : 'kibubu'; };
+function applySkin() {
+  const sk = S.who ? skinOf(S.who) : 'kibubu', root = document.documentElement;
+  if (sk === 'kibubu') root.removeAttribute('data-skin'); else root.setAttribute('data-skin', sk);
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', S.who ? SKINS.find(k => k[0] === sk)[3] : '#ff4a1c');
+  if ($('skins')) $('skins').innerHTML = SKINS.map(k => '<button class="skin" data-sk="' + k[0] + '" aria-pressed="' + (k[0] === sk) + '"><i style="background:' + k[2] + '"></i>' + k[1] + '</button>').join('');
+}
+$('skins').addEventListener('click', async e => { const b = e.target.closest('.skin'); if (!b || !S.who) return; await setSetting('theme:' + S.who, b.dataset.sk); applySkin(); toast(SKINS.find(k => k[0] === b.dataset.sk)[1] + ' theme on'); });
+
+/* ---------- fingerprint (this phone's own sensor, via WebAuthn) ---------- */
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+const bioKey = w => 'kibubu-bio-' + w;
+const bioId = w => { try { return localStorage.getItem(bioKey(w)) || ''; } catch (e) { return ''; } };
+let bioOK = null;
+async function bioAvailable() {
+  if (bioOK !== null) return bioOK;
+  try { bioOK = !!(window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); } catch (e) { bioOK = false; }
+  return bioOK;
+}
+async function drawBio() {
+  const ok = await bioAvailable(), on = S.who && bioId(S.who);
+  $('biotxt').textContent = !ok ? 'This phone has no fingerprint sensor Kibubu can use, or it is not set up in Android settings.' : on ? 'On. Unlock Kibubu with your fingerprint on this phone. Your PIN still works too.' : 'Off. Turn it on to unlock with one touch on this phone.';
+  $('bioon').hidden = !ok || !!on; $('biooff').hidden = !on;
+}
+async function drawBioLock() { $('biobtn').hidden = !(pick && bioId(pick) && await bioAvailable()); }
+$('bioon').onclick = async () => {
+  $('biomsg').textContent = 'Touch the fingerprint sensor…';
+  try {
+    const cred = await navigator.credentials.create({ publicKey: {
+      rp: { name: 'Kibubu', id: location.hostname }, user: { id: crypto.getRandomValues(new Uint8Array(16)), name: S.who, displayName: PEOPLE[S.who].name },
+      challenge: crypto.getRandomValues(new Uint8Array(32)), pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+      authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' }, timeout: 60000, attestation: 'none' } });
+    localStorage.setItem(bioKey(S.who), b64(cred.rawId));
+    $('biomsg').textContent = 'Fingerprint login is on for ' + PEOPLE[S.who].name + ' on this phone.'; burst('Income');
+  } catch (e) { $('biomsg').textContent = e && e.name === 'NotAllowedError' ? 'Cancelled. Try again when ready.' : 'Could not turn it on here: ' + ((e && e.message) || 'unknown error'); }
+  drawBio();
+};
+$('biooff').onclick = () => { try { localStorage.removeItem(bioKey(S.who)); } catch (e) {} $('biomsg').textContent = 'Fingerprint login is off. Use your PIN.'; drawBio(); };
+$('biobtn').onclick = async () => {
+  const w = pick, id = bioId(w); if (!w || !id) return;
+  try {
+    await navigator.credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), rpId: location.hostname, allowCredentials: [{ type: 'public-key', id: unb64(id) }], userVerification: 'required', timeout: 60000 } });
+    fails = 0; S.devAs = false; unlock(w, false);
+  } catch (e) { lockMsg(e && e.name === 'NotAllowedError' ? 'Fingerprint cancelled. Try again or use your PIN.' : 'Fingerprint did not work. Use your PIN.'); }
+};
+
+/* ---------- savings bubble ---------- */
+function drawBubble() {
+  const show = !!S.who && $('sheet').hidden && $('dlg').hidden;
+  $('svbub').hidden = !show; if (!show) { $('svpanel').hidden = true; return; }
+  const by = savedBy('2000-01-01', '2999-12-31'), tot = Object.values(by).reduce((a, b) => a + b, 0);
+  const sg = tot < 0 ? '−' : '', at = Math.abs(tot);
+  const short = sg + (at >= 1e6 ? (at / 1e6).toFixed(at >= 1e7 ? 1 : 2) + 'M' : at >= 1e4 ? Math.round(at / 1e3) + 'K' : fmt(at));
+  $('svbv').textContent = short;
+  if (!$('svpanel').hidden) $('svpanel').innerHTML = '<h4>Total savings right now</h4><div class="tot">KES ' + (tot < 0 ? '−' : '') + fmt(Math.abs(tot)) + '</div>' + Object.entries(by).filter(([, a]) => Math.round(a)).sort((x, y) => y[1] - x[1]).map(([c, a]) => '<div class="r"><span>' + esc(c) + '</span><b class="' + (a < 0 ? 'neg' : '') + '">' + (a < 0 ? '−' : '') + fmt(Math.abs(a)) + '</b></div>').join('') + '<p style="font-size:12px;color:var(--mute);margin:10px 0 8px">All time: workbook history plus every Kibubu entry, whatever period the other tabs show.</p><button class="btn ghost" id="svgo" style="width:100%">Open Savings</button>';
+  if ($('svgo')) $('svgo').onclick = () => { $('svpanel').hidden = true; go('savings'); };
+}
+$('svbub').onclick = () => { $('svpanel').hidden = !$('svpanel').hidden; drawBubble(); };
+document.addEventListener('click', e => { if (!$('svpanel').hidden && !e.target.closest('#svpanel,#svbub')) $('svpanel').hidden = true; });
+setInterval(() => { if (S.who) drawBubble(); }, 1500);
 
 /* ---------- log out ---------- */
 $('logout').onclick = () => {
