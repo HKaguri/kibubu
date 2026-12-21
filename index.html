@@ -1,0 +1,1166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kibubu</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#ff4a1c">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Sofia+Sans+Condensed:wght@600;800;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#120d0b);--ink:light-dark(#111111,#f7efe9);--mute:light-dark(#6d6763,#a99c94);--line:light-dark(#ece8e5,#2b211d);--card:light-dark(#f5f2ef,#1d1512);--red:light-dark(#ff4a1c,#ff5a2e);--on:#ffffff;--dark:#111111}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3,.num{font-family:"Sofia Sans Condensed","Arial Narrow",sans-serif;font-weight:800;line-height:1.05;margin:0}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ============ LOCK SCREEN ============ -->
+<style>
+#lock{position:fixed;inset:0;z-index:50;background:#ff4a1c;color:#111;display:flex;flex-direction:column;overflow-x:hidden;overflow-y:auto;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#lock .mark{font:900 clamp(80px,27vw,170px)/.8 "Sofia Sans Condensed",sans-serif;letter-spacing:-.04em;margin:22px -6px 0 -8px;white-space:nowrap}
+.quote{position:relative;margin:16px 22px 18px;max-width:560px}
+.quote .k{display:inline-block;background:#111;color:#ff4a1c;font-weight:700;font-size:12px;border-radius:999px;padding:3px 11px}
+.quote p{margin:10px 0 4px;font:800 clamp(21px,5.8vw,30px)/1.12 "Sofia Sans Condensed",sans-serif;color:#111}
+.quote em{display:block;font-style:normal;font-weight:600;font-size:15px;color:#2b0d04}
+.quote small{display:block;font-weight:600;color:#5a1a08;font-size:13px;margin-top:6px}
+.quote button{font-weight:700;font-size:13px;color:#111;text-decoration:underline;text-underline-offset:3px;min-height:36px}
+#lock .tag{margin:10px 22px 0;font-weight:600;max-width:30ch}
+#lock .disc{position:absolute;width:120vw;height:120vw;max-width:780px;max-height:780px;border-radius:50%;background:#111;right:-58vw;bottom:-46vw;pointer-events:none}
+#lock .body{position:relative;margin-top:auto;padding:0 22px 26px;display:grid;gap:18px;justify-items:center;color:#fff}
+#people{display:flex;gap:18px}
+.who{display:grid;justify-items:center;gap:6px;color:#111;font-weight:700}
+#lock .body .who{color:#fff}
+.av{width:74px;height:74px;border-radius:50%;display:grid;place-items:center;font:900 40px/1 "Sofia Sans Condensed",sans-serif;background:#111;color:#fff;border:3px solid transparent;transition:transform .2s}
+.av.e{background:#fff;color:#ff4a1c}
+.who[aria-pressed=true] .av{border-color:#fff;transform:scale(1.08)}
+#app .av.e,.sheet .av.e{background:#ffe1d6;color:#c2300c}
+#dots{display:flex;gap:14px;height:18px}
+#dots i{width:16px;height:16px;border-radius:50%;border:2px solid #fff;transition:background .15s}
+#dots i.on{background:#fff}
+#dots.shake{animation:shake .4s}
+@keyframes shake{20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}}
+.pad{display:grid;grid-template-columns:repeat(3,76px);gap:12px}
+.pad button{height:64px;border-radius:22px;background:rgba(255,255,255,.12);color:#fff;font:800 30px/1 "Sofia Sans Condensed",sans-serif;transition:background .1s,transform .1s}
+.pad button:active{background:#fff;color:#111;transform:scale(.94)}
+#lockmsg{min-height:22px;font-weight:600;text-align:center}
+.linkish{text-decoration:underline;text-underline-offset:3px;font-weight:600;min-height:44px}
+</style>
+<section id="lock" aria-label="Unlock Kibubu">
+  <div class="disc"></div>
+  <div class="mark" aria-hidden="true">kibubu</div>
+  <p class="tag">The family money box. Log it the moment you spend it.</p>
+  <figure class="quote" aria-live="polite"><span class="k" id="qk">Quote of the day</span><p id="qt"></p><em id="qe"></em><small id="qs"></small><button id="qnext">Another one</button></figure>
+  <div class="body">
+    <div id="people" role="group" aria-label="Who is using the app">
+      <button class="who" data-who="henry" aria-pressed="false"><span class="av">H</span>Henry</button>
+      <button class="who" data-who="essie" aria-pressed="false"><span class="av e">E</span>Essie</button>
+    </div>
+    <div id="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div id="lockmsg" role="status">Choose your name, then enter your PIN</div>
+    <div class="pad" id="pinpad"></div>
+    <button class="linkish" id="forgot">Forgot PIN?</button>
+  </div>
+</section>
+
+<!-- ============ APP SHELL ============ -->
+<style>
+#app{min-height:100%;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+header.top{display:flex;align-items:center;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 18px 12px;max-width:760px;margin:0 auto}
+header.top .hi{flex:1}
+header.top .hi b{display:block;font:800 28px/1 "Sofia Sans Condensed",sans-serif}
+header.top .hi span{color:var(--mute);font-size:14px}
+.sm.av{width:44px;height:44px;font-size:24px}
+.monthbar{display:flex;align-items:center;gap:4px;background:var(--card);border-radius:999px;padding:4px}
+.monthbar button{width:36px;height:36px;border-radius:50%;font-size:20px}
+.monthbar span{font-weight:700;font-size:14px;min-width:74px;text-align:center}
+main{max-width:760px;margin:0 auto}
+.view{padding:0 18px}
+.sync{font-size:13px;color:var(--mute);padding:0 18px 8px;max-width:760px;margin:0 auto}
+.sync.pending{color:#111;background:#ffd9cc;border-radius:14px;padding:8px 14px;margin:0 auto 10px;width:calc(100% - 36px);font-weight:600}
+.tx .t b .wait{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;background:var(--red);color:#111;border-radius:999px;padding:1px 8px;vertical-align:middle}
+</style>
+<div id="app" hidden>
+  <header class="top">
+    <button class="av sm" id="meav" data-go="me" aria-label="Me and settings">H</button>
+    <div class="hi"><b id="hiname">Hi</b><span id="hisub"></span></div>
+    <div class="monthbar"><button id="mprev" aria-label="Previous month">‹</button><span id="mlabel"></span><button id="mnext" aria-label="Next month">›</button></div>
+  </header>
+  <div class="sync" id="sync" role="status"></div>
+  <main>
+
+<!-- HOME -->
+<style>
+.hero{position:relative;overflow:hidden;background:var(--red);color:#111;border-radius:28px;padding:22px 22px 24px;margin:0 0 18px;min-height:300px;display:flex;flex-direction:column}
+.hero .ring{position:absolute;right:-90px;top:-70px;width:300px;height:300px;border-radius:50%;background:conic-gradient(#111 calc(var(--p)*1%),rgba(17,17,17,.14) 0);transition:--p .8s}
+.hero .ring::after{content:"";position:absolute;inset:44px;border-radius:50%;background:var(--red)}
+.hero .ring b{position:absolute;inset:0;display:grid;place-items:center;z-index:1;font:900 54px/1 "Sofia Sans Condensed",sans-serif;padding:0 70px 0 0;padding-top:60px}
+.hero .lab{position:relative;font-weight:700;font-size:15px;max-width:18ch}
+.hero .big{position:relative;margin-top:auto;font:900 clamp(60px,17vw,108px)/.88 "Sofia Sans Condensed",sans-serif;letter-spacing:-.02em}
+.hero .big small{font-size:.38em;letter-spacing:0;margin-right:6px}
+.hero .of{position:relative;font-weight:600;margin-top:8px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:18px}
+.stat{background:var(--card);border-radius:20px;padding:14px}
+.stat span{font-size:13px;color:var(--mute);font-weight:600}
+.stat b{display:block;font:800 26px/1.1 "Sofia Sans Condensed",sans-serif;margin-top:2px}
+.stat i{display:block;font-style:normal;font-size:12px;color:var(--mute)}
+.stat .bar{height:6px;border-radius:9px;background:var(--line);margin-top:8px;overflow:hidden}
+.stat .bar u{display:block;height:100%;background:var(--ink);text-decoration:none}
+.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:22px}
+.streak{background:#111;color:#fff;border-radius:20px;padding:14px 16px;display:flex;gap:12px;align-items:center}
+.streak b{font:900 44px/1 "Sofia Sans Condensed",sans-serif;color:#ff4a1c}
+.streak span{font-size:14px;font-weight:600;line-height:1.25}
+.split{background:var(--card);border-radius:20px;padding:14px 16px}
+.split .row{display:flex;height:14px;border-radius:9px;overflow:hidden;margin:8px 0 6px;background:var(--line)}
+.split .row u{background:#111;text-decoration:none}.split .row s{background:var(--red);text-decoration:none}
+:root[data-theme=dark] .split .row u{background:#f7efe9}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .split .row u{background:#f7efe9}}
+.split small{display:flex;justify-content:space-between;font-size:13px;font-weight:600}
+h2.sec{font-size:30px;margin:6px 0 10px;display:flex;justify-content:space-between;align-items:baseline}
+h2.sec button{font:600 14px "Instrument Sans",sans-serif;color:var(--red);min-height:44px}
+.list{display:grid;gap:2px}
+.tx{display:flex;align-items:center;gap:12px;padding:10px 4px;border-bottom:1px solid var(--line);width:100%;text-align:left}
+.tx .av{width:38px;height:38px;font-size:20px;flex:none}
+.tx .t{flex:1}
+.tx .t b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tx .t span{font-size:13px;color:var(--mute);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tx .a{font:800 22px/1 "Sofia Sans Condensed",sans-serif;white-space:nowrap}
+.tx .a.in{color:var(--red)}.tx .a.sv::before{content:"● ";font-size:12px;vertical-align:middle;color:var(--red)}
+.empty{padding:26px 8px;color:var(--mute);text-align:center}
+.basenote{margin:-8px 4px 14px;font-size:13px;color:var(--mute)}
+.quick .chip{display:flex;gap:8px;align-items:baseline;background:var(--card)}
+.quick .chip b{font:800 18px/1 "Sofia Sans Condensed",sans-serif;color:var(--red)}
+</style>
+<section class="view" id="v-home">
+  <div class="hero" id="hero" style="--p:0">
+    <div class="ring"><b id="ringpct">0%</b></div>
+    <div class="lab" id="herolab">Left to spend this month</div>
+    <div class="big num" id="herobig"><small>KES</small>0</div>
+    <div class="of" id="heroof"></div>
+  </div>
+  <p class="basenote" id="basenote" hidden></p>
+  <h2 class="sec" style="font-size:24px;margin-top:0">Quick add</h2>
+  <div class="chips quick" id="quick" role="group" aria-label="Quick add"></div>
+  <div class="stats">
+    <div class="stat"><span>Spent</span><b id="s-sp">0</b><i id="s-spp"></i><div class="bar"><u id="s-spb" style="width:0"></u></div></div>
+    <div class="stat"><span>Income</span><b id="s-in">0</b><i id="s-inp"></i><div class="bar"><u id="s-inb" style="width:0"></u></div></div>
+    <div class="stat"><span>Saved</span><b id="s-sv">0</b><i id="s-svp"></i><div class="bar"><u id="s-svb" style="width:0"></u></div></div>
+  </div>
+  <div class="duo">
+    <div class="streak"><b id="streak">0</b><span id="streaktxt">day logging streak</span></div>
+    <div class="split"><span style="font-size:13px;font-weight:600;color:var(--mute)">Who spent what</span><div class="row"><u id="sp-h" style="width:50%"></u><s id="sp-e" style="width:50%"></s></div><small><span id="sp-hl">Henry</span><span id="sp-el">Essie</span></small></div>
+  </div>
+  <h2 class="sec">Latest<button data-go="history">See all</button></h2>
+  <div class="list" id="recent"></div>
+</section>
+
+<!-- BUDGET -->
+<style>
+.bud{padding:12px 0;border-bottom:1px solid var(--line)}
+.bud .h{display:flex;justify-content:space-between;gap:10px;font-weight:600}
+.bud .h span{color:var(--mute);font-weight:500;font-size:14px;white-space:nowrap}
+.bud .track{height:12px;border-radius:9px;background:var(--card);margin-top:8px;overflow:hidden}
+.bud .track u{display:block;height:100%;border-radius:9px;background:var(--ink);text-decoration:none;transition:width .6s}
+.bud.over .track u{background:var(--red)}
+.bud.over .h span{color:var(--red);font-weight:700}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 12px;scrollbar-width:none}
+.chip{flex:none;min-height:40px;padding:8px 16px;border-radius:999px;background:var(--card);font-weight:600;font-size:15px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+</style>
+<section class="view" id="v-budget" hidden>
+  <h1 style="font-size:46px;margin:4px 0 4px">Budget vs real life</h1>
+  <p style="margin:0 0 12px;color:var(--mute)" id="budsub">How each category is tracking against the plan in Budget Planning.</p>
+  <div class="chips" id="budtype" role="group" aria-label="Type">
+    <button class="chip" data-t="Expenses" aria-pressed="true">Expenses</button>
+    <button class="chip" data-t="Income" aria-pressed="false">Income</button>
+    <button class="chip" data-t="Savings" aria-pressed="false">Savings</button>
+  </div>
+  <div id="budlist"></div>
+</section>
+
+
+<!-- SAVINGS -->
+<style>
+.svh{position:relative;overflow:hidden;background:#111;color:#fff;border-radius:28px;padding:22px 22px 26px;margin-bottom:16px;min-height:250px;display:flex;flex-direction:column}
+.svh::before{content:"";position:absolute;width:340px;height:340px;border-radius:50%;background:#ff4a1c;right:-150px;top:-170px}
+.svh > *{position:relative}
+.svh .lab{font-weight:700;font-size:15px;color:#ffb39d}
+.svh .big{margin-top:auto;font:900 clamp(56px,16vw,104px)/.9 "Sofia Sans Condensed",sans-serif;letter-spacing:-.02em}
+.svh .big small{font-size:.36em;margin-right:6px;letter-spacing:0}
+.svh .amb{margin-top:10px;font-weight:600;max-width:34ch;color:#f1e6df}
+.ringrow{display:grid;grid-template-columns:170px minmax(0,1fr);gap:16px;align-items:center;background:var(--card);border-radius:24px;padding:16px;margin-bottom:18px}
+.ringrow svg{width:170px;height:170px}
+.ringrow .rt{font:900 40px/1 "Sofia Sans Condensed",sans-serif;fill:var(--ink)}
+.ringrow .rs{font:600 12px "Instrument Sans",sans-serif;fill:var(--mute)}
+.ringrow h3{font-size:30px}
+.ringrow p{margin:4px 0 0;color:var(--mute);font-size:15px}
+.pace{display:inline-block;margin-top:10px;border-radius:999px;padding:5px 12px;font-weight:700;font-size:14px;background:var(--ink);color:var(--bg)}
+.pace.ok{background:var(--red);color:#111}
+@media (max-width:420px){.ringrow{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}}
+.who3 .p{padding:12px 0;border-bottom:1px solid var(--line)}
+.who3 .h{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:600}
+.who3 .h .av{width:34px;height:34px;font-size:18px;flex:none}
+.who3 .h span.n{flex:1}
+.who3 .h span.v{color:var(--mute);font-size:14px;white-space:nowrap}
+.who3 .track{height:14px;border-radius:9px;background:var(--card);margin-top:8px;overflow:hidden}
+.who3 .track u{display:block;height:100%;border-radius:9px;text-decoration:none;background:var(--ink);transition:width .8s}
+.who3 .p.e .track u{background:var(--red)}
+.who3 .p.j .track u{background:repeating-linear-gradient(45deg,var(--ink) 0 6px,var(--red) 6px 12px)}
+.ladder{display:grid;gap:8px;margin-bottom:18px}
+.rung{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:18px;background:var(--card);font-weight:600}
+.rung b{font:800 22px/1 "Sofia Sans Condensed",sans-serif;min-width:96px}
+.rung i{margin-left:auto;font-style:normal;font-size:13px;color:var(--mute)}
+.rung.done{background:var(--ink);color:var(--bg)}
+.rung.done i{color:var(--red)}
+.rung.next{box-shadow:inset 0 0 0 3px var(--red)}
+.rung .mini{flex:1;height:8px;border-radius:9px;background:var(--line);overflow:hidden}
+.rung .mini u{display:block;height:100%;background:var(--red);text-decoration:none}
+.lvl{background:var(--red);color:#111;border-radius:20px;padding:14px 16px}
+.lvl b{display:block;font:900 30px/1 "Sofia Sans Condensed",sans-serif}
+.lvl span{font-size:13px;font-weight:600}
+</style>
+<section class="view" id="v-savings" hidden>
+  <div class="svh"><div class="lab" id="svlab">Saved this year</div><div class="big num" id="svbig"><small>KES</small>0</div><div class="amb" id="svamb"></div></div>
+  <div class="chips" id="svper" role="group" aria-label="Period">
+    <button class="chip" data-p="week" aria-pressed="false">This week</button>
+    <button class="chip" data-p="month" aria-pressed="true">Month</button>
+    <button class="chip" data-p="year" aria-pressed="false">Year</button>
+    <button class="chip" data-p="all" aria-pressed="false">All time</button>
+  </div>
+  <div class="ringrow">
+    <svg viewBox="0 0 170 170" role="img" aria-labelledby="svpct"><circle cx="85" cy="85" r="70" fill="none" stroke="var(--line)" stroke-width="18"/><circle id="svarc" cx="85" cy="85" r="70" fill="none" stroke="var(--red)" stroke-width="18" stroke-linecap="round" stroke-dasharray="0 440" transform="rotate(-90 85 85)" style="transition:stroke-dasharray .9s"/><text id="svpct" class="rt" x="85" y="92" text-anchor="middle">0%</text><text class="rs" x="85" y="114" text-anchor="middle">of target</text></svg>
+    <div><h3 id="svperiod">This month</h3><p id="svtarget"></p><p id="svleft"></p><span class="pace" id="svpace"></span></div>
+  </div>
+  <h2 class="sec">Who is building it</h2>
+  <div class="who3" id="svwho" style="margin-bottom:22px"></div>
+  <div class="duo">
+    <div class="streak"><b id="svstreak">0</b><span id="svstreaktxt">weeks in a row with a deposit</span></div>
+    <div class="lvl"><span>Family level</span><b id="lvlname">Seed</b><span id="lvlnext"></span></div>
+  </div>
+  <h2 class="sec">Milestones</h2>
+  <div class="ladder" id="ladder"></div>
+  <h2 class="sec">By account</h2>
+  <div class="list" id="svacc" style="margin-bottom:12px"></div>
+  <p style="font-size:13px;color:var(--mute);margin:0 0 20px" id="svnote"></p>
+</section>
+
+<!-- HISTORY -->
+<style>
+.day{font:800 20px/1 "Sofia Sans Condensed",sans-serif;margin:18px 0 4px;display:flex;justify-content:space-between;color:var(--mute)}
+#hsearch{width:100%;height:48px;border-radius:16px;border:0;background:var(--card);padding:0 16px;font-size:16px;margin-bottom:10px}
+</style>
+<section class="view" id="v-history" hidden>
+  <h1 style="font-size:46px;margin:4px 0 12px">Every shilling</h1>
+  <input id="hsearch" type="search" placeholder="Search notes or categories" aria-label="Search entries">
+  <div class="chips" id="htype" role="group" aria-label="Filter by type">
+    <button class="chip" data-t="All" aria-pressed="true">All</button>
+    <button class="chip" data-t="Expenses" aria-pressed="false">Expenses</button>
+    <button class="chip" data-t="Income" aria-pressed="false">Income</button>
+    <button class="chip" data-t="Savings" aria-pressed="false">Savings</button>
+    <button class="chip" data-w="henry" aria-pressed="false">Henry</button>
+    <button class="chip" data-w="essie" aria-pressed="false">Essie</button>
+  </div>
+  <div id="hist"></div>
+</section>
+
+<!-- ME / SETTINGS -->
+<style>
+.card{background:var(--card);border-radius:24px;padding:18px;margin-bottom:14px}
+.card h3{font-size:26px;margin-bottom:4px}
+.card p{margin:0 0 12px;color:var(--mute);font-size:15px}
+.btn{min-height:48px;padding:0 20px;border-radius:16px;background:var(--ink);color:var(--bg);font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.red{background:var(--red);color:#111}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+.btn[disabled]{opacity:.5}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+.dl{background:#111;color:#fff;position:relative;overflow:hidden}
+.dl::after{content:"";position:absolute;width:220px;height:220px;border-radius:50%;background:#ff4a1c;right:-90px;top:-100px}
+.dl > *{position:relative;z-index:1}
+.dl p{color:#cfc6c0}
+.dl .btn{background:#ff4a1c;color:#111}
+.badge{display:inline-block;background:var(--red);color:#111;border-radius:999px;font-size:12px;font-weight:700;padding:2px 10px;vertical-align:middle;margin-left:6px}
+.prog{height:8px;border-radius:9px;background:rgba(255,255,255,.15);margin-top:12px;overflow:hidden}
+.prog u{display:block;height:100%;width:0;background:#ff4a1c;text-decoration:none;transition:width .3s}
+</style>
+<section class="view" id="v-me" hidden>
+  <h1 style="font-size:46px;margin:4px 0 14px" id="mename">You</h1>
+  <div class="card" id="odcard">
+    <h3>Family sync</h3>
+    <p id="odstate">Checking…</p>
+    <label for="odurl" style="display:block;font-size:14px;font-weight:600;margin:10px 0 4px">Sync address (the Google Apps Script web app link)</label>
+    <input id="odurl" type="url" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec" style="width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg)">
+    <label for="odcode" style="display:block;font-size:14px;font-weight:600;margin:10px 0 4px">Family code</label>
+    <input id="odcode" type="text" inputmode="numeric" autocomplete="off" placeholder="6 digits" style="width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg)">
+    <div class="btns" style="margin-top:12px"><button class="btn" id="odsave">Save and sync</button><button class="btn ghost" id="odsync">Sync now</button><button class="btn ghost" id="odopen" hidden>Open Google Sheet</button></div>
+    <p id="odmsg" role="status" style="margin:10px 0 0"></p>
+  </div>
+  <div class="card dl">
+    <h3>Excel workbook</h3>
+    <p id="dltxt">Download the family workbook (v7) with every entry from Kibubu added to Budget Tracking.</p>
+    <button class="btn" id="dlbtn">Download workbook</button>
+    <div class="prog" id="dlprog" hidden><u id="dlbar"></u></div>
+    <p id="dlmsg" role="status" style="margin:10px 0 0"></p>
+  </div>
+  <div class="card">
+    <h3>Hourly check-ins</h3>
+    <p>While Kibubu is open it nudges you every hour you have not logged anything. Your phone calendar can carry hourly reminders too.</p>
+    <div class="btns"><button class="btn ghost" id="nudgetoggle">Pause check-ins</button></div>
+  </div>
+  <div class="card">
+    <h3>Your PIN</h3>
+    <p id="pinstate">Keep your PIN to yourself. It locks Kibubu on this device.</p>
+    <div class="btns"><button class="btn" id="chpin">Change PIN</button><button class="btn ghost" id="recq">Set recovery question</button></div>
+  </div>
+  <div class="card">
+    <h3>Lock Kibubu</h3>
+    <p>Hand the phone over safely. Kibubu locks itself after 5 minutes without a tap.</p>
+    <button class="btn ghost" id="lockbtn">Lock now</button>
+  </div>
+  <div class="card" id="devcard" hidden>
+    <h3>Developer tools<span class="badge">Henry</span></h3>
+    <p>Only you see this, because you own the app.</p>
+    <div class="btns" style="margin-bottom:14px"><button class="btn ghost" data-reset="essie">Reset Essie's PIN</button><button class="btn ghost" data-reset="henry">Reset my PIN</button></div>
+    <p id="tpltxt" style="margin-bottom:8px">Workbook template: built-in v10.</p>
+    <div class="btns"><label class="btn ghost" id="uplbl" for="upl">Upload updated workbook</label><input id="upl" type="file" accept=".xlsx" hidden><button class="btn ghost" id="revert" hidden>Use built-in v10</button><button class="btn ghost" id="csv">Export entries (CSV)</button></div>
+    <p id="devmsg" role="status" style="margin:10px 0 0"></p>
+  </div>
+</section>
+
+  </main>
+</div>
+
+<!-- ============ BOTTOM NAV ============ -->
+<style>
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--bg);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;max-width:760px;margin:0 auto}
+nav.tabs button{display:grid;justify-items:center;gap:2px;font-size:12px;font-weight:600;color:var(--mute);min-height:52px}
+nav.tabs button[aria-current=page]{color:var(--ink)}
+nav.tabs svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav.tabs .fab{width:66px;height:66px;border-radius:24px;background:var(--red);color:#111;margin:-26px auto 0;box-shadow:0 10px 24px rgba(255,74,28,.45);place-items:center;transition:transform .15s}
+nav.tabs .fab:active{transform:scale(.92) rotate(90deg)}
+nav.tabs .fab svg{width:32px;height:32px;stroke-width:3}
+</style>
+<nav class="tabs" id="tabs" hidden aria-label="Sections">
+  <button data-go="home" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
+  <button data-go="budget"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Budget</button>
+  <button class="fab" id="addbtn" aria-label="Add an entry"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button data-go="savings"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>Savings</button>
+  <button data-go="history"><svg viewBox="0 0 24 24"><path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="9"/></svg>History</button>
+</nav>
+
+<!-- ============ ADD / EDIT SHEET ============ -->
+<style>
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:30;opacity:0;transition:opacity .2s}
+.scrim.on{opacity:1}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:31;background:var(--bg);border-radius:30px 30px 0 0;max-width:760px;margin:0 auto;max-height:94vh;overflow:auto;padding:10px 18px calc(18px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .28s cubic-bezier(.2,.9,.3,1.1)}
+.sheet.on{transform:none}
+.grab{width:44px;height:5px;border-radius:9px;background:var(--line);margin:0 auto 10px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--card);border-radius:18px;padding:4px;gap:4px}
+.seg button{min-height:44px;border-radius:14px;font-weight:700}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.amt{display:flex;align-items:baseline;justify-content:center;gap:8px;margin:14px 0 4px;font:900 clamp(58px,19vw,96px)/1 "Sofia Sans Condensed",sans-serif;letter-spacing:-.02em}
+.amt small{font-size:.32em;color:var(--mute)}
+.amt.pop{animation:pop .18s}
+@keyframes pop{50%{transform:scale(1.05)}}
+.flow{display:flex;justify-content:center;gap:8px;margin-bottom:10px}
+.flow .chip{min-height:36px;padding:6px 14px;font-size:14px}
+.cats{display:flex;flex-wrap:wrap;gap:8px;max-height:150px;overflow:auto;padding:4px 0 10px}
+.cats .chip[aria-pressed=true]{background:var(--red);color:#111}
+.fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:8px;margin-bottom:10px}
+.fields input{height:48px;border-radius:14px;border:0;background:var(--card);padding:0 12px;font-size:16px;width:100%}
+.kp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.kp button{height:58px;border-radius:18px;background:var(--card);font:800 30px/1 "Sofia Sans Condensed",sans-serif;transition:transform .08s,background .08s}
+.kp button:active{transform:scale(.94);background:var(--ink);color:var(--bg)}
+.save{width:100%;height:60px;border-radius:20px;background:var(--red);color:#111;font:900 26px/1 "Sofia Sans Condensed",sans-serif}
+.save[disabled]{opacity:.45}
+.sheetfoot{display:flex;justify-content:space-between;margin-top:10px}
+.danger{color:var(--red);font-weight:700;min-height:44px}
+.story{position:relative;margin-bottom:10px}
+.story textarea{width:100%;min-height:84px;border-radius:16px;border:0;background:var(--card);padding:12px 54px 12px 14px;font-size:16px;resize:vertical}
+.story .mic{position:absolute;right:8px;top:8px;width:40px;height:40px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center}
+.story .mic svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
+.story .mic.on{background:var(--red);color:#111;animation:pulse 1s infinite}
+@keyframes pulse{50%{transform:scale(1.12)}}
+.story .live{font-size:13px;color:var(--mute);min-height:18px;margin-top:4px}
+#storybtn{font-weight:700;color:var(--red);min-height:40px;margin-bottom:6px}
+</style>
+<div class="scrim" id="scrim" hidden></div>
+<section class="sheet" id="sheet" hidden aria-label="New entry" role="dialog">
+  <div class="grab"></div>
+  <div class="seg" id="ttype" role="group" aria-label="Entry type">
+    <button data-t="Expenses" aria-pressed="true">Expense</button>
+    <button data-t="Income" aria-pressed="false">Income</button>
+    <button data-t="Savings" aria-pressed="false">Savings</button>
+  </div>
+  <div class="amt" id="amt"><small>KES</small><span id="amtv">0</span></div>
+  <div class="flow" id="flow" hidden><button class="chip" data-s="1" aria-pressed="true">Put in</button><button class="chip" data-s="-1" aria-pressed="false">Took out</button></div>
+  <div class="cats" id="cats" role="group" aria-label="Category"></div>
+  <div class="fields"><input id="fdate" type="date" aria-label="Date"><input id="fnote" type="text" maxlength="120" placeholder="What was it? (optional)" aria-label="Details"></div>
+  <button id="storybtn">+ Narrate this transaction</button>
+  <div class="story" id="storybox" hidden><textarea id="fstory" maxlength="500" placeholder="Narrate it: what happened, why, who it was for. It goes into Details in Budget Tracking." aria-label="Narration"></textarea><button class="mic" id="mic" hidden aria-label="Dictate the narration"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><div class="live" id="miclive"></div></div>
+  <div class="kp" id="kp"></div>
+  <button class="save" id="savebtn" disabled>Log it</button>
+  <div class="sheetfoot"><button class="danger" id="delbtn" hidden>Delete entry</button><button class="linkish" id="cancel" style="margin-left:auto">Cancel</button></div>
+</section>
+
+<!-- ============ DIALOG ============ -->
+<style>
+#dlg{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.5)}
+#dlg .box{background:var(--bg);border-radius:26px;padding:22px;width:min(420px,100%);display:grid;gap:12px}
+#dlg h3{font-size:30px}
+#dlg p{margin:0;color:var(--mute)}
+#dlg input{height:52px;border-radius:14px;border:0;background:var(--card);padding:0 14px;font-size:18px;width:100%}
+#dlg .err{color:var(--red);font-weight:600;min-height:22px}
+#toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translate(-50%,-30px);opacity:0;z-index:70;background:#111;color:#fff;border-radius:22px;padding:12px 20px;font-weight:700;transition:all .25s;pointer-events:none;width:max-content;max-width:calc(100vw - 32px);text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#fx{position:fixed;inset:0;z-index:69;pointer-events:none}
+</style>
+<div id="dlg" hidden role="dialog" aria-modal="true"><div class="box" id="dlgbox"></div></div>
+<style>
+.banner{position:fixed;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top));z-index:65;max-width:620px;margin:0 auto;border-radius:22px;padding:14px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 12px 30px rgba(0,0,0,.3);animation:drop .35s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes drop{from{transform:translateY(-140%)}}
+.banner{flex-wrap:wrap}
+.banner p{margin:0;flex:1 1 100%;font-weight:600;line-height:1.3}
+.banner p b{display:block;font:900 22px/1.05 "Sofia Sans Condensed",sans-serif}
+.banner .btn{min-height:42px;padding:0 14px;flex:none}
+#updbar{background:#111;color:#fff}#updbar .btn{background:#ff4a1c;color:#111}
+#nudge{background:#ff4a1c;color:#111}#nudge .btn{background:#111;color:#fff}
+#nudge .x{font-weight:700;min-height:42px;padding:0 6px}
+</style>
+<div class="banner" id="updbar" hidden role="alert"><p><b>A new revamped Kibubu is here</b>Tap update to get the latest features.</p><button class="btn" id="updgo">Update</button><button class="x" id="updx" aria-label="Update later" style="font-weight:700;min-height:42px;padding:0 6px;color:#fff">Later</button></div>
+<div class="banner" id="nudge" hidden role="status"><p><b>Hourly check-in</b><span id="nudgetxt">Spent, earned or saved anything in the last hour?</span></p><button class="btn" id="nudgego">Log it</button><button class="x" id="nudgex" aria-label="Remind me later">Later</button></div>
+<div id="toast" role="status"></div>
+<canvas id="fx"></canvas>
+
+<script src="jszip.min.js"></script>
+<script src="config.js"></script>
+<script src="sync.js"></script>
+<script src="xlsxfill.js"></script>
+<script>
+{
+const APP = {"cats":{"Income":["Sheer Logic Salary","Side Hustle","Gifts","Interest on Savings","Essie's Thika Sams Salary","Henry's Zeno Salary"],"Expenses":["Rent","Water","Gas","Electricity","Wifi","Transport to Work","Transport to Home Twice a Month","Soko Shopping","Supermarket Shopping","Henry Grooming","Essie Hair Re-touch & Beauty","Airtime","Transaction Charges","Misceleneous transport","Treat Eating Out","Medication","Fuliza Henry","Okoa Jahazi Henry","Fuliza Essie","Okoa Jahazi Essie","Misceleneous Expenses","Gifts","Shoes, Clothing, Textiles"],"Savings":["Emergency Fund","Retirement Account","Yea Transaction Account","Cytonn MMF","M-Pesa Henry","M-Pesa Essie","Cash Henry","Cash Essie","M-Shwari Essie","Henry Co-op MMF (CL36348)","M-Shwari Henry"]},"plan":{"2026-01":{"Income":{},"Expenses":{"Rent":13000,"Water":1040,"Electricity":800,"Wifi":1999},"Savings":{}},"2026-02":{"Income":{},"Expenses":{"Rent":13000,"Water":1040,"Gas":2000,"Electricity":800,"Wifi":1999},"Savings":{}},"2026-03":{"Income":{},"Expenses":{"Rent":13000,"Water":1040,"Electricity":800,"Wifi":1999},"Savings":{}},"2026-04":{"Income":{"Sheer Logic Salary":44243,"Gifts":1000},"Expenses":{"Rent":13000,"Water":1040,"Electricity":800,"Wifi":1999,"Transport to Work":7130},"Savings":{"Henry Co-op MMF (CL36348)":9000}},"2026-05":{"Income":{"Sheer Logic Salary":44243,"Gifts":1000},"Expenses":{"Rent":13000,"Water":1040,"Gas":2800,"Electricity":800,"Wifi":1999,"Transport to Work":7130},"Savings":{"Henry Co-op MMF (CL36348)":9000}},"2026-06":{"Income":{"Sheer Logic Salary":44243,"Gifts":1000},"Expenses":{"Rent":13000,"Water":1040,"Electricity":800,"Wifi":1999,"Transport to Work":7130,"Transport to Home Twice a Month":400,"Soko Shopping":1890,"Supermarket Shopping":7200,"Henry Grooming":160,"Essie Hair Re-touch & Beauty":650,"Airtime":300,"Transaction Charges":500,"Misceleneous transport":600,"Medication":300,"Shoes, Clothing, Textiles":1000},"Savings":{"Henry Co-op MMF (CL36348)":9000}},"2026-07":{"Income":{"Sheer Logic Salary":44243,"Gifts":1000,"Interest on Savings":130},"Expenses":{"Rent":13000,"Water":1040,"Gas":2150,"Electricity":800,"Wifi":1999,"Transport to Work":7130,"Transport to Home Twice a Month":400,"Soko Shopping":1890,"Supermarket Shopping":7200,"Henry Grooming":160,"Essie Hair Re-touch & Beauty":650,"Airtime":300,"Transaction Charges":500,"Misceleneous transport":600,"Medication":300},"Savings":{"Henry Co-op MMF (CL36348)":9000}},"2026-08":{"Income":{"Sheer Logic Salary":44243,"Gifts":1000,"Interest on Savings":150},"Expenses":{"Rent":13000,"Water":1240,"Electricity":800,"Wifi":1999,"Transport to Work":6090,"Transport to Home Twice a Month":400,"Soko Shopping":1970,"Supermarket Shopping":8000,"Henry Grooming":80,"Essie Hair Re-touch & Beauty":1500,"Airtime":300,"Transaction Charges":320,"Misceleneous transport":500,"Treat Eating Out":400,"Medication":300,"Shoes, Clothing, Textiles":3000},"Savings":{"Henry Co-op MMF (CL36348)":9000}},"2026-09":{"Income":{"Sheer Logic Salary":44243,"Interest on Savings":160},"Expenses":{"Rent":13000,"Water":1040,"Gas":2200,"Electricity":1000,"Wifi":1999,"Transport to Work":6090,"Transport to Home Twice a Month":400,"Soko Shopping":1970,"Supermarket Shopping":7200,"Henry Grooming":160,"Essie Hair Re-touch & Beauty":800,"Airtime":300,"Transaction Charges":450,"Misceleneous transport":840,"Medication":300,"Fuliza Essie":280,"Okoa Jahazi Essie":250,"Misceleneous Expenses":500},"Savings":{"Henry Co-op MMF (CL36348)":9000}},"2026-10":{"Income":{"Sheer Logic Salary":44243,"Gifts":1000,"Interest on Savings":170},"Expenses":{"Rent":13000,"Water":1040,"Electricity":800,"Wifi":1999,"Transport to Work":6090,"Transport to Home Twice a Month":400,"Soko Shopping":1970,"Supermarket Shopping":7200,"Henry Grooming":160,"Essie Hair Re-touch & Beauty":650,"Airtime":300,"Transaction Charges":400,"Misceleneous transport":500,"Treat Eating Out":400,"Medication":300},"Savings":{"Henry Co-op MMF (CL36348)":9000}},"2026-11":{"Income":{"Sheer Logic Salary":44243,"Gifts":1000,"Interest on Savings":180},"Expenses":{"Rent":13000,"Water":1040,"Electricity":800,"Wifi":1999,"Transport to Work":6090,"Transport to Home Twice a Month":400,"Soko Shopping":1970,"Supermarket Shopping":7200,"Henry Grooming":160,"Essie Hair Re-touch & Beauty":650,"Airtime":300,"Transaction Charges":400,"Misceleneous transport":500,"Treat Eating Out":400,"Medication":300},"Savings":{"Henry Co-op MMF (CL36348)":9000}},"2026-12":{"Income":{"Sheer Logic Salary":44243,"Gifts":1000,"Interest on Savings":200},"Expenses":{"Rent":13000,"Water":1040,"Gas":2200,"Electricity":800,"Wifi":1999,"Transport to Work":6090,"Transport to Home Twice a Month":400,"Soko Shopping":1970,"Supermarket Shopping":7200,"Henry Grooming":160,"Essie Hair Re-touch & Beauty":650,"Airtime":300,"Transaction Charges":400,"Misceleneous transport":500,"Treat Eating Out":400,"Medication":300},"Savings":{"Henry Co-op MMF (CL36348)":9000}},"2027-01":{"Income":{"Essie's Thika Sams Salary":15000,"Henry's Zeno Salary":39000},"Expenses":{"Rent":13000,"Water":1040,"Gas":2200,"Electricity":800,"Wifi":1999,"Transport to Work":6600,"Transport to Home Twice a Month":400,"Soko Shopping":2060,"Supermarket Shopping":8734.5,"Henry Grooming":160,"Essie Hair Re-touch & Beauty":1000,"Airtime":100,"Transaction Charges":200,"Medication":240,"Gifts":2000,"Shoes, Clothing, Textiles":1800},"Savings":{"Cytonn MMF":10000,"M-Shwari Essie":3000}},"2027-02":{"Income":{"Essie's Thika Sams Salary":15000,"Henry's Zeno Salary":39000},"Expenses":{"Rent":13000,"Water":1040,"Electricity":800,"Wifi":1999,"Transport to Work":6600,"Transport to Home Twice a Month":400,"Soko Shopping":2060,"Supermarket Shopping":8734.5,"Henry Grooming":160,"Essie Hair Re-touch & Beauty":1000,"Airtime":100,"Transaction Charges":200,"Medication":240,"Gifts":2000,"Shoes, Clothing, Textiles":1800},"Savings":{"Cytonn MMF":10000,"M-Shwari Essie":3000}},"2027-03":{"Income":{"Essie's Thika Sams Salary":15000,"Henry's Zeno Salary":39000},"Expenses":{"Rent":13000,"Water":1040,"Gas":2200,"Electricity":800,"Wifi":1999,"Transport to Work":6600,"Transport to Home Twice a Month":400,"Soko Shopping":2060,"Supermarket Shopping":8734.5,"Henry Grooming":160,"Essie Hair Re-touch & Beauty":1000,"Airtime":100,"Transaction Charges":200,"Medication":240,"Gifts":2000,"Shoes, Clothing, Textiles":1800},"Savings":{"Cytonn MMF":10000,"M-Shwari Essie":3000}},"2027-04":{"Income":{"Essie's Thika Sams Salary":15000,"Henry's Zeno Salary":39000},"Expenses":{"Rent":13000,"Water":1040,"Electricity":800,"Wifi":1999,"Transport to Work":6600,"Transport to Home Twice a Month":400,"Soko Shopping":2060,"Supermarket Shopping":8734.5,"Henry Grooming":160,"Essie Hair Re-touch & Beauty":1000,"Airtime":100,"Transaction Charges":200,"Medication":240,"Gifts":2000,"Shoes, Clothing, Textiles":1800},"Savings":{"Cytonn MMF":10000,"M-Shwari Essie":3000}},"2027-05":{"Income":{"Essie's Thika Sams Salary":15000,"Henry's Zeno Salary":39000},"Expenses":{"Rent":13000,"Water":1040,"Gas":2200,"Electricity":800,"Wifi":1999,"Transport to Work":6600,"Transport to Home Twice a Month":400,"Soko Shopping":2060,"Supermarket Shopping":8734.5,"Henry Grooming":160,"Essie Hair Re-touch & Beauty":1000,"Airtime":100,"Transaction Charges":200,"Medication":240,"Gifts":2000,"Shoes, Clothing, Textiles":1800},"Savings":{"Cytonn MMF":10000,"M-Shwari Essie":3000}},"2027-06":{"Income":{"Essie's Thika Sams Salary":15000,"Henry's Zeno Salary":39000},"Expenses":{"Rent":13000,"Water":1040,"Electricity":800,"Wifi":1999,"Transport to Work":6600,"Transport to Home Twice a Month":400,"Soko Shopping":2060,"Supermarket Shopping":8734.5,"Henry Grooming":160,"Essie Hair Re-touch & Beauty":1000,"Airtime":100,"Transaction Charges":200,"Medication":240,"Gifts":2000,"Shoes, Clothing, Textiles":1800},"Savings":{"Cytonn MMF":10000,"M-Shwari Essie":3000}},"2027-07":{"Income":{"Essie's Thika Sams Salary":15000,"Henry's Zeno Salary":39000},"Expenses":{"Rent":13000,"Water":1040,"Gas":2200,"Electricity":800,"Wifi":1999,"Transport to Work":6600,"Transport to Home Twice a Month":400,"Soko Shopping":2060,"Supermarket Shopping":8734.5,"Henry Grooming":160,"Essie Hair Re-touch & Beauty":1000,"Airtime":100,"Transaction Charges":200,"Medication":240,"Gifts":2000,"Shoes, Clothing, Textiles":1800},"Savings":{"Cytonn MMF":10000,"M-Shwari Essie":3000}},"2027-08":{"Income":{"Essie's Thika Sams Salary":15000,"Henry's Zeno Salary":39000},"Expenses":{"Rent":13000,"Water":1040,"Electricity":800,"Wifi":1999,"Transport to Work":6600,"Transport to Home Twice a Month":400,"Soko Shopping":2060,"Supermarket Shopping":8734.5,"Henry Grooming":160,"Essie Hair Re-touch & Beauty":1000,"Airtime":100,"Transaction Charges":200,"Medication":240,"Gifts":2000,"Shoes, Clothing, Textiles":1800},"Savings":{"Cytonn MMF":10000,"M-Shwari Essie":3000}},"2027-09":{"Income":{"Essie's Thika Sams Salary":15000,"Henry's Zeno Salary":39000},"Expenses":{"Rent":13000,"Water":1040,"Gas":2200,"Electricity":800,"Wifi":1999,"Transport to Work":6600,"Transport to Home Twice a Month":400,"Soko Shopping":2060,"Supermarket Shopping":8734.5,"Henry Grooming":160,"Essie Hair Re-touch & Beauty":1000,"Airtime":100,"Transaction Charges":200,"Medication":240,"Gifts":2000,"Shoes, Clothing, Textiles":1800},"Savings":{"Cytonn MMF":10000,"M-Shwari Essie":3000}},"2027-10":{"Income":{"Essie's Thika Sams Salary":15000,"Henry's Zeno Salary":39000},"Expenses":{"Rent":13000,"Water":1040,"Electricity":800,"Wifi":1999,"Transport to Work":6600,"Transport to Home Twice a Month":400,"Soko Shopping":2060,"Supermarket Shopping":8734.5,"Henry Grooming":160,"Essie Hair Re-touch & Beauty":1000,"Airtime":100,"Transaction Charges":200,"Medication":240,"Gifts":2000,"Shoes, Clothing, Textiles":1800},"Savings":{"Cytonn MMF":10000,"M-Shwari Essie":3000}},"2027-11":{"Income":{"Essie's Thika Sams Salary":15000,"Henry's Zeno Salary":39000},"Expenses":{"Rent":13000,"Water":1040,"Gas":2200,"Electricity":800,"Wifi":1999,"Transport to Work":6600,"Transport to Home Twice a Month":400,"Soko Shopping":2060,"Supermarket Shopping":8734.5,"Henry Grooming":160,"Essie Hair Re-touch & Beauty":1000,"Airtime":100,"Transaction Charges":200,"Medication":240,"Gifts":2000,"Shoes, Clothing, Textiles":1800},"Savings":{"Cytonn MMF":10000,"M-Shwari Essie":3000}},"2027-12":{"Income":{"Essie's Thika Sams Salary":15000,"Henry's Zeno Salary":39000},"Expenses":{"Rent":13000,"Water":1040,"Electricity":800,"Wifi":1999,"Transport to Work":6600,"Transport to Home Twice a Month":400,"Soko Shopping":2060,"Supermarket Shopping":8734.5,"Henry Grooming":160,"Essie Hair Re-touch & Beauty":1000,"Airtime":100,"Transaction Charges":200,"Medication":240,"Gifts":2000,"Shoes, Clothing, Textiles":1800},"Savings":{"Cytonn MMF":10000,"M-Shwari Essie":3000}}},"base":{"2026-04":{"Income":{},"Expenses":{},"Savings":{"Henry Co-op MMF (CL36348)":8500}},"2026-05":{"Income":{"Sheer Logic Salary":44243,"Gifts":1500},"Expenses":{"Transaction Charges":250,"Wifi":1999,"Transport to Home Twice a Month":200},"Savings":{"Henry Co-op MMF (CL36348)":8500}},"2026-06":{"Income":{"Gifts":5725,"Sheer Logic Salary":88486},"Expenses":{"Rent":13000,"Water":1040,"Transaction Charges":882.5,"Transport to Home Twice a Month":790,"Henry Grooming":160,"Supermarket Shopping":8083,"Misceleneous transport":680,"Transport to Work":6900,"Airtime":483,"Soko Shopping":2200,"Treat Eating Out":1351,"Medication":2470,"Electricity":800,"Fuliza Essie":629.31,"Okoa Jahazi Essie":468.37,"Shoes, Clothing, Textiles":1100,"Misceleneous Expenses":319,"Fuliza Henry":92.44,"Gifts":230,"Essie Hair Re-touch & Beauty":650},"Savings":{"M-Pesa Essie":-267.36,"Yea Transaction Account":89013.3,"Cash Essie":1,"M-Pesa Henry":15423.56,"M-Shwari Essie":350}},"2026-07":{"Income":{"Gifts":3710,"Interest on Savings":9.06},"Expenses":{"Electricity":1000,"Misceleneous Expenses":497,"Transport to Work":6310,"Rent":13000,"Water":1050,"Transaction Charges":179,"Wifi":3998,"Airtime":495,"Fuliza Henry":81.47,"Transport to Home Twice a Month":500,"Supermarket Shopping":8463,"Gifts":70,"Fuliza Essie":30,"Misceleneous transport":640,"Soko Shopping":2270,"Medication":1020,"Gas":2150,"Treat Eating Out":70},"Savings":{"Yea Transaction Account":-48463,"Henry Co-op MMF (CL36348)":9009.06,"M-Pesa Henry":-15408.47,"M-Pesa Essie":110,"Cash Essie":9}},"2026-08":{"Income":{"Interest on Savings":206.73,"Gifts":7810,"Sheer Logic Salary":44243},"Expenses":{"Rent":13000,"Water":1200,"Airtime":327,"Transaction Charges":436,"Misceleneous transport":960,"Supermarket Shopping":11252,"Soko Shopping":3040,"Electricity":1100,"Henry Grooming":160,"Misceleneous Expenses":548,"Transport to Work":5970,"Essie Hair Re-touch & Beauty":1100,"Fuliza Essie":50,"Treat Eating Out":260,"Transport to Home Twice a Month":440,"Medication":1040,"Shoes, Clothing, Textiles":3775,"Fuliza Henry":21.19,"Wifi":1999},"Savings":{"Yea Transaction Account":3163,"M-Pesa Henry":86.81,"M-Pesa Essie":157,"Henry Co-op MMF (CL36348)":144.73,"Cash Essie":1915,"M-Shwari Henry":0}},"2026-09":{"Income":{"Gifts":7800,"Interest on Savings":143},"Expenses":{"Rent":13000,"Water":1050,"Transaction Charges":227,"Airtime":313,"Supermarket Shopping":11588,"Shoes, Clothing, Textiles":1800,"Misceleneous transport":820,"Soko Shopping":2555,"Medication":560,"Electricity":1000,"Transport to Home Twice a Month":600,"Gas":2200,"Essie Hair Re-touch & Beauty":600,"Misceleneous Expenses":249,"Fuliza Essie":4,"Gifts":90,"Treat Eating Out":80,"Fuliza Henry":31},"Savings":{"M-Pesa Henry":49,"Yea Transaction Account":-27300,"Cash Essie":-1893,"M-Shwari Henry":0,"Henry Co-op MMF (CL36348)":243,"M-Pesa Essie":-299}}},"baseCount":1672,"baseLast":"2026-09-25","quick":[{"type":"Expenses","cat":"Misceleneous transport","amt":40,"n":43},{"type":"Expenses","cat":"Airtime","amt":20,"n":33},{"type":"Expenses","cat":"Transport to Work","amt":290,"n":28},{"type":"Expenses","cat":"Transaction Charges","amt":7,"n":16},{"type":"Savings","cat":"M-Pesa Essie","amt":500,"n":14},{"type":"Expenses","cat":"Transport to Work","amt":310,"n":14},{"type":"Expenses","cat":"Transport to Work","amt":350,"n":13},{"type":"Savings","cat":"M-Pesa Henry","amt":300,"n":12}],"owners":{"Cytonn MMF":"henry","M-Pesa Henry":"henry","Cash Henry":"henry","Henry Co-op MMF (CL36348)":"henry","M-Shwari Henry":"henry","M-Pesa Essie":"essie","Cash Essie":"essie","M-Shwari Essie":"essie","Emergency Fund":"joint","Retirement Account":"joint","Yea Transaction Account":"joint"}};
+const QUOTES = [
+ {"k":"African","t":"Haba na haba hujaza kibaba.","e":"Little by little fills the measure.","s":"Swahili proverb"},
+ {"k":"African","t":"Akiba haiozi.","e":"Savings never rot.","s":"Swahili proverb"},
+ {"k":"African","t":"Mchumia juani hulia kivulini.","e":"Whoever earns in the sun eats in the shade.","s":"Swahili proverb"},
+ {"k":"African","t":"Usipoziba ufa utajenga ukuta.","e":"Fix the crack today or rebuild the wall tomorrow.","s":"Swahili proverb"},
+ {"k":"African","t":"Bandu bandu huisha gogo.","e":"Chip by chip, even a great log is finished.","s":"Swahili proverb"},
+ {"k":"African","t":"Mtaka cha mvunguni sharti ainame.","e":"Whoever wants what is under the bed must bend down for it.","s":"Swahili proverb"},
+ {"k":"African","t":"Ukiona vyaelea, vimeundwa.","e":"If you see it floating, someone built it.","s":"Swahili proverb"},
+ {"k":"African","t":"If you want to go fast, go alone. If you want to go far, go together.","e":"","s":"African proverb"},
+ {"k":"African","t":"Polepole ndio mwendo.","e":"Slowly is the way to travel.","s":"Swahili proverb"},
+ {"k":"African","t":"Dalili ya mvua ni mawingu.","e":"Clouds are the sign of rain: read the signs early.","s":"Swahili proverb"},
+ {"k":"Aristocratic","t":"Beware of little expenses; a small leak will sink a great ship.","e":"","s":"Benjamin Franklin, The Way to Wealth (1758)"},
+ {"k":"Aristocratic","t":"Annual income twenty pounds, annual expenditure nineteen nineteen and six, result happiness. Annual income twenty pounds, annual expenditure twenty pounds ought and six, result misery.","e":"","s":"Mr Micawber, in Charles Dickens' David Copperfield (1850)"},
+ {"k":"Aristocratic","t":"Neither a borrower nor a lender be.","e":"","s":"Polonius, in Shakespeare's Hamlet"},
+ {"k":"Aristocratic","t":"Never spend your money before you have it.","e":"","s":"Thomas Jefferson, a rule of conduct"},
+ {"k":"Aristocratic","t":"Festina lente.","e":"Make haste slowly.","s":"Motto of Emperor Augustus, as told by Suetonius"},
+ {"k":"Aristocratic","t":"Audentes fortuna iuvat.","e":"Fortune favours the bold.","s":"Virgil, Aeneid"},
+ {"k":"Aristocratic","t":"Wealth consists not in having great possessions, but in having few wants.","e":"","s":"Attributed to Epictetus"},
+ {"k":"Aristocratic","t":"He who buys what he does not need steals from himself.","e":"","s":"Swedish proverb"},
+ {"k":"Biblical","t":"There is treasure to be desired and oil in the dwelling of the wise; but a foolish man spendeth it up.","e":"","s":"Proverbs 21:20 (KJV)"},
+ {"k":"Biblical","t":"Wealth gotten by vanity shall be diminished: but he that gathereth by labour shall increase.","e":"","s":"Proverbs 13:11 (KJV)"},
+ {"k":"Biblical","t":"The rich ruleth over the poor, and the borrower is servant to the lender.","e":"","s":"Proverbs 22:7 (KJV)"},
+ {"k":"Biblical","t":"Go to the ant, thou sluggard; consider her ways, and be wise.","e":"","s":"Proverbs 6:6 (KJV)"},
+ {"k":"Biblical","t":"For which of you, intending to build a tower, sitteth not down first, and counteth the cost, whether he have sufficient to finish it?","e":"","s":"Luke 14:28 (KJV)"},
+ {"k":"Biblical","t":"Be thou diligent to know the state of thy flocks, and look well to thy herds.","e":"","s":"Proverbs 27:23 (KJV)"},
+ {"k":"Biblical","t":"He that is faithful in that which is least is faithful also in much.","e":"","s":"Luke 16:10 (KJV)"},
+ {"k":"Biblical","t":"The thoughts of the diligent tend only to plenteousness; but of every one that is hasty only to want.","e":"","s":"Proverbs 21:5 (KJV)"},
+ {"k":"Biblical","t":"Give a portion to seven, and also to eight; for thou knowest not what evil shall be upon the earth.","e":"","s":"Ecclesiastes 11:2 (KJV)"},
+ {"k":"Biblical","t":"Let your conversation be without covetousness; and be content with such things as ye have.","e":"","s":"Hebrews 13:5 (KJV)"},
+ {"k":"Modern","t":"Do not save what is left after spending, but spend what is left after saving.","e":"","s":"Attributed to Warren Buffett"},
+ {"k":"Modern","t":"A budget is telling your money where to go instead of wondering where it went.","e":"","s":"Dave Ramsey"},
+ {"k":"Modern","t":"It's not your salary that makes you rich, it's your spending habits.","e":"","s":"Charles A. Jaffe"},
+ {"k":"Modern","t":"The habit of saving is itself an education.","e":"","s":"T. T. Munger"},
+ {"k":"Modern","t":"Every time you borrow money, you're robbing your future self.","e":"","s":"Nathan W. Morris"},
+ {"k":"Modern","t":"Formal education will make you a living; self-education will make you a fortune.","e":"","s":"Jim Rohn"},
+ {"k":"Modern","t":"Financial freedom is available to those who learn about it and work for it.","e":"","s":"Robert Kiyosaki"},
+ {"k":"Modern","t":"Small daily improvements over time lead to stunning results.","e":"","s":"Robin Sharma"}
+]
+;
+const APP_VERSION = 6;
+const WHATS_NEW = ['Kibubu is now its own app on your phone. It opens and works with no internet at all', 'Entries sync between both phones through your free family Google Sheet when you are back online', 'Download workbook gives the full Excel workbook with every entry from both phones in Budget Tracking', 'Updated to workbook v10: Gas on Essie\'s budget is per month, Sokoni stands alone, Essie\'s personal items count as supermarket shopping'];
+const PEOPLE = { henry: { name: 'Henry', i: 'H', cls: '' }, essie: { name: 'Essie', i: 'E', cls: 'e' } };
+const DEFAULT_PIN = '2027';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = n => Math.round(Math.abs(n)).toLocaleString('en-KE');
+const pad2 = n => String(n).padStart(2, '0');
+const todayStr = () => { const d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); };
+const ymOf = s => s.slice(0, 7);
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const monthName = ym => MONTHS[+ym.slice(5) - 1] + ' ' + ym.slice(0, 4);
+const shiftMonth = (ym, k) => { let y = +ym.slice(0, 4), m = +ym.slice(5) - 1 + k; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return y + '-' + pad2(m + 1); };
+
+const S = {
+  who: null, owner: false, txs: [], prof: {}, profLoaded: false, cfg: {}, tab: 'home',
+  month: ymOf(todayStr()), budType: 'Expenses', hType: 'All', hWho: null, q: '',
+  draft: { type: 'Expenses', amt: '', cat: '', d: todayStr(), note: '', story: '', sign: 1 }, editId: null, svPer: 'month', unlockAt: 0, lastNudge: 0, nudgeOff: false
+};
+let db = null, user = null, dlc = null, assets = null, dict = null;
+Object.defineProperty(S, 'owner', { get() { return S.who === 'henry'; }, set() {}, configurable: true });
+
+/* ---------- offline outbox: entries wait on this phone until they reach Kibubu storage ---------- */
+const OUTBOX_KEY = 'kibubu-outbox';
+let outbox = [];
+try { outbox = JSON.parse(localStorage.getItem(OUTBOX_KEY) || '[]'); } catch (e) { outbox = []; }
+function saveOutbox() { try { localStorage.setItem(OUTBOX_KEY, JSON.stringify(outbox)); } catch (e) {} drawSync(); }
+let lastServerFromCache = false;
+function drawSync() {
+  const n = outbox.length, el = document.getElementById('sync'); if (!el) return;
+  const line = window.KibubuGo ? KibubuGo.Cloud.statusLine() : ''; el.textContent = line;
+  el.classList.toggle('pending', !!line);
+}
+const withTimeout = (pr, ms) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej({ code: 'timeout' }), ms))]);
+let flushing = false, flushAgain = false;
+async function flushOutbox() {
+  if (!db || !outbox.length) return;
+  if (flushing) { flushAgain = true; return; }
+  flushing = true; flushAgain = false;
+  let failed = false;
+  try {
+    for (const item of outbox.slice()) {
+      try { await withTimeout(db.doc('tx/' + item.id).set(item.data), 6000); outbox = outbox.filter(x => x.id !== item.id); saveOutbox(); }
+      catch (err) { failed = true; if (err && err.code === 'quota_exceeded') toast('Storage is full. Ask Henry to clear old entries.'); break; }
+    }
+  } finally { flushing = false; }
+  if (!outbox.length) { drawSync(); render(); }
+  else if (flushAgain || (failed && navigator.onLine)) setTimeout(flushOutbox, 2500);
+}
+addEventListener('online', () => { flushOutbox(); });
+setInterval(flushOutbox, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) flushOutbox(); });
+const allTx = () => { const ids = new Set(S.txs.map(t => t.id)); return S.txs.concat(outbox.filter(o => !ids.has(o.id)).map(o => ({ id: o.id, ...o.data, pending: true }))); };
+
+/* ---------- helpers ---------- */
+async function sha(s) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+const salt = () => [...crypto.getRandomValues(new Uint8Array(12))].map(x => x.toString(16).padStart(2, '0')).join('');
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('on'), 2200); }
+function avatar(w, extra = '') { const p = PEOPLE[w] || { i: '?', cls: '' }; return '<span class="av ' + p.cls + ' ' + extra + '">' + p.i + '</span>'; }
+
+/* ---------- dialog ---------- */
+function dialog(html, onMount) {
+  $('dlgbox').innerHTML = html; $('dlg').hidden = false;
+  const close = () => { $('dlg').hidden = true; $('dlgbox').innerHTML = ''; };
+  onMount && onMount(close);
+  const f = $('dlgbox').querySelector('input,button'); f && f.focus();
+  return close;
+}
+$('dlg').addEventListener('click', e => { if (e.target.id === 'dlg') { $('dlg').hidden = true; } });
+
+/* ---------- quote of the day ---------- */
+let qOff = 0;
+function showQuote() {
+  const d = new Date(), doy = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5);
+  const q = QUOTES[(doy + qOff) % QUOTES.length];
+  $('qk').textContent = q.k === 'Biblical' ? 'Biblical wisdom' : q.k === 'Aristocratic' ? 'Old-money wisdom' : q.k === 'African' ? 'African wisdom' : 'Modern money wisdom';
+  $('qt').textContent = '“' + q.t + '”'; $('qe').textContent = q.e || ''; $('qe').hidden = !q.e; $('qs').textContent = q.s;
+}
+$('qnext').onclick = () => { qOff++; showQuote(); };
+showQuote();
+
+/* ---------- lock screen ---------- */
+let pick = null, entry = '', fails = 0, waitUntil = 0;
+const pinKeys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'];
+$('pinpad').innerHTML = pinKeys.map(k => k ? '<button data-k="' + k + '" aria-label="' + (k === '⌫' ? 'Delete' : k) + '">' + k + '</button>' : '<span></span>').join('');
+function drawDots() { [...$('dots').children].forEach((d, i) => d.classList.toggle('on', i < entry.length)); }
+function lockMsg(t) { $('lockmsg').textContent = t; }
+document.querySelectorAll('#people .who').forEach(b => b.addEventListener('click', () => {
+  pick = b.dataset.who; entry = ''; drawDots();
+  document.querySelectorAll('#people .who').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  lockMsg(S.profLoaded ? 'Hi ' + PEOPLE[pick].name + ', enter your PIN' : 'Connecting…');
+}));
+$('pinpad').addEventListener('click', async e => {
+  const k = e.target.closest('button')?.dataset.k; if (!k) return;
+  if (!pick) { lockMsg('Tap your name first'); return; }
+  if (Date.now() < waitUntil) { lockMsg('Too many tries. Wait ' + Math.ceil((waitUntil - Date.now()) / 1000) + ' s'); return; }
+  if (k === '⌫') { entry = entry.slice(0, -1); drawDots(); return; }
+  if (entry.length >= 4) return;
+  entry += k; drawDots();
+  if (entry.length === 4) {
+    if (!S.profLoaded) { lockMsg('Still connecting, try again in a moment'); entry = ''; drawDots(); return; }
+    const ok = await checkPin(pick, entry);
+    if (ok) { fails = 0; unlock(pick, entry === DEFAULT_PIN && !S.prof[pick]?.h); }
+    else {
+      fails++; $('dots').classList.remove('shake'); void $('dots').offsetWidth; $('dots').classList.add('shake');
+      if (fails >= 5) { waitUntil = Date.now() + 30000; fails = 0; lockMsg('Wrong PIN 5 times. Wait 30 seconds.'); }
+      else lockMsg('Wrong PIN. ' + (5 - fails) + ' tries left');
+      setTimeout(() => { entry = ''; drawDots(); }, 350);
+    }
+  }
+});
+async function checkPin(w, pin) {
+  const p = S.prof[w];
+  if (!p || !p.h) return pin === DEFAULT_PIN;
+  return (await sha(p.s + ':' + pin)) === p.h;
+}
+function unlock(w, isDefault) {
+  S.who = w; entry = ''; drawDots(); S.unlockAt = Date.now(); lastAct = Date.now();
+  $('lock').hidden = true; $('app').hidden = false; $('tabs').hidden = false;
+  render();
+  if (isDefault) setTimeout(() => toast('You are using the default PIN 2027. Change it in Me (tap your initial, top left).'), 400);
+  let seen = 0; try { seen = +localStorage.getItem('kibubu-seen-' + w) || 0; } catch (e) {}
+  if (seen < APP_VERSION) setTimeout(() => dialog('<h3>New in Kibubu ' + APP_VERSION + '</h3><p>Fresh features for you:</p><ul style="margin:0;padding-left:20px;display:grid;gap:6px">' + WHATS_NEW.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul><button class="btn red" id="wn-ok">Let\'s go</button>', c => $('wn-ok').onclick = () => { try { localStorage.setItem('kibubu-seen-' + w, APP_VERSION); } catch (e) {} c(); }), 700);
+}
+function lockApp() {
+  $('nudge').hidden = true;
+  S.who = null; pick = null; entry = ''; drawDots(); closeSheet();
+  document.querySelectorAll('#people .who').forEach(x => x.setAttribute('aria-pressed', 'false'));
+  lockMsg('Choose your name, then enter your PIN');
+  $('lock').hidden = false; $('app').hidden = true; $('tabs').hidden = true;
+}
+let lastAct = Date.now();
+['pointerdown', 'keydown', 'touchstart', 'wheel', 'input'].forEach(ev => addEventListener(ev, () => { lastAct = Date.now(); }, { capture: true, passive: true }));
+function idleCheck() {
+  if (S.who && Date.now() - lastAct > 5 * 60000) { lockApp(); lockMsg('Locked after 5 minutes without a tap. Enter your PIN.'); }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) idleCheck(); });
+function hourlyNudge() {
+  if (!S.who || S.nudgeOff || !$('sheet').hidden || !$('dlg').hidden) return;
+  const mine = Math.max(0, ...allTx().filter(t => t.by === S.who).map(t => t.at || 0));
+  const quiet = Date.now() - Math.max(mine, S.unlockAt);
+  if (quiet > 60 * 60000 && Date.now() - S.lastNudge > 60 * 60000) {
+    S.lastNudge = Date.now();
+    const h = new Date().getHours();
+    $('nudgetxt').textContent = h < 11 ? 'Fare, breakfast, airtime? Log it while you remember.' : h < 15 ? 'Lunch money, M-Pesa charges, a quick shop? Log it now.' : h < 19 ? 'Soko run or transport home? Two taps and it is done.' : 'Before bed: anything spent, earned or saved today?';
+    $('nudge').hidden = false;
+  }
+}
+setInterval(() => { idleCheck(); hourlyNudge(); }, 15000);
+$('nudgego').onclick = () => { $('nudge').hidden = true; openSheet(); };
+$('nudgex').onclick = () => { $('nudge').hidden = true; S.lastNudge = Date.now(); };
+$('nudgetoggle').onclick = () => { S.nudgeOff = !S.nudgeOff; $('nudgetoggle').textContent = S.nudgeOff ? 'Resume check-ins' : 'Pause check-ins'; toast(S.nudgeOff ? 'Check-ins paused for this session' : 'Check-ins back on'); };
+$('updgo').onclick = () => KibubuGo.Updates.apply();
+$('updx').onclick = () => { $('updbar').hidden = true; updLater = true; };
+let updLater = false;
+
+/* forgot PIN */
+$('forgot').addEventListener('click', () => {
+  if (!pick) { lockMsg('Tap your name first, then Forgot PIN'); return; }
+  const p = S.prof[pick] || {}, name = PEOPLE[pick].name;
+  const devBtn = S.owner ? '<button class="btn red" id="f-dev">Reset with developer access</button>' : '';
+  if (!p.h) {
+    dialog('<h3>No PIN set yet</h3><p>' + esc(name) + ' is still on the default PIN, 2027.</p><button class="btn" id="f-ok">OK</button>', c => $('f-ok').onclick = c);
+    return;
+  }
+  if (p.q) {
+    dialog('<h3>Reset ' + esc(name) + '\'s PIN</h3><p>Answer your recovery question and your PIN goes back to 2027.</p><p><b>' + esc(p.q) + '</b></p><input id="f-a" type="text" autocomplete="off" aria-label="Answer"><div class="err" id="f-e"></div><div class="btns"><button class="btn red" id="f-go">Reset PIN</button>' + devBtn + '<button class="btn ghost" id="f-x">Cancel</button></div>', close => {
+      $('f-x').onclick = close;
+      $('f-go').onclick = async () => {
+        const a = $('f-a').value.trim().toLowerCase();
+        if (!a) return;
+        if ((await sha(p.as + ':' + a)) !== p.ah) { $('f-e').textContent = 'That answer does not match.'; return; }
+        await resetPin(pick); close(); lockMsg('PIN reset to 2027. Enter it to unlock.');
+      };
+      if ($('f-dev')) $('f-dev').onclick = async () => { await resetPin(pick); close(); lockMsg('PIN reset to 2027. Enter it to unlock.'); };
+    });
+  } else {
+    dialog('<h3>Forgot your PIN?</h3><p>' + (S.owner ? 'You own Kibubu, so you can reset it straight away.' : 'Ask Henry to open Kibubu on this phone as himself and reset it from Me › Developer tools. It goes back to 2027.') + ' Next time, set a recovery question in Me so you can reset it yourself.</p><div class="btns">' + devBtn + '<button class="btn ghost" id="f-x">Close</button></div>', close => {
+      $('f-x').onclick = close;
+      if ($('f-dev')) $('f-dev').onclick = async () => { await resetPin(pick); close(); lockMsg('PIN reset to 2027. Enter it to unlock.'); };
+    });
+  }
+});
+async function resetPin(w) {
+  const cur = { ...(S.prof[w] || {}) };
+  delete cur.h; delete cur.s;
+  cur.at = Date.now();
+  await db.doc('profiles/' + w).set(cur);
+}
+
+/* ---------- navigation ---------- */
+function go(tab) {
+  S.tab = tab;
+  ['home', 'budget', 'savings', 'history', 'me'].forEach(t => $('v-' + t).hidden = t !== tab);
+  document.querySelectorAll('#tabs [data-go]').forEach(b => b.toggleAttribute('aria-current', b.dataset.go === tab) || b.dataset.go === tab && b.setAttribute('aria-current', 'page'));
+  document.querySelectorAll('#tabs [data-go]').forEach(b => b.dataset.go === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  render(); window.scrollTo(0, 0); snap();
+}
+document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) go(g.dataset.go); });
+$('mprev').onclick = () => { S.month = shiftMonth(S.month, -1); render(); snap(); };
+$('mnext').onclick = () => { S.month = shiftMonth(S.month, 1); render(); snap(); };
+
+/* ---------- computations ---------- */
+const inMonth = () => allTx().filter(t => t.d && t.d.startsWith(S.month));
+function agg(ym, type) {           // workbook history + Kibubu entries, by category
+  const o = { ...(((APP.base || {})[ym] || {})[type] || {}) };
+  allTx().forEach(t => { if (t.type === type && t.d && t.d.startsWith(ym)) o[t.cat] = (o[t.cat] || 0) + t.amt; });
+  return o;
+}
+const baseCount = ym => (APP.base && APP.base[ym]) ? true : false;
+const planOf = (ym, type) => (APP.plan[ym] || {})[type] || {};
+const sum = (arr, f) => arr.reduce((a, x) => a + (f ? f(x) : x), 0);
+function streak() {
+  const days = new Set(allTx().map(t => t.d)); let n = 0; const d = new Date();
+  if (!days.has(todayStr())) d.setDate(d.getDate() - 1);
+  for (;;) { const k = d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); if (!days.has(k)) break; n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+
+/* ---------- render ---------- */
+function txRow(t) {
+  const cls = t.type === 'Income' ? 'in' : t.type === 'Savings' ? 'sv' : '';
+  const sign = t.type === 'Income' ? '+' : t.type === 'Savings' ? (t.amt < 0 ? '−' : '') : '−';
+  const sub = [t.type === 'Savings' ? (t.amt < 0 ? 'Took out of savings' : 'Saved') : null, t.note, t.story].filter(Boolean).join(' · ');
+  return '<button class="tx" data-id="' + esc(t.id) + '">' + avatar(t.by) + '<span class="t"><b>' + esc(t.cat) + (t.pending ? '<span class="wait">waiting to sync</span>' : '') + '</b><span>' + esc(sub || PEOPLE[t.by]?.name || '') + '</span></span><span class="a ' + cls + '">' + sign + fmt(t.amt) + '</span></button>';
+}
+function render() {
+  if (!S.who) return;
+  const me = PEOPLE[S.who];
+  $('meav').className = 'av sm ' + me.cls; $('meav').textContent = me.i;
+  const h = new Date().getHours();
+  $('hiname').textContent = 'Hi, ' + me.name;
+  $('hisub').textContent = h < 12 ? 'Habari ya asubuhi' : h < 17 ? 'Habari ya mchana' : 'Habari ya jioni';
+  $('mlabel').textContent = monthName(S.month).replace(/(\w{3})\w*/, '$1');
+  const M = inMonth();
+  const spent = sum(Object.values(agg(S.month, 'Expenses')));
+  const inc = sum(Object.values(agg(S.month, 'Income')));
+  const sav = sum(Object.values(agg(S.month, 'Savings')));
+  const pE = sum(Object.values(planOf(S.month, 'Expenses'))), pI = sum(Object.values(planOf(S.month, 'Income'))), pS = sum(Object.values(planOf(S.month, 'Savings')));
+  if (S.tab === 'home') {
+    const pct = pE ? Math.round(spent / pE * 100) : 0;
+    $('hero').style.setProperty('--p', Math.min(100, pct));
+    $('ringpct').textContent = pE ? pct + '%' : '–';
+    if (pE) {
+      const left = pE - spent;
+      $('herolab').textContent = left >= 0 ? 'Left to spend in ' + MONTHS[+S.month.slice(5) - 1] : 'Over the plan in ' + MONTHS[+S.month.slice(5) - 1];
+      $('herobig').innerHTML = '<small>KES</small>' + (left < 0 ? '−' : '') + fmt(left);
+      $('heroof').textContent = 'Spent ' + fmt(spent) + ' of ' + fmt(pE) + ' planned';
+    } else {
+      $('herolab').textContent = 'Spent in ' + MONTHS[+S.month.slice(5) - 1];
+      $('herobig').innerHTML = '<small>KES</small>' + fmt(spent);
+      $('heroof').textContent = 'No plan for this month in Budget Planning';
+    }
+    const st = (id, v, p) => { $('s-' + id).textContent = (v < 0 ? '−' : '') + fmt(v); $('s-' + id + 'p').textContent = p ? 'of ' + fmt(p) + ' plan' : 'no plan'; $('s-' + id + 'b').style.width = (p ? Math.max(0, Math.min(100, v / p * 100)) : 0) + '%'; };
+    st('sp', spent, pE); st('in', inc, pI); st('sv', sav, pS);
+    $('basenote').hidden = !baseCount(S.month);
+    $('basenote').textContent = 'Includes entries already in workbook v7 for ' + monthName(S.month) + '.';
+    drawQuick();
+    const n = streak(); $('streak').textContent = n; $('streaktxt').textContent = n === 1 ? 'day logging streak. Keep it going!' : 'day logging streak' + (n >= 7 ? '. On fire!' : '');
+    const hS = sum(M.filter(t => t.type === 'Expenses' && t.by === 'henry'), t => t.amt), eS = sum(M.filter(t => t.type === 'Expenses' && t.by === 'essie'), t => t.amt);
+    const tot = hS + eS || 1;
+    $('sp-h').style.width = (hS / tot * 100) + '%'; $('sp-e').style.width = (eS / tot * 100) + '%';
+    $('sp-hl').textContent = 'Henry ' + fmt(hS); $('sp-el').textContent = 'Essie ' + fmt(eS);
+    $('sp-h').parentElement.previousElementSibling.textContent = 'Who logged spending';
+    const rec = M.slice().sort((a, b) => (b.d + pad2(0)).localeCompare(a.d) || b.at - a.at).slice(0, 6);
+    $('recent').innerHTML = rec.length ? rec.map(txRow).join('') : '<div class="empty">Nothing logged for ' + esc(monthName(S.month)) + ' yet. Tap the orange + to add your first entry.</div>';
+  }
+  if (S.tab === 'budget') {
+    const T = S.budType, plan = planOf(S.month, T);
+    const act = agg(S.month, T);
+    const names = [...new Set([...Object.keys(plan), ...Object.keys(act)])];
+    const rows = names.map(n => ({ n, p: plan[n] || 0, a: act[n] || 0 })).sort((x, y) => (y.p ? y.a / y.p : 9) - (x.p ? x.a / x.p : 9));
+    $('budsub').textContent = monthName(S.month) + ' · ' + T.toLowerCase() + (baseCount(S.month) ? ' from workbook v7 and Kibubu' : ' logged in Kibubu') + ' against the plan in Budget Planning.';
+    $('budlist').innerHTML = rows.length ? rows.map(r => {
+      const pc = r.p ? r.a / r.p * 100 : 100, over = T === 'Expenses' && r.a > r.p;
+      return '<div class="bud' + (over ? ' over' : '') + '"><div class="h">' + esc(r.n) + '<span>' + fmt(r.a) + (r.p ? ' / ' + fmt(r.p) : ' · not planned') + '</span></div><div class="track"><u style="width:' + Math.max(0, Math.min(100, pc)) + '%"></u></div></div>';
+    }).join('') : '<div class="empty">No plan or entries for this month.</div>';
+    document.querySelectorAll('#budtype .chip').forEach(c => c.setAttribute('aria-pressed', String(c.dataset.t === T)));
+  }
+  if (S.tab === 'history') {
+    const q = S.q.trim().toLowerCase();
+    const L = M.filter(t => (S.hType === 'All' || t.type === S.hType) && (!S.hWho || t.by === S.hWho) && (!q || (t.cat + ' ' + (t.note || '')).toLowerCase().includes(q)))
+      .sort((a, b) => b.d.localeCompare(a.d) || b.at - a.at);
+    const groups = {}; L.forEach(t => (groups[t.d] = groups[t.d] || []).push(t));
+    $('hist').innerHTML = L.length ? Object.keys(groups).map(d => {
+      const dd = new Date(d + 'T12:00:00'), out = sum(groups[d].filter(t => t.type === 'Expenses'), t => t.amt);
+      return '<div class="day"><span>' + dd.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }) + '</span><span>' + (out ? '−' + fmt(out) : '') + '</span></div><div class="list">' + groups[d].map(txRow).join('') + '</div>';
+    }).join('') : '<div class="empty">No Kibubu entries match.' + (baseCount(S.month) ? ' This month\'s older entries live in workbook v7.' : '') + '</div>';
+    document.querySelectorAll('#htype .chip').forEach(c => c.setAttribute('aria-pressed', String(c.dataset.t ? c.dataset.t === S.hType : c.dataset.w === S.hWho)));
+  }
+  if (S.tab === 'savings') renderSavings();
+  if (S.tab === 'me') {
+    $('mename').innerHTML = esc(me.name) + (S.owner ? '<span class="badge">Developer</span>' : '');
+    const p = S.prof[S.who] || {};
+    $('pinstate').textContent = p.h ? 'PIN set' + (p.q ? ' · recovery question set' : ' · no recovery question yet') : 'You are on the default PIN 2027. Change it now.';
+    $('recq').textContent = p.q ? 'Change recovery question' : 'Set recovery question';
+    const pending = entriesForExcel();
+    $('dltxt').textContent = (outbox.length ? outbox.length + ' entries are still waiting to sync and are included below. ' : '') + 'Download the family workbook' + (S.cfg.templateName ? ' (' + S.cfg.templateName + ')' : ' (v10)') + ' with ' + pending.length + ' Kibubu ' + (pending.length === 1 ? 'entry' : 'entries') + ' added to Budget Tracking. Every tab recalculates when you open it in Excel.';
+    $('dlbtn').hidden = !dlc; drawCloud();
+    if (!dlc) $('dlmsg').textContent = 'Downloads are not available here.';
+    $('devcard').hidden = !S.owner;
+    $('tpltxt').textContent = S.cfg.templateAsset ? 'Workbook template: ' + (S.cfg.templateName || 'uploaded workbook') + ', uploaded ' + new Date(S.cfg.templateAt).toLocaleString('en-GB') + '. Downloads add only entries logged after that.' : 'Workbook template: built-in v10. Downloads add every Kibubu entry.';
+    $('revert').hidden = !S.cfg.templateAsset;
+    $('uplbl').hidden = !assets;
+  }
+}
+
+/* quick add */
+function drawQuick() {
+  const since = Date.now() - 60 * 864e5, c = {};
+  allTx().filter(t => (t.at || 0) > since && t.amt > 0).forEach(t => { const k = t.type + '|' + t.cat + '|' + t.amt; c[k] = (c[k] || 0) + 1; });
+  let list = Object.entries(c).sort((a, b) => b[1] - a[1]).map(([k]) => { const [type, cat, amt] = k.split('|'); return { type, cat, amt: +amt }; });
+  (APP.quick || []).forEach(q => { if (list.length < 8 && !list.some(x => x.type === q.type && x.cat === q.cat && x.amt === q.amt)) list.push(q); });
+  list = list.slice(0, 8);
+  $('quick').innerHTML = list.map((q, i) => '<button class="chip" data-q="' + i + '">' + esc(q.cat) + ' <b>' + fmt(q.amt) + '</b></button>').join('');
+  drawQuick.list = list;
+}
+$('quick').addEventListener('click', e => {
+  const b = e.target.closest('[data-q]'); if (!b) return; const q = drawQuick.list[+b.dataset.q];
+  S.editId = null; S.draft = { type: q.type, amt: String(q.amt), cat: q.cat, d: todayStr(), note: '', story: '', sign: 1 }; openSheet();
+});
+
+/* savings overview */
+const OWN = APP.owners || {};
+const MILES = [10000, 25000, 50000, 100000, 250000, 500000, 1000000, 2500000];
+const LEVELS = [[0, 'Seed'], [10, 'Sprout'], [30, 'Saver'], [75, 'Builder'], [150, 'Stacker'], [300, 'Chief Saver'], [600, 'Kibubu Legend']];
+function dstr(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+function svPeriod() {
+  const now = new Date(), per = S.svPer;
+  if (per === 'week') { const a = new Date(now); a.setDate(a.getDate() - a.getDay()); const b = new Date(a); b.setDate(b.getDate() + 6); return { from: dstr(a), to: dstr(b), label: 'This week', name: 'this week' }; }
+  if (per === 'month') { const y = +S.month.slice(0, 4), m = +S.month.slice(5); return { from: S.month + '-01', to: S.month + '-' + pad2(new Date(y, m, 0).getDate()), label: monthName(S.month), name: 'in ' + MONTHS[m - 1] }; }
+  if (per === 'year') { const y = S.month.slice(0, 4); return { from: y + '-01-01', to: y + '-12-31', label: 'Year ' + y, name: 'in ' + y }; }
+  return { from: '2000-01-01', to: '2999-12-31', label: 'All time', name: 'all time' };
+}
+function savedBy(from, to) {         // {account: amount} from workbook history (whole months) + Kibubu entries
+  const o = {};
+  Object.entries(APP.base || {}).forEach(([ym, v]) => { if (ym + '-01' >= from.slice(0, 8) + '01' && ym + '-01' <= to && (ym + '-28') >= from) Object.entries(v.Savings || {}).forEach(([c, a]) => o[c] = (o[c] || 0) + a); });
+  allTx().forEach(t => { if (t.type === 'Savings' && t.d >= from && t.d <= to) o[t.cat] = (o[t.cat] || 0) + t.amt; });
+  return o;
+}
+function targetBy(from, to) {        // plan, pro-rated by day for partial months
+  const o = {}; let d = new Date(from + 'T12:00:00'); const end = new Date(to + 'T12:00:00');
+  if (to.startsWith('2999')) return o;
+  while (d <= end) {
+    const ym = d.getFullYear() + '-' + pad2(d.getMonth() + 1), dim = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    Object.entries(planOf(ym, 'Savings')).forEach(([c, a]) => o[c] = (o[c] || 0) + a / dim);
+    d.setDate(d.getDate() + 1);
+  }
+  return o;
+}
+function renderSavings() {
+  const P = svPeriod(), got = savedBy(P.from, P.to), tg = targetBy(P.from, P.to);
+  const total = sum(Object.values(got)), target = sum(Object.values(tg)), all = sum(Object.values(savedBy('2000-01-01', '2999-12-31')));
+  document.querySelectorAll('#svper .chip').forEach(c => c.setAttribute('aria-pressed', String(c.dataset.p === S.svPer)));
+  const now = dstr(new Date());
+  const pace = P.to < now ? 1 : P.from > now ? 0 : (new Date(now) - new Date(P.from) + 864e5) / (new Date(P.to) - new Date(P.from) + 864e5);
+  const pct = target > 0 ? total / target : 0;
+  $('svlab').textContent = 'Saved ' + P.name;
+  $('svbig').innerHTML = '<small>KES</small>' + (total < 0 ? '−' : '') + fmt(total);
+  $('svamb').textContent = S.svPer === 'all' ? (all >= 1e6 ? 'A millionaire household. Dream bigger.' : 'Every shilling here is a decision you made for your future. Keep stacking.') :
+    target <= 0 ? 'No savings plan for this period yet. Set one in Budget Planning and chase it.' :
+    pct >= 1 ? 'Target smashed. Ambition looks good on you two.' :
+    pct >= pace ? 'Ahead of pace. Keep that fire burning.' :
+    pct >= pace - .15 ? 'Close to pace. One more deposit closes the gap.' :
+    'Behind pace, not out of the race. Haba na haba hujaza kibaba.';
+  const C = 2 * Math.PI * 70, frac = S.svPer === 'all' ? Math.min(1, all / (MILES.find(m => m > all) || all || 1)) : Math.max(0, Math.min(1, pct));
+  $('svarc').setAttribute('stroke-dasharray', (frac * C) + ' ' + C);
+  $('svpct').textContent = S.svPer === 'all' ? Math.round(frac * 100) + '%' : target > 0 ? Math.round(pct * 100) + '%' : '–';
+  $('svpct').nextElementSibling.textContent = S.svPer === 'all' ? 'to next milestone' : 'of target';
+  $('svperiod').textContent = P.label;
+  if (S.svPer === 'all') { const nx = MILES.find(m => m > all); $('svtarget').textContent = nx ? 'Next milestone: KES ' + fmt(nx) : 'Every milestone done'; $('svleft').textContent = nx ? 'KES ' + fmt(nx - all) + ' to go' : ''; $('svpace').textContent = 'Total KES ' + fmt(all); $('svpace').className = 'pace ok'; }
+  else {
+    $('svtarget').textContent = target > 0 ? 'Target KES ' + fmt(target) : 'No target for this period';
+    $('svleft').textContent = target > 0 ? (total >= target ? 'Ahead by KES ' + fmt(total - target) : 'KES ' + fmt(target - total) + ' to go') : '';
+    const st = target <= 0 ? 'Set a plan' : pct >= 1 ? 'Target reached' : pace === 0 ? 'Not started yet' : pct >= pace ? 'On pace' : 'Behind pace';
+    $('svpace').textContent = st; $('svpace').className = 'pace' + (pct >= pace && target > 0 ? ' ok' : '');
+  }
+  const who = { henry: [0, 0], essie: [0, 0], joint: [0, 0] };
+  Object.entries(got).forEach(([c, a]) => who[OWN[c] || 'joint'][0] += a);
+  Object.entries(tg).forEach(([c, a]) => who[OWN[c] || 'joint'][1] += a);
+  $('svwho').innerHTML = [['henry', 'Henry', ''], ['essie', 'Essie', 'e'], ['joint', 'Joint accounts', 'j']].map(([k, n, cls]) => {
+    const [a, t] = who[k], w = t > 0 ? Math.max(0, Math.min(100, a / t * 100)) : (a > 0 ? 100 : 0);
+    return '<div class="p ' + cls + '"><div class="h">' + (k === 'joint' ? '<span class="av" style="background:var(--red);color:#111">J</span>' : avatar(k)) + '<span class="n">' + n + '</span><span class="v">' + (a < 0 ? '−' : '') + fmt(a) + (t > 0 ? ' / ' + fmt(t) + ' · ' + Math.round(a / t * 100) + '%' : '') + '</span></div><div class="track"><u style="width:' + w + '%"></u></div></div>';
+  }).join('');
+  // streak of weeks with a deposit
+  let wk = 0; const d0 = new Date(); d0.setDate(d0.getDate() - d0.getDay());
+  for (let i = 0; i < 260; i++) {
+    const a = new Date(d0); a.setDate(a.getDate() - 7 * i); const b = new Date(a); b.setDate(b.getDate() + 6);
+    const dep = allTx().some(t => t.type === 'Savings' && t.amt > 0 && t.d >= dstr(a) && t.d <= dstr(b));
+    if (dep) wk++; else if (i > 0) break;
+  }
+  $('svstreak').textContent = wk; $('svstreaktxt').textContent = wk === 1 ? 'week in a row with a deposit' : 'weeks in a row with a deposit' + (wk >= 4 ? '. Unstoppable!' : '');
+  const n = allTx().length, L = LEVELS.filter(l => n >= l[0]).pop(), N = LEVELS.find(l => l[0] > n);
+  $('lvlname').textContent = L[1]; $('lvlnext').textContent = N ? (N[0] - n) + ' more entries to ' + N[1] : 'Top level reached';
+  const nx = MILES.find(m => m > all);
+  $('ladder').innerHTML = MILES.map(m => {
+    const done = all >= m, isNext = m === nx, prev = MILES[MILES.indexOf(m) - 1] || 0;
+    const p = isNext ? Math.max(0, Math.min(100, (all - prev) / (m - prev) * 100)) : 0;
+    return '<div class="rung' + (done ? ' done' : '') + (isNext ? ' next' : '') + '"><b>' + (m >= 1e6 ? (m / 1e6) + 'M' : (m / 1000) + 'K') + '</b>' + (isNext ? '<span class="mini"><u style="width:' + p + '%"></u></span>' : '') + '<i>' + (done ? 'Unlocked' : isNext ? Math.round(p) + '% there' : 'Locked') + '</i></div>';
+  }).join('');
+  const rows = Object.entries(got).filter(([, a]) => a).sort((a, b) => b[1] - a[1]);
+  $('svacc').innerHTML = rows.length ? rows.map(([c, a]) => '<div class="tx">' + (OWN[c] === 'henry' || OWN[c] === 'essie' ? avatar(OWN[c]) : '<span class="av" style="background:var(--red);color:#111">J</span>') + '<span class="t"><b>' + esc(c) + '</b><span>' + (tg[c] ? 'Plan ' + fmt(tg[c]) : 'No plan') + '</span></span><span class="a' + (a > 0 ? ' in' : '') + '">' + (a < 0 ? '−' : '') + fmt(a) + '</span></div>').join('') : '<div class="empty">No savings ' + esc(P.name) + ' yet. Your first deposit starts the streak.</div>';
+  $('svnote').textContent = 'Includes ' + (APP.baseCount || 0).toLocaleString() + ' entries already in workbook v7 (to ' + APP.baseLast + ') plus everything logged in Kibubu. Wallet withdrawals count as negative savings, as in the workbook.';
+}
+$('svper').addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; S.svPer = c.dataset.p; renderSavings(); });
+
+/* filters */
+$('budtype').addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; S.budType = c.dataset.t; render(); });
+$('htype').addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; if (c.dataset.t) S.hType = c.dataset.t; else S.hWho = S.hWho === c.dataset.w ? null : c.dataset.w; render(); });
+$('hsearch').addEventListener('input', e => { S.q = e.target.value; render(); });
+document.addEventListener('click', e => { const r = e.target.closest('.tx'); if (r) openSheet(allTx().find(t => t.id === r.dataset.id)); });
+
+/* ---------- add / edit sheet ---------- */
+const kpKeys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0', '⌫'];
+$('kp').innerHTML = kpKeys.map(k => '<button data-k="' + k + '" aria-label="' + (k === '⌫' ? 'Delete' : k) + '">' + k + '</button>').join('');
+const recentCats = type => { const c = {}; allTx().filter(t => t.type === type).forEach(t => c[t.cat] = Math.max(c[t.cat] || 0, t.at || 0)); return c; };
+function drawSheet() {
+  const D = S.draft;
+  document.querySelectorAll('#ttype button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.t === D.type)));
+  $('amtv').textContent = D.amt ? (+D.amt).toLocaleString('en-KE') : '0';
+  $('flow').hidden = D.type !== 'Savings';
+  document.querySelectorAll('#flow .chip').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.s === D.sign)));
+  const rc = recentCats(D.type);
+  const list = (APP.cats[D.type] || []).slice().sort((a, b) => (rc[b] || 0) - (rc[a] || 0));
+  if (D.cat && !list.includes(D.cat)) list.unshift(D.cat);
+  $('cats').innerHTML = list.map(c => '<button class="chip" data-c="' + esc(c) + '" aria-pressed="' + (c === D.cat) + '">' + esc(c) + '</button>').join('');
+  $('fdate').value = D.d; $('fnote').value = D.note;
+  if (document.activeElement !== $('fstory')) $('fstory').value = D.story || '';
+  if (D.story) $('storybox').hidden = false;
+  $('storybtn').hidden = !$('storybox').hidden;
+  $('savebtn').disabled = !(+D.amt > 0 && D.cat && D.d);
+  $('savebtn').textContent = S.editId ? 'Save changes' : D.type === 'Savings' ? (D.sign < 0 ? 'Log withdrawal' : 'Stash it') : D.type === 'Income' ? 'Cash in' : 'Log it';
+  const t = S.editId && allTx().find(x => x.id === S.editId);
+  $('delbtn').hidden = !(t && (t.by === S.who || S.owner));
+}
+function openSheet(t) {
+  if (t) {
+    if (t.by !== S.who && !S.owner) { toast(PEOPLE[t.by]?.name + ' logged this one'); return; }
+    S.editId = t.id; S.draft = { type: t.type, amt: String(Math.abs(t.amt)), cat: t.cat, d: t.d, note: t.note || '', story: t.story || '', sign: t.amt < 0 ? -1 : 1 };
+  } else if (!S.editId && !S.draft.amt) { S.draft.d = S.draft.d || todayStr(); }
+  $('scrim').hidden = false; $('sheet').hidden = false;
+  requestAnimationFrame(() => { $('scrim').classList.add('on'); $('sheet').classList.add('on'); });
+  drawSheet(); snap();
+}
+function closeSheet() {
+  try { dict && dict.active() && dict.stop(); } catch (e) {}
+  $('storybox').hidden = true;
+  $('scrim').classList.remove('on'); $('sheet').classList.remove('on');
+  setTimeout(() => { $('scrim').hidden = true; $('sheet').hidden = true; }, 260);
+  if (S.editId) { S.editId = null; S.draft = { type: 'Expenses', amt: '', cat: '', d: todayStr(), note: '', story: '', sign: 1 }; }
+  snap();
+}
+$('addbtn').onclick = () => { if (S.editId) { S.editId = null; S.draft = { type: 'Expenses', amt: '', cat: '', d: todayStr(), note: '', story: '', sign: 1 }; } openSheet(); };
+$('scrim').onclick = closeSheet; $('cancel').onclick = closeSheet;
+$('ttype').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (S.draft.type !== b.dataset.t) { S.draft.type = b.dataset.t; S.draft.cat = ''; S.draft.sign = 1; } drawSheet(); snap(); });
+$('flow').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; S.draft.sign = +b.dataset.s; drawSheet(); snap(); });
+$('cats').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; S.draft.cat = b.dataset.c; drawSheet(); snap(); });
+$('fdate').addEventListener('change', e => { S.draft.d = e.target.value; drawSheet(); snap(); });
+$('fnote').addEventListener('input', e => { S.draft.note = e.target.value; $('savebtn').disabled = !(+S.draft.amt > 0 && S.draft.cat && S.draft.d); snap(); });
+$('storybtn').onclick = () => { $('storybox').hidden = false; $('storybtn').hidden = true; $('fstory').focus(); };
+$('fstory').addEventListener('input', e => { S.draft.story = e.target.value; snap(); });
+$('mic').onclick = () => {
+  if (!dict) return;
+  if (dict.active()) { dict.stop().catch(() => {}); return; }
+  dict.start().catch(err => { $('miclive').textContent = err && err.code === 'not_granted' ? 'Microphone not allowed. You can type instead.' : 'Dictation is not available right now. Type instead.'; });
+};
+$('kp').addEventListener('click', e => {
+  const k = e.target.closest('button')?.dataset.k; if (!k) return;
+  let a = S.draft.amt;
+  if (k === '⌫') a = a.slice(0, -1); else if (a.length < 9) a = (a + k).replace(/^0+/, '');
+  S.draft.amt = a; $('amt').classList.remove('pop'); void $('amt').offsetWidth; $('amt').classList.add('pop'); drawSheet(); snap();
+});
+$('savebtn').onclick = async () => {
+  if (!db && S.editId) { toast('Not connected'); return; }
+  const D = S.draft, amt = +D.amt * (D.type === 'Savings' ? D.sign : 1);
+  $('savebtn').disabled = true;
+  try {
+    if (S.editId) {
+      const old = allTx().find(t => t.id === S.editId);
+      if (old && old.pending) { const o = outbox.find(x => x.id === old.id); if (o) { o.data = { ...o.data, d: D.d, type: D.type, cat: D.cat, amt, note: D.note.trim(), story: (D.story || '').trim() }; saveOutbox(); render(); } toast('Updated on this phone, will sync'); S.editId = null; S.draft = { type: D.type, amt: '', cat: '', d: todayStr(), note: '', story: '', sign: 1 }; closeSheet(); return; }
+      if (!navigator.onLine) { toast('You are offline. Edit this entry again when you are back online.'); $('savebtn').disabled = false; return; }
+      await db.doc('tx/' + S.editId).set({ d: D.d, type: D.type, cat: D.cat, amt, note: D.note.trim(), story: (D.story || '').trim(), by: old?.by || S.who, at: old?.at || Date.now(), editedAt: Date.now(), editedBy: S.who });
+      toast('Updated');
+    } else {
+      const data = { d: D.d, type: D.type, cat: D.cat, amt, note: D.note.trim(), story: (D.story || '').trim(), by: S.who, at: Date.now() };
+      const id = db ? db.collection('tx').doc().id : 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      outbox.push({ id, data }); saveOutbox(); render();
+      flushOutbox();
+      burst(D.type); toast(D.type === 'Savings' ? (amt < 0 ? 'Withdrawal logged' : 'Stashed. Nice one!') : D.type === 'Income' ? 'Money in!' : 'Logged');
+    }
+    S.editId = null; S.draft = { type: D.type, amt: '', cat: '', d: todayStr(), note: '', story: '', sign: 1 };
+    closeSheet();
+  } catch (err) {
+    $('savebtn').disabled = false;
+    toast(err?.code === 'quota_exceeded' ? 'Storage is full. Ask Henry to clear old entries.' : 'Could not save. Check your connection.');
+  }
+};
+$('delbtn').onclick = () => {
+  const t = allTx().find(x => x.id === S.editId); if (!t) return;
+  dialog('<h3>Delete this entry?</h3><p>' + esc(t.cat) + ' · KES ' + fmt(t.amt) + ' on ' + esc(t.d) + '. This cannot be undone.</p><div class="btns"><button class="btn red" id="d-y">Delete</button><button class="btn ghost" id="d-n">Keep it</button></div>', close => {
+    $('d-n').onclick = close;
+    $('d-y').onclick = async () => {
+      if (t.pending) { outbox = outbox.filter(x => x.id !== t.id); saveOutbox(); render(); close(); closeSheet(); toast('Deleted'); return; }
+      if (!navigator.onLine) { toast('You are offline. Delete it when you are back online.'); close(); return; }
+      await db.doc('tx/' + t.id).delete(); close(); closeSheet(); toast('Deleted');
+    };
+  });
+};
+
+/* ---------- PIN & recovery ---------- */
+$('chpin').onclick = () => dialog('<h3>Change your PIN</h3><p>Four digits. You will need it every time you open Kibubu.</p><input id="p-old" type="password" inputmode="numeric" maxlength="4" placeholder="Current PIN" autocomplete="off"><input id="p-new" type="password" inputmode="numeric" maxlength="4" placeholder="New PIN" autocomplete="off"><input id="p-new2" type="password" inputmode="numeric" maxlength="4" placeholder="New PIN again" autocomplete="off"><div class="err" id="p-e"></div><div class="btns"><button class="btn red" id="p-go">Save PIN</button><button class="btn ghost" id="p-x">Cancel</button></div>', close => {
+  $('p-x').onclick = close;
+  $('p-go').onclick = async () => {
+    const o = $('p-old').value, n = $('p-new').value, n2 = $('p-new2').value;
+    if (!(await checkPin(S.who, o))) { $('p-e').textContent = 'Current PIN is wrong.'; return; }
+    if (!/^\d{4}$/.test(n)) { $('p-e').textContent = 'The new PIN must be exactly 4 digits.'; return; }
+    if (n !== n2) { $('p-e').textContent = 'The new PINs do not match.'; return; }
+    const s = salt(), cur = { ...(S.prof[S.who] || {}) };
+    cur.s = s; cur.h = await sha(s + ':' + n); cur.at = Date.now();
+    await db.doc('profiles/' + S.who).set(cur); close(); toast('PIN changed'); render();
+  };
+});
+$('recq').onclick = () => dialog('<h3>Recovery question</h3><p>If you forget your PIN, answering this resets it to 2027. Pick something only you know.</p><input id="r-q" type="text" maxlength="80" placeholder="e.g. Name of my first school" autocomplete="off" value="' + esc(S.prof[S.who]?.q || '') + '"><input id="r-a" type="text" maxlength="60" placeholder="Answer" autocomplete="off"><div class="err" id="r-e"></div><div class="btns"><button class="btn red" id="r-go">Save</button><button class="btn ghost" id="r-x">Cancel</button></div>', close => {
+  $('r-x').onclick = close;
+  $('r-go').onclick = async () => {
+    const q = $('r-q').value.trim(), a = $('r-a').value.trim().toLowerCase();
+    if (q.length < 4 || a.length < 2) { $('r-e').textContent = 'Write a question and an answer.'; return; }
+    const cur = { ...(S.prof[S.who] || {}) }, s = salt();
+    cur.q = q; cur.as = s; cur.ah = await sha(s + ':' + a); cur.at = Date.now();
+    await db.doc('profiles/' + S.who).set(cur); close(); toast('Recovery question saved'); render();
+  };
+});
+$('lockbtn').onclick = lockApp;
+document.querySelectorAll('[data-reset]').forEach(b => b.onclick = () => {
+  const w = b.dataset.reset;
+  dialog('<h3>Reset ' + esc(PEOPLE[w].name) + '\'s PIN?</h3><p>It goes back to 2027. Their recovery question stays.</p><div class="btns"><button class="btn red" id="x-y">Reset</button><button class="btn ghost" id="x-n">Cancel</button></div>', close => {
+    $('x-n').onclick = close;
+    $('x-y').onclick = async () => { await resetPin(w); close(); $('devmsg').textContent = PEOPLE[w].name + "'s PIN is now 2027."; };
+  });
+});
+
+/* ---------- Excel download ---------- */
+function entriesForExcel() { const since = S.cfg.templateAsset ? (S.cfg.templateAt || 0) : 0; return allTx().filter(t => (t.at || 0) > since && t.d && t.cat && t.type); }
+async function fetchJson(url, onPct) {
+  const r = await fetch(url); if (!r.ok) throw new Error('Could not load the workbook template (' + r.status + ').');
+  const total = +r.headers.get('Content-Length') || 0, reader = r.body.getReader(), chunks = []; let got = 0;
+  for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); got += value.length; onPct(total ? got / total : Math.min(.9, got / 3400000)); }
+  return JSON.parse(new TextDecoder().decode(await new Blob(chunks).arrayBuffer()));
+}
+$('dlbtn').onclick = async () => {
+  if (!window.JSZip || !window.KibubuXlsx) { $('dlmsg').textContent = 'The Excel builder did not load. Check your connection and reopen Kibubu.'; return; }
+  const bar = $('dlbar'); $('dlprog').hidden = false; bar.style.width = '4%'; $('dlbtn').disabled = true; $('dlmsg').textContent = 'Loading the workbook…';
+  try {
+    const url = S.cfg.templateAsset ? '_blob/' + S.cfg.templateAsset : 'workbook.json';
+    const tpl = await fetchJson(url, p => bar.style.width = (4 + p * 60) + '%');
+    $('dlmsg').textContent = 'Adding your entries…'; bar.style.width = '70%';
+    const list = entriesForExcel().map(t => ({ d: t.d, type: t.type, cat: t.cat, amt: t.amt, note: [t.note, t.story].filter(Boolean).join(' — ') + (t.note || t.story ? ' · ' : '') + (PEOPLE[t.by]?.name || ''), at: t.at }));
+    const res = await KibubuXlsx.buildWorkbook(JSZip, tpl, list);
+    bar.style.width = '100%';
+    const name = 'CONSOLIDATED FAMILY BUDGET WORKBOOK ' + todayStr() + '.xlsx';
+    $('dlmsg').textContent = 'Ready. Confirm the download.';
+    await dlc.save({ filename: name, data: new Blob([res.bytes]) });
+    $('dlmsg').textContent = 'Saved ' + name + ' with ' + res.rows + ' Kibubu ' + (res.rows === 1 ? 'entry' : 'entries') + ' in Budget Tracking (rows ' + res.firstRow + '–' + res.lastRow + ').';
+    burst('Income');
+  } catch (err) {
+    const c = err && err.code;
+    $('dlmsg').textContent = c === 'declined' ? 'Download cancelled.' : c === 'rate_limited' ? 'A download prompt is already open. Try again in a moment.' : (err && err.message) || 'Something went wrong building the workbook.';
+  } finally { $('dlbtn').disabled = false; setTimeout(() => $('dlprog').hidden = true, 1200); }
+};
+
+/* ---------- developer: template upload, revert, CSV ---------- */
+$('upl').addEventListener('change', e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  dialog('<h3>Use this workbook?</h3><p><b>' + esc(f.name) + '</b> becomes the workbook Kibubu fills in. Entries logged before now will not be added again, so only upload a workbook that already has them, such as one you downloaded from Kibubu and then edited in Excel.</p><div class="btns"><button class="btn red" id="u-y">Upload</button><button class="btn ghost" id="u-n">Cancel</button></div>', close => {
+    $('u-n').onclick = close;
+    $('u-y').onclick = async () => {
+      close(); $('devmsg').textContent = 'Reading ' + f.name + '…';
+      try {
+        const tpl = await KibubuXlsx.templateFromXlsx(JSZip, await f.arrayBuffer(), f.name);
+        $('devmsg').textContent = 'Uploading…';
+        const up = await assets.upload(new Blob([JSON.stringify(tpl)], { type: 'application/json' }), { type: 'application/json' });
+        await db.doc('config/app').set({ templateAsset: up.id, templateAt: Date.now(), templateName: f.name, by: S.who });
+        $('devmsg').textContent = 'Done. Downloads now use ' + f.name + '.';
+      } catch (err) { $('devmsg').textContent = (err && err.message) || 'Upload failed.'; }
+    };
+  });
+});
+$('revert').onclick = async () => { await db.doc('config/app').set({ templateAsset: null, templateAt: 0, templateName: null, by: S.who }); $('devmsg').textContent = 'Back to the built-in v10 workbook.'; };
+$('csv').onclick = async () => {
+  if (!dlc) { $('devmsg').textContent = 'Downloads are not available in this view.'; return; }
+  const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const rows = [['Date', 'Type', 'Category', 'Amount', 'Details', 'Narration', 'Logged by'], ...allTx().slice().sort((a, b) => a.d.localeCompare(b.d) || a.at - b.at).map(t => [t.d, t.type, t.cat, t.amt, t.note, t.story, PEOPLE[t.by]?.name])];
+  try { await dlc.save({ filename: 'Kibubu entries ' + todayStr() + '.csv', data: rows.map(r => r.map(q).join(',')).join('\r\n') }); $('devmsg').textContent = 'CSV saved.'; }
+  catch (err) { $('devmsg').textContent = err?.code === 'declined' ? 'Cancelled.' : 'Could not save the CSV.'; }
+};
+
+/* ---------- confetti ---------- */
+function burst(type) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const cv = $('fx'), cx = cv.getContext('2d'); cv.width = innerWidth * devicePixelRatio; cv.height = innerHeight * devicePixelRatio; cx.scale(devicePixelRatio, devicePixelRatio);
+  const cols = type === 'Expenses' ? ['#111111', '#ff4a1c', '#ffffff'] : ['#ff4a1c', '#ffb199', '#111111'];
+  const P = Array.from({ length: 70 }, () => ({ x: innerWidth / 2, y: innerHeight - 120, vx: (Math.random() - .5) * 12, vy: -Math.random() * 14 - 6, r: Math.random() * 6 + 3, c: cols[Math.random() * 3 | 0], s: Math.random() < .5 }));
+  let f = 0;
+  (function tick() { cx.clearRect(0, 0, innerWidth, innerHeight); P.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += .45; cx.fillStyle = p.c; if (p.s) { cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, 7); cx.fill(); } else cx.fillRect(p.x, p.y, p.r * 1.6, p.r); }); if (++f < 70) requestAnimationFrame(tick); else cx.clearRect(0, 0, innerWidth, innerHeight); })();
+}
+
+/* ---------- keep the draft across page updates (no PINs) ---------- */
+function snap() { try { window.claude?.hot?.snapshot(() => ({ tab: S.tab, month: S.month, svPer: S.svPer, draft: S.draft, sheet: !$('sheet').hidden && !S.editId })); } catch (e) {} }
+function restore(d) { if (!d) return; if (d.month) S.month = d.month; if (d.svPer) S.svPer = d.svPer; if (d.draft) S.draft = { ...S.draft, ...d.draft }; restore.pending = d; }
+try { window.claude?.hot?.ready ? window.claude.hot.ready(restore) : restore(window.claude?.hot?.data); } catch (e) {}
+const _unlock = unlock;
+unlock = function (w, isDef) { _unlock(w, isDef); const d = restore.pending; if (d) { restore.pending = null; if (d.tab && d.tab !== 'home') go(d.tab); if (d.sheet) openSheet(); } };
+
+/* ---------- export for Markdown ---------- */
+addEventListener('claude:export', e => { if (!S.who) return; e.detail.setRows('#hist', allTx().map(t => ({ Date: t.d, Type: t.type, Category: t.cat, Amount: String(t.amt), Details: t.note || '', Narration: t.story || '', 'Logged by': PEOPLE[t.by]?.name || '' }))); });
+
+/* ---------- family sync card ---------- */
+function drawCloud() {
+  if (!window.KibubuGo) return;
+  const c = KibubuGo.Cloud.state(), when = c.last ? new Date(c.last).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : null;
+  let t = !c.configured ? 'Not set up yet. Paste the sync address and family code from the setup guide. Entries are safe on this phone meanwhile.'
+    : (c.pending ? c.pending + (c.pending === 1 ? ' change' : ' changes') + ' waiting. ' : 'Both phones are in sync. ') + (when ? 'Last sync ' + when + '.' : '');
+  if (c.err) t += ' ' + c.err;
+  if (!c.online) t += ' You are offline.';
+  $('odstate').textContent = t;
+  if (document.activeElement !== $('odurl')) $('odurl').value = c.url;
+  if (document.activeElement !== $('odcode')) $('odcode').value = c.code;
+  $('odsync').disabled = c.busy || !c.configured; $('odsync').textContent = c.busy ? 'Syncing…' : 'Sync now';
+  $('odopen').hidden = !c.sheet;
+}
+$('odsave').onclick = () => {
+  const u = $('odurl').value.trim(), k = $('odcode').value.trim();
+  if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(u)) { $('odmsg').textContent = 'The sync address should start with https://script.google.com/'; return; }
+  if (!k) { $('odmsg').textContent = 'Type the family code.'; return; }
+  KibubuGo.Cloud.setup(u, k); $('odmsg').textContent = navigator.onLine ? 'Saved. Syncing…' : 'Saved. It syncs when you are online.';
+};
+$('odsync').onclick = () => { $('odmsg').textContent = ''; KibubuGo.Cloud.sync(); };
+$('odopen').onclick = () => { const u = KibubuGo.Cloud.state().sheet; if (u) window.open(u, '_blank'); };
+
+/* ---------- start: everything lives on this phone ---------- */
+(async () => {
+  const G = window.KibubuGo;
+  if (!G) { lockMsg('Kibubu did not load properly. Close and reopen it.'); return; }
+  db = G.LocalDB; dlc = G.Downloads; dict = G.Dictation(); user = null; assets = G.Assets;
+  if (dict) {
+    $('mic').hidden = false;
+    dict.onPartial(({ text }) => { $('miclive').textContent = text ? 'Hearing: ' + text : ''; });
+    dict.onFinal(({ text }) => { const f = $('fstory'); let v = f.value + text; if (!f.value) v = v.replace(/^\s+/, ''); f.value = v; S.draft.story = v; $('miclive').textContent = ''; snap(); });
+    dict.onState(({ state, reason }) => { $('mic').classList.toggle('on', state !== 'idle'); if (state === 'idle' && reason === 'not_granted') $('miclive').textContent = 'Microphone not allowed. You can type instead.'; });
+  }
+  db.collection('profiles').onSnapshot(s => {
+    S.prof = {}; s.docs.forEach(d => S.prof[d.id] = { ...d.data() });
+    if (!S.profLoaded) { S.profLoaded = true; lockMsg(pick ? 'Hi ' + PEOPLE[pick].name + ', enter your PIN' : 'Choose your name, then enter your PIN'); }
+    render();
+  });
+  db.collection('tx').onSnapshot(s => {
+    S.txs = s.docs.map(d => ({ id: d.id, ...d.data() })).filter(t => t.d && t.type);
+    const have = new Set(S.txs.map(t => t.id)); const before = outbox.length; outbox = outbox.filter(o => !have.has(o.id)); if (outbox.length !== before) saveOutbox();
+    drawSync(); render(); if (!$('sheet').hidden) drawSheet();
+  });
+  db.doc('config/app').onSnapshot(s => { S.cfg = s.exists ? { ...s.data() } : {}; render(); });
+  flushOutbox();
+  G.Cloud.on(() => { drawSync(); if (S.tab === 'me') drawCloud(); });
+  G.Cloud.onSynced = r => toast(r.pulled && !r.sent ? 'Updated from the other phone' : 'Synced with the family sheet');
+  G.Updates.onReady = () => { $('updbar').hidden = updLater; };
+  G.Updates.init();
+  drawSync(); drawCloud();
+  G.Cloud.soon(400);
+})();
+}
+</script>
+</body>
+</html>

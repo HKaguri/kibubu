@@ -1,0 +1,54 @@
+# Kibubu: free offline app for Henry and Essie
+
+Every tool here is free and needs no card:
+- **a Google account**, for the family Google Sheet that both phones sync through;
+- **GitHub Pages**, where the app lives;
+- **PWABuilder**, which turns the app into an APK.
+
+Kibubu works with no internet. Entries are saved on the phone. When the phone is online, they sync to the family Google Sheet, so each phone gets the other's entries. **Me › Download workbook** then gives you the full consolidated Excel workbook (v10) with every entry from both phones in Budget Tracking, with Balance and Effective Date filled in.
+
+## 1. Family Google Sheet and sync script (10 minutes)
+1. On a computer, open https://sheets.google.com with your Google account and create a blank sheet called **Kibubu Sync**.
+2. Go to **Extensions → Apps Script**. Delete what is there, paste in everything from **Code.gs** (in this folder), and click **Save**.
+3. Choose **setup** in the function list at the top and click **Run**. Google asks for permission: click **Review permissions**, pick your account, then **Advanced → Go to (project) → Allow**. You'll see this screen because you wrote the script yourself.
+4. Open the **Execution log**. It shows your **family code** (6 digits). Write it down.
+5. Click **Deploy → New deployment → Select type: Web app**.
+   - Execute as: **Me**
+   - Who has access: **Anyone**
+   - Click **Deploy** and copy the **Web app URL**. It starts with `https://script.google.com/macros/s/`.
+
+The family code stops strangers from writing to your sheet. Share the code and the URL only with Essie.
+
+## 2. Put Kibubu on GitHub Pages (10 minutes)
+1. On GitHub (HKaguri), create a new **public** repository called `kibubu`.
+2. Click **Add file → Upload files** and drag in every file from this folder. Commit.
+3. Optional: edit `config.js` and paste the Web app URL there, so you only need to type the family code on each phone.
+4. Go to **Settings → Pages**. Set Source to **Deploy from a branch**, branch `main`, folder `/ (root)`, and Save.
+5. After a minute or two, https://hkaguri.github.io/kibubu/ opens the app.
+
+## 3. Get the APK (5 minutes)
+1. Go to https://www.pwabuilder.com, enter `https://hkaguri.github.io/kibubu/` and click **Start**.
+2. Choose **Package for stores → Android → Generate package**. Download the zip.
+3. The zip contains an `.apk`. Send it to both phones and open it. Allow **install unknown apps** when Android asks.
+4. Keep that zip safe. It contains the signing key, and future versions must be signed with the same key.
+
+If you'd rather not use an APK, open the link in Chrome on the phone and tap **⋮ → Add to Home screen / Install app**. It works the same way.
+
+## 4. First use on each phone
+1. Open Kibubu, choose your name and enter PIN **2027**. Change your PIN in **Me** straight away.
+2. Go to **Me → Family sync**. Paste the Web app URL, type the family code, and tap **Save and sync**.
+3. PINs are stored on each phone. Set your PIN on both phones, for both names.
+
+## How it works day to day
+- **No internet:** entries are saved on the phone, and the home screen shows how many are waiting.
+- **Back online:** Kibubu syncs within seconds. It also syncs every minute while open and whenever you open it.
+- **Edits and deletes** reach the other phone.
+- **The Google Sheet** shows every entry. You can fix an amount, category, date, note or narration there and both phones pick it up. Leave the hidden columns (ID and the times) alone.
+- **The Excel workbook:** Me → **Download workbook** builds v10 with every entry from both phones added to Budget Tracking. Save it to your laptop or OneDrive as usual.
+- **Workbook updates:** if you change the workbook later (for example Planning), Henry can use **Me → Developer tools → Upload updated workbook**. Downloads then use your new version and add only entries logged after the upload.
+
+## Updating the app later
+Change the files on GitHub and raise `VERSION` in `sw.js` (for example `kibubu-6.1`). Phones show **"A new revamped Kibubu is here"** and update when you tap it. You only need a new APK if the name or icon changes.
+
+## Free limits
+Google Apps Script's free limits are far above what two people logging spending will use. GitHub Pages and PWABuilder are free.

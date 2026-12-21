@@ -1,0 +1,187 @@
+/* Kibubu: on-phone storage and free sync through a family Google Sheet (Google Apps Script).
+   Entries are saved on the phone first and sent when online. Every entry has its own ID,
+   so nothing is added twice; edits and deletes reach the other phone, and so do changes made in the sheet. */
+(function () {
+  'use strict';
+  const CFG = window.KIBUBU_CONFIG || {};
+  const LS = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  };
+
+  /* ---------------- local database: same calls the app already uses ---------------- */
+  const subs = {};   // collection -> [fn]
+  const docSubs = {}; // path -> [fn]
+  const coll = name => LS.get('kdb:' + name, {});
+  function emit(name) {
+    const all = coll(name);
+    (subs[name] || []).forEach(fn => { try { fn(snapOf(all)); } catch (e) { console.error(e); } });
+    Object.keys(docSubs).forEach(p => { if (p.startsWith(name + '/')) { const id = p.slice(name.length + 1); (docSubs[p] || []).forEach(fn => { try { fn(docSnap(id, all[id])); } catch (e) { console.error(e); } }); } });
+  }
+  const snapOf = all => ({ docs: Object.keys(all).map(id => ({ id, data: () => ({ ...all[id] }) })), metadata: { fromCache: false } });
+  const docSnap = (id, v) => ({ id, exists: v !== undefined, data: () => (v === undefined ? undefined : { ...v }) });
+  const newId = () => Date.now().toString(36) + Array.from(crypto.getRandomValues(new Uint8Array(8))).map(b => (b % 36).toString(36)).join('');
+  const split = path => { const i = path.indexOf('/'); return [path.slice(0, i), path.slice(i + 1)]; };
+  const LocalDB = {
+    collection(name) {
+      return {
+        onSnapshot(fn) { (subs[name] = subs[name] || []).push(fn); setTimeout(() => fn(snapOf(coll(name))), 0); return () => { subs[name] = subs[name].filter(f => f !== fn); }; },
+        doc() { return { id: newId() }; }
+      };
+    },
+    doc(path) {
+      const [name, id] = split(path);
+      return {
+        async set(v, opts) { const all = coll(name); all[id] = JSON.parse(JSON.stringify(v)); LS.set('kdb:' + name, all); emit(name); if (name === 'tx' && !(opts && opts.fromCloud)) Cloud.soon(); },
+        async delete(opts) { const all = coll(name); delete all[id]; LS.set('kdb:' + name, all); emit(name); if (name === 'tx' && !(opts && opts.fromCloud)) Cloud.soon(); },
+        onSnapshot(fn) { (docSubs[path] = docSubs[path] || []).push(fn); setTimeout(() => fn(docSnap(id, coll(name)[id])), 0); return () => {}; }
+      };
+    },
+    all: name => coll(name)
+  };
+  addEventListener('storage', e => { if (e.key && e.key.startsWith('kdb:')) emit(e.key.slice(4)); });
+
+  /* ---------------- downloads ---------------- */
+  const Downloads = {
+    async save({ filename, data }) {
+      const blob = data instanceof Blob ? data : new Blob([data], { type: 'text/csv' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename;
+      document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+    }
+  };
+
+  /* ---------------- dictation (phone's own speech recognition) ---------------- */
+  function Dictation() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;
+    let rec = null, on = false; const h = { p() {}, f() {}, s() {} };
+    return {
+      active: () => on, onPartial: f => h.p = f, onFinal: f => h.f = f, onState: f => h.s = f,
+      start() {
+        return new Promise((res, rej) => {
+          rec = new SR(); rec.lang = 'en-KE'; rec.interimResults = true; rec.continuous = false;
+          rec.onstart = () => { on = true; h.s({ state: 'listening' }); res(); };
+          rec.onresult = e => { let fin = '', par = ''; for (let i = e.resultIndex; i < e.results.length; i++) { const r = e.results[i]; if (r.isFinal) fin += r[0].transcript; else par += r[0].transcript; } if (par) h.p({ text: par }); if (fin) h.f({ text: ' ' + fin.trim() }); };
+          rec.onerror = ev => { on = false; h.s({ state: 'idle', reason: ev.error === 'not-allowed' ? 'not_granted' : 'error' }); rej({ code: ev.error === 'not-allowed' ? 'not_granted' : 'error' }); };
+          rec.onend = () => { on = false; h.p({ text: '' }); h.s({ state: 'idle' }); };
+          try { rec.start(); } catch (e) { rej(e); }
+        });
+      },
+      stop() { try { rec && rec.stop(); } catch (e) {} on = false; return Promise.resolve(); }
+    };
+  }
+
+  /* ---------------- template storage on this phone (developer upload) ---------------- */
+  const Assets = {
+    async upload(blob) { const id = 'tpl' + Date.now().toString(36); const c = await caches.open('kibubu-user'); await c.put(new Request('_blob/' + id), new Response(blob, { headers: { 'Content-Type': 'application/json' } })); return { id }; }
+  };
+
+  /* ---------------- sync with the family Google Sheet (free) ---------------- */
+  const NAMES = { henry: 'Henry', essie: 'Essie' };
+  const compose = t => { const body = [t.note, t.story].filter(Boolean).join(' — '); const who = NAMES[t.by] || ''; return body + (body && who ? ' · ' : '') + who; };
+  const sigL = t => JSON.stringify([t.d, t.type, t.cat, Math.round(+t.amt * 100) / 100, t.note || '', t.story || '', t.by || '']);
+  const st = LS.get('kibubu-cloud', {}); st.synced = st.synced || {};
+  if (!st.url && CFG.syncUrl && !/PASTE/i.test(CFG.syncUrl)) st.url = CFG.syncUrl;
+  const saveSt = () => LS.set('kibubu-cloud', st);
+  let busy = false, again = false, timer = null; const listeners = [];
+  const notify = () => listeners.forEach(f => { try { f(); } catch (e) {} });
+
+  async function call(body) {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 30000);
+    let r;
+    try { r = await fetch(st.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), redirect: 'follow', signal: ctl.signal }); }
+    catch (e) { throw { code: 'net' }; } finally { clearTimeout(t); }
+    const j = await r.json().catch(() => null);
+    if (!j) throw { code: 'bad', msg: 'The sync address did not answer like Kibubu sync. Check the address in Me.' };
+    if (!j.ok) throw { code: j.error === 'key' ? 'key' : 'bad', msg: j.error === 'key' ? 'The family code is wrong. Check it in Me.' : (j.error || 'Sync failed.') };
+    return j;
+  }
+
+  async function syncOnce() {
+    const local = LocalDB.all('tx'), changes = [], sent = {};
+    for (const id of Object.keys(local)) {
+      const t = local[id], sg = sigL(t);
+      if (st.synced[id] !== sg) { changes.push({ id, d: t.d, type: t.type, cat: t.cat, amt: +t.amt, note: t.note || '', story: t.story || '', by: t.by || '', byName: NAMES[t.by] || '', details: compose(t), at: t.at || 0 }); sent[id] = sg; }
+    }
+    for (const id of Object.keys(st.synced)) if (!local[id]) changes.push({ id, del: true });
+    const res = await call({ key: st.code, changes });
+    st.sheet = res.sheetUrl || st.sheet;
+    const server = new Map((res.entries || []).map(e => [String(e.id), e]));
+    const now = LocalDB.all('tx'); let pulled = 0;
+    for (const [id, e] of server) {
+      const L = now[id];
+      if (L && sigL(L) !== (sent[id] || st.synced[id])) continue;               // changed on this phone while syncing: keep for next round
+      const t = { d: e.d, type: e.type, cat: e.cat, amt: +e.amt, note: e.note || '', story: e.story || '', by: e.by || '', at: +e.at || 0 };
+      if (L) { const keep = { ...L, ...t }; if (sigL(keep) !== sigL(L)) { await LocalDB.doc('tx/' + id).set(keep, { fromCloud: true }); pulled++; } }
+      else { await LocalDB.doc('tx/' + id).set(t, { fromCloud: true }); pulled++; }
+      st.synced[id] = sigL(t);
+    }
+    for (const id of Object.keys(now)) {
+      if (server.has(id)) continue;
+      if (st.synced[id] !== undefined && sigL(now[id]) === st.synced[id]) { await LocalDB.doc('tx/' + id).delete({ fromCloud: true }); pulled++; }   // deleted on the other phone or in the sheet
+    }
+    for (const id of Object.keys(st.synced)) if (!server.has(id)) delete st.synced[id];
+    saveSt();
+    return { sent: changes.length, pulled };
+  }
+
+  const Cloud = {
+    on(fn) { listeners.push(fn); },
+    configured: () => !!(st.url && st.code),
+    pending() {
+      const local = LocalDB.all('tx'); let n = 0;
+      for (const id of Object.keys(local)) if (st.synced[id] !== sigL(local[id])) n++;
+      for (const id of Object.keys(st.synced)) if (!local[id]) n++;
+      return n;
+    },
+    state() { return { configured: this.configured(), busy, last: st.last || 0, err: st.err || null, url: st.url || '', code: st.code || '', sheet: st.sheet || '', pending: this.pending(), online: navigator.onLine }; },
+    statusLine() {
+      const s = this.state(), n = s.pending, nn = n + (n === 1 ? ' entry' : ' entries');
+      if (!n && !s.err) return '';
+      if (!s.configured) return nn + ' saved on this phone. Family sync is not set up yet (see Me).';
+      if (!s.online) return nn + ' saved on this phone. They sync when you are back online.';
+      if (s.busy) return 'Syncing ' + nn + '…';
+      if (s.err) return (n ? nn + ' waiting. ' : '') + s.err;
+      return nn + ' waiting to sync…';
+    },
+    setup(url, code) { st.url = (url || '').trim(); st.code = (code || '').trim(); st.err = null; saveSt(); notify(); this.soon(100); },
+    soon(ms) { clearTimeout(timer); timer = setTimeout(() => this.sync(), ms == null ? 1200 : ms); notify(); },
+    async sync() {
+      if (busy) { again = true; return; }
+      if (!this.configured() || !navigator.onLine) { notify(); return; }
+      busy = true; again = false; notify();
+      try {
+        const r = await syncOnce();
+        st.err = null; st.last = Date.now(); saveSt();
+        if ((r.sent || r.pulled) && this.onSynced) this.onSynced(r);
+      } catch (e) {
+        st.err = e.code === 'net' ? null : (e.msg || 'Sync failed. It will try again.'); saveSt();
+        if (e.code === 'net') setTimeout(() => this.sync(), 15000);
+      } finally { busy = false; notify(); if (again) setTimeout(() => this.sync(), 300); }
+    }
+  };
+  addEventListener('online', () => Cloud.soon(300));
+  addEventListener('offline', () => notify());
+  setInterval(() => { if (!document.hidden) Cloud.sync(); }, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) Cloud.soon(500); });
+
+  /* ---------------- app updates (service worker) ---------------- */
+  const Updates = {
+    reg: null, onReady: null,
+    init() {
+      if (!('serviceWorker' in navigator) || window.KIBUBU_NO_SW) return;
+      navigator.serviceWorker.register('sw.js').then(reg => {
+        this.reg = reg;
+        const check = () => { if (reg.waiting && navigator.serviceWorker.controller) this.onReady && this.onReady(); };
+        check();
+        reg.addEventListener('updatefound', () => { const w = reg.installing; w && w.addEventListener('statechange', () => { if (w.state === 'installed') check(); }); });
+        setInterval(() => reg.update().catch(() => {}), 3600e3);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+      }).catch(() => {});
+      let reloading = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => { if (reloading) return; reloading = true; location.reload(); });
+    },
+    apply() { const w = this.reg && this.reg.waiting; if (w) w.postMessage('skip'); else location.reload(); }
+  };
+
+  window.KibubuGo = { LocalDB, Downloads, Dictation, Assets, Cloud, Updates, _test: { compose, st } };
+})();
