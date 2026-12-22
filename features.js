@@ -154,10 +154,10 @@
   let sheetFor = null;
   function drawSheetExtras() {
     const D = S().draft || {}, Dn = () => S().draft || {};
-    $('fx-sheet-top').innerHTML = S().editId ? '' : '<div class="fx-sms"><button id="fx-smsbtn">📩 Paste M-Pesa SMS</button></div>';
+    $('fx-sheet-top').innerHTML = S().editId ? '' : '<div class="fx-sms"><button id="fx-smsbtn" aria-label="Paste an M-Pesa SMS">📩 SMS</button></div>';
     if ($('fx-smsbtn')) $('fx-smsbtn').onclick = () => smsDialog('');
     const has = D.receipt;
-    $('fx-sheet-bottom').innerHTML = '<div class="fx-rc">' + (has ? '<img id="fx-rcimg" src="' + has + '" alt="Receipt photo"><label class="btn ghost" for="fx-rccam" style="cursor:pointer">📷 Retake</label><button id="fx-rcdel">Remove</button>' : '<label class="btn ghost" for="fx-rccam" style="cursor:pointer">📷 Take receipt photo</label><label class="btn ghost" for="fx-rcfile" style="cursor:pointer">🖼 Gallery</label>') + '<input id="fx-rccam" type="file" accept="image/*" capture="environment" hidden><input id="fx-rcfile" type="file" accept="image/*" hidden></div>';
+    $('fx-sheet-bottom').innerHTML = '<div class="fx-rc">' + (has ? '<img id="fx-rcimg" src="' + has + '" alt="Receipt photo"><button id="fx-rcdel" aria-label="Remove receipt">✕</button>' : '<label class="btn ghost" for="fx-rccam" style="cursor:pointer" aria-label="Take receipt photo" title="Take receipt photo">📷</label><label class="btn ghost" for="fx-rcfile" style="cursor:pointer" aria-label="Receipt from gallery" title="Receipt from gallery">🖼</label>') + '<input id="fx-rccam" type="file" accept="image/*" capture="environment" hidden><input id="fx-rcfile" type="file" accept="image/*" hidden></div>';
     const pickIn = async e => { const f = e.target.files[0]; e.target.value = ''; S().picking = 0; if (!f) return; try { Dn().receipt = await shrink(f, 1100, .6); Dn().receiptRemoved = false; } catch (err) { K.toast('Could not read that photo. Try again.'); } drawSheetExtras(); };
     ['fx-rccam', 'fx-rcfile'].forEach(i => { $(i).onclick = () => { S().picking = Date.now(); }; $(i).onchange = pickIn; });
     if ($('fx-rcdel')) $('fx-rcdel').onclick = () => { Dn().receipt = null; Dn().receiptRemoved = true; drawSheetExtras(); };

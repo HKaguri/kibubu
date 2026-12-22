@@ -23,7 +23,7 @@
   /* ---------- styles + UI ---------- */
   const css = document.createElement('style');
   css.textContent = `
-  #aibtn{position:fixed;left:14px;bottom:calc(env(safe-area-inset-bottom) + 92px);z-index:29;width:56px;height:56px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:24px;box-shadow:0 8px 24px rgba(0,0,0,.25);display:grid;place-items:center}
+  #aibtn{border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center}
   #aipanel{position:fixed;inset:0;z-index:55;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
   #aipanel header{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
   #aipanel header b{font:900 26px/1 "Sofia Sans Condensed",sans-serif;flex:1}#aipanel header small{display:block;font-family:inherit;font-size:12px;font-weight:600;line-height:1.3;color:var(--mute);margin-top:4px;letter-spacing:0}
@@ -51,7 +51,7 @@
   .ai-home p{margin:6px 0;font-size:14px}.ai-home button.linkish{min-height:auto;font-size:13px}
   `;
   document.head.appendChild(css);
-  const btn = document.createElement('button'); btn.id = 'aibtn'; btn.setAttribute('aria-label', 'Ask Kibubu'); btn.textContent = '✨'; btn.hidden = true; document.body.appendChild(btn);
+  const btn = document.createElement('button'); btn.id = 'aibtn'; btn.setAttribute('aria-label', 'Ask Kibubu'); btn.textContent = '✨'; btn.hidden = true; (document.getElementById('hidebal') || document.body).insertAdjacentElement('afterend', btn);
   const panel = document.createElement('section'); panel.id = 'aipanel'; panel.hidden = true; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Kibubu assistant');
   panel.innerHTML = '<header><b>Ask Kibubu<small id="aisub">Say or type: "add income from Zeno to Yea account 80000 today, December 2026 salary"</small></b><button id="aiclose">Close</button></header><div id="ailog" aria-live="polite"></div><div id="aisug"></div><div id="aibar"><textarea id="aiin" rows="1" placeholder="Ask or tell Kibubu…" aria-label="Message"></textarea><button id="aimic" aria-label="Speak">🎙</button><button id="aisend" aria-label="Send">➤</button></div>';
   document.body.appendChild(panel);
@@ -375,7 +375,7 @@
     el.innerHTML = '<div class="ai-home"><h3>✨ Kibubu thinks<button class="linkish" id="ai-more">Ask Kibubu</button></h3>' + ins.map(x => '<p>' + md(x) + '</p>').join('') + '</div>';
     $('ai-more').onclick = open;
   }
-  setInterval(() => { btn.hidden = !S().who || !$('sheet').hidden || !panel.hidden || !$('dlg').hidden; if (!S().who && !panel.hidden) close(); }, 500);
+  setInterval(() => { btn.hidden = !S().who; if (!S().who && !panel.hidden) close(); }, 500);
   const oldRender = window.KF && KF.render;
   if (window.KF) KF.render = function () { oldRender && oldRender.apply(this, arguments); try { homeCard(); } catch (e) { console.error(e); } };
   window.KA = { parseCommand, answerBuiltIn, forecast, insights, send, open, close, context };

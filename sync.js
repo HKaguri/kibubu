@@ -80,7 +80,10 @@
   const compose = t => { const body = [t.note, t.story].filter(Boolean).join(' — '); const who = NAMES[t.by] || ''; return body + (body && who ? ' · ' : '') + who; };
   const sigL = t => JSON.stringify([t.d, t.type, t.cat, Math.round(+t.amt * 100) / 100, t.note || '', t.story || '', t.by || '']);
   const st = LS.get('kibubu-cloud', {}); st.synced = st.synced || {}; st.setSynced = st.setSynced || {}; st.why = st.why || {};
-  if (!st.url && CFG.syncUrl && !/PASTE/i.test(CFG.syncUrl)) st.url = CFG.syncUrl;
+  // Built-in connection: config.js is the source of truth, so clearing app data or a new phone needs no setup.
+  if (CFG.syncUrl && /^https:\/\/script\.google/.test(CFG.syncUrl)) st.url = CFG.syncUrl;
+  if (CFG.familyCode && !/PASTE/i.test(CFG.familyCode)) st.code = String(CFG.familyCode);
+  const BUILT_IN = !!(CFG.syncUrl && /^https:\/\/script\.google/.test(CFG.syncUrl));
   const saveSt = () => LS.set('kibubu-cloud', st);
   let busy = false, again = false, timer = null; const listeners = [];
   const notify = () => { listeners.forEach(f => { try { f(); } catch (e) {} }); if (typeof publishPending === 'function') publishPending(); };
@@ -183,7 +186,7 @@
       if (!st.oldScript) n += pendingSettings().length;
       return n;
     },
-    state() { return { oldScript: !!st.oldScript, configured: this.configured(), busy, last: st.last || 0, err: st.err || null, url: st.url || '', code: st.code || '', sheet: st.sheet || '', pending: this.pending(), online: navigator.onLine }; },
+    state() { return { builtIn: BUILT_IN, oldScript: !!st.oldScript, configured: this.configured(), busy, last: st.last || 0, err: st.err || null, url: st.url || '', code: st.code || '', sheet: st.sheet || '', pending: this.pending(), online: navigator.onLine }; },
     statusLine() {
       const s = this.state(), n = s.pending, nn = n + (n === 1 ? ' entry' : ' entries');
       if (!n && !s.err) return '';

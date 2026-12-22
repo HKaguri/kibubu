@@ -54,6 +54,21 @@ Version 8 shares Henry's budget changes and your photos between the phones. To d
 
 A new tab, **Kibubu Settings**, appears in the sheet after the next sync. Leave it as it is.
 
+## Kibubu 19: tidier and sturdier
+- **Settings:** tap your photo (top left). Under your family frame there's a grid of tiles: 🎨 Theme, 🪙 Login screen, 🔊 Sounds, 👆 Fingerprint, 🔑 PIN & recovery, 🙈 Hide balances, 🧭 Plan tools, 📊 Excel workbook, ⏰ Check-ins, 🔒 Lock now, ℹ️ About, 🛠 Developer (Henry only, including Family sync), and 🚪 Log out. Tap a tile to open it, and **‹ Settings** to go back. Tap your photo again to return to where you were.
+- **Hide balances:** tap 👁 at the top to show •••• instead of amounts everywhere. The amount you're typing stays visible. Each person's choice is remembered.
+- **Assistant:** ✨ is now at the top, next to 👁.
+- **Entry screen:** fits on one screen with no scrolling. Categories and accounts swipe sideways, and the receipt 📷 🖼 buttons sit next to the amount. 📝 adds a narration.
+- **Login screen:** fits any phone without scrolling.
+- **Family sync is built in:**
+  1. On GitHub, edit **config.js** once.
+  2. Paste the Apps Script web app address into `syncUrl`.
+  3. Choose what to do with `familyCode`:
+     - leave it empty, and each phone asks for the code once when it's set up (recommended, because config.js is a public file);
+     - or paste the code to make it fully automatic.
+- **Clearing app data or cache:** your entries are safe in the family sheet. Open Kibubu, type your name (and the family code if asked), and every entry, budget, photo, theme and your PIN comes back. Only entries made offline and not yet synced would be lost, so let it sync first. Kibubu also asks Android to keep its storage.
+- **Bottom bar colour:** the strip at the very bottom of the phone is Android's navigation bar, coloured when the APK is built. The app's colour is now neutral black. To change the bar, rebuild the APK on PWABuilder (same signing key) and set **Navigation bar color** to `#111111`.
+
 ## Kibubu 18: the assistant
 Tap **✨** (bottom left) or **Ask Kibubu** on Home. Both of you can use it. Entries are logged as whoever is signed in.
 - **Log by voice or text:** tap 🎙 and speak, or type, for example *"add income from Zeno to Yea account 80000 today and specify it being December 2026 salary"*, *"spent 500 on transport from M-Pesa"*, *"transfer 3000 from M-Pesa to M-Shwari"* or *"paid 2,500 KPLC yesterday from Essie's M-Pesa"*.
