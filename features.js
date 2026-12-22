@@ -50,7 +50,7 @@
   .fx-form textarea{min-height:130px;font-family:inherit}
   .fx-two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .fx-sms{display:flex;gap:8px;margin:2px 0 8px}.fx-sms button{border-radius:999px;padding:8px 14px;font-weight:700;font-size:14px;background:var(--card)}
-  .fx-rc{display:flex;align-items:center;gap:10px;margin:4px 0 10px}.fx-rc button{border-radius:999px;padding:8px 14px;font-weight:700;font-size:14px;background:var(--card)}
+  .fx-rc{display:flex;align-items:center;gap:8px;margin:4px 0 10px;flex-wrap:wrap}.fx-rc .btn{padding:10px 14px;font-size:15px}.fx-rc button{border-radius:999px;padding:8px 14px;font-weight:700;font-size:14px;background:var(--card)}
   .fx-rc img{width:52px;height:52px;object-fit:cover;border-radius:12px;cursor:zoom-in}
   .fx-hf{display:grid;gap:8px;margin:-2px 0 10px}.fx-hf .r{display:flex;gap:8px}.fx-hf select,.fx-hf input{flex:1;min-width:0;height:42px;border-radius:12px;border:0;background:var(--card);color:var(--ink);padding:0 10px;font-size:14px}
   .fx-tr{display:grid;grid-template-columns:1fr auto 84px;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
@@ -157,9 +157,9 @@
     $('fx-sheet-top').innerHTML = S().editId ? '' : '<div class="fx-sms"><button id="fx-smsbtn">📩 Paste M-Pesa SMS</button></div>';
     if ($('fx-smsbtn')) $('fx-smsbtn').onclick = () => smsDialog('');
     const has = D.receipt;
-    $('fx-sheet-bottom').innerHTML = '<div class="fx-rc">' + (has ? '<img id="fx-rcimg" src="' + has + '" alt="Receipt photo"><button id="fx-rcdel">Remove</button>' : '<label class="btn ghost" for="fx-rcfile" style="cursor:pointer">📎 Add receipt photo</label>') + '<input id="fx-rcfile" type="file" accept="image/*" hidden></div>';
-    $('fx-rcfile').onclick = () => { S().picking = Date.now(); };
-    $('fx-rcfile').onchange = async e => { const f = e.target.files[0]; S().picking = 0; if (!f) return; Dn().receipt = await shrink(f, 1100, .6); drawSheetExtras(); };
+    $('fx-sheet-bottom').innerHTML = '<div class="fx-rc">' + (has ? '<img id="fx-rcimg" src="' + has + '" alt="Receipt photo"><label class="btn ghost" for="fx-rccam" style="cursor:pointer">📷 Retake</label><button id="fx-rcdel">Remove</button>' : '<label class="btn ghost" for="fx-rccam" style="cursor:pointer">📷 Take receipt photo</label><label class="btn ghost" for="fx-rcfile" style="cursor:pointer">🖼 Gallery</label>') + '<input id="fx-rccam" type="file" accept="image/*" capture="environment" hidden><input id="fx-rcfile" type="file" accept="image/*" hidden></div>';
+    const pickIn = async e => { const f = e.target.files[0]; e.target.value = ''; S().picking = 0; if (!f) return; try { Dn().receipt = await shrink(f, 1100, .6); Dn().receiptRemoved = false; } catch (err) { K.toast('Could not read that photo. Try again.'); } drawSheetExtras(); };
+    ['fx-rccam', 'fx-rcfile'].forEach(i => { $(i).onclick = () => { S().picking = Date.now(); }; $(i).onchange = pickIn; });
     if ($('fx-rcdel')) $('fx-rcdel').onclick = () => { Dn().receipt = null; Dn().receiptRemoved = true; drawSheetExtras(); };
     if ($('fx-rcimg')) $('fx-rcimg').onclick = () => showReceipt(Dn().receipt);
   }

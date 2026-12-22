@@ -54,6 +54,14 @@ Version 8 shares Henry's budget changes and your photos between the phones. To d
 
 A new tab, **Kibubu Settings**, appears in the sheet after the next sync. Leave it as it is.
 
+## Kibubu 14
+- **Receipt camera:** on the + screen, tap **📷 Take receipt photo** to open the camera straight away, or **🖼 Gallery** to pick an existing photo. **📷 Retake** replaces it. Receipts stay on the phone that took them.
+- **Login screens:** in Me, go to **Login screen** and choose the Kibubu classic or one of 10 looks inspired by Kenyan notes and coins:
+  - Hamsini (KES 50), Mia (KES 100), Mia Mbili (KES 200), Mia Tano (KES 500), Elfu (KES 1,000);
+  - Ishirini (20 bob), Kumi (10 bob), Akiba, Chama, Harambee.
+
+  The choice is saved on each phone, so you and Essie can each have your own. These use the notes' colours and simple shapes. They aren't copies of the banknote designs.
+
 ## Kibubu 13
 - **M-Pesa SMS:** on the + screen, tap **📩 Paste M-Pesa SMS**, or long-press the SMS in Messages and tap **Share → Kibubu** (this needs a rebuilt APK, see below). Kibubu reads the amount, date, who, code and fee, and suggests the category and account. It learns your choices for each shop or person. The M-Pesa fee is logged as Transaction Charges. Pasting the same message twice is blocked.
 - **Transfer:** the fourth type on the + screen. It moves money between accounts without counting as spending, income or saving.

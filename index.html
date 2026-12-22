@@ -32,20 +32,36 @@ button{cursor:pointer;border:0;background:none;padding:0}
 
 <!-- ============ LOCK SCREEN ============ -->
 <style>
-#lock{position:fixed;inset:0;z-index:50;background:#ff4a1c;color:#111;display:flex;flex-direction:column;overflow-x:hidden;overflow-y:auto;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#lock{--lk-bg:#ff4a1c;--lk-ink:#111;--lk-disc:#111;--lk-on:#fff;--lk-sub:#2b0d04;position:fixed;inset:0;z-index:50;background:var(--lk-bg);color:var(--lk-ink);display:flex;flex-direction:column;overflow-x:hidden;overflow-y:auto;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 #lock .mark{font:900 clamp(80px,27vw,170px)/.8 "Sofia Sans Condensed",sans-serif;letter-spacing:-.04em;margin:22px -6px 0 -8px;white-space:nowrap}
 .quote{position:relative;margin:16px 22px 18px;max-width:560px}
-.quote .k{display:inline-block;background:#111;color:#ff4a1c;font-weight:700;font-size:12px;border-radius:999px;padding:3px 11px}
-.quote p{margin:10px 0 4px;font:800 clamp(21px,5.8vw,30px)/1.12 "Sofia Sans Condensed",sans-serif;color:#111}
-.quote em{display:block;font-style:normal;font-weight:600;font-size:15px;color:#2b0d04}
-.quote small{display:block;font-weight:600;color:#5a1a08;font-size:13px;margin-top:6px}
-.quote button{font-weight:700;font-size:13px;color:#111;text-decoration:underline;text-underline-offset:3px;min-height:36px}
+.quote .k{display:inline-block;background:var(--lk-ink,#111);color:var(--lk-bg,#ff4a1c);font-weight:700;font-size:12px;border-radius:999px;padding:3px 11px}
+.quote p{margin:10px 0 4px;font:800 clamp(21px,5.8vw,30px)/1.12 "Sofia Sans Condensed",sans-serif;color:var(--lk-ink,#111)}
+.quote em{display:block;font-style:normal;font-weight:600;font-size:15px;color:var(--lk-sub,#2b0d04)}
+.quote small{display:block;font-weight:600;color:var(--lk-sub,#5a1a08);opacity:.85;font-size:13px;margin-top:6px}
+.quote button{font-weight:700;font-size:13px;color:var(--lk-ink,#111);text-decoration:underline;text-underline-offset:3px;min-height:36px}
 #lock .tag{margin:10px 22px 0;font-weight:600;max-width:30ch}
-#lock .disc{position:absolute;width:120vw;height:120vw;max-width:780px;max-height:780px;border-radius:50%;background:#111;right:-58vw;bottom:-46vw;pointer-events:none}
-#lock .body{position:relative;margin-top:auto;padding:0 22px 26px;display:grid;gap:18px;justify-items:center;color:#fff}
+#lock .disc{position:absolute;width:120vw;height:120vw;max-width:780px;max-height:780px;border-radius:50%;background:var(--lk-disc);right:-58vw;bottom:-46vw;pointer-events:none}
+#lock .lkart{position:absolute;inset:0;pointer-events:none;overflow:hidden;color:var(--lk-ink)}
+#lock .lkart svg{position:absolute;right:-6%;top:15%;width:78%;max-width:440px;opacity:.16}
+#lock .lknum{position:absolute;right:16px;top:calc(env(safe-area-inset-top) + 14px);font:900 15px/1 "Sofia Sans Condensed",sans-serif;letter-spacing:.08em;text-transform:uppercase;background:var(--lk-ink);color:var(--lk-bg);border-radius:999px;padding:6px 12px}
+#lock .lknum:empty{display:none}
+#lock>*:not(.disc):not(.lkart):not(.lknum){position:relative}
+#lock .body{position:relative;margin-top:auto;padding:0 22px 26px;display:grid;gap:18px;justify-items:center;color:var(--lk-on)}
 #people{display:flex;gap:18px}
 .who{display:grid;justify-items:center;gap:6px;color:#111;font-weight:700}
-#lock .body .who{color:#fff}
+#lock .body .who{color:var(--lk-on)}
+#lock .av{background:var(--lk-ink);color:var(--lk-bg)}#lock .av.e{background:var(--lk-on);color:var(--lk-disc)}#lock .who[aria-pressed=true] .av{border-color:var(--lk-on)}
+#lock #dots i{border-color:var(--lk-on)}#lock #dots i.on{background:var(--lk-on)}
+#lock .pad button{color:var(--lk-on);background:color-mix(in srgb,var(--lk-on) 13%,transparent)}#lock .pad button:active{background:var(--lk-on);color:var(--lk-disc)}
+#lock .linkish{color:var(--lk-on)}
+.lkpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px;margin:10px 0 4px}
+.lkpick button{border-radius:16px;padding:0;overflow:hidden;text-align:left;border:3px solid transparent;background:var(--card)}
+.lkpick button[aria-pressed=true]{border-color:var(--red)}
+.lkpick i{display:block;height:64px;position:relative}
+.lkpick i b{position:absolute;right:8px;bottom:6px;width:34px;height:34px;border-radius:50%}
+.lkpick span{display:block;padding:6px 8px;font-size:12px;font-weight:800;line-height:1.2}
+.lkpick small{display:block;font-weight:600;color:var(--mute)}
 .av{width:74px;height:74px;border-radius:50%;display:grid;place-items:center;font:900 40px/1 "Sofia Sans Condensed",sans-serif;background:#111;color:#fff;border:3px solid transparent;transition:transform .2s}
 .av.e{background:#fff;color:#ff4a1c}
 .who[aria-pressed=true] .av{border-color:#fff;transform:scale(1.08)}
@@ -75,7 +91,9 @@ button{cursor:pointer;border:0;background:none;padding:0}
   </div>
 </section>
 <section id="lock" aria-label="Unlock Kibubu">
+  <div class="lkart" id="lkart" aria-hidden="true"></div>
   <div class="disc"></div>
+  <span class="lknum" id="lknum"></span>
   <div class="mark" aria-hidden="true">kibubu</div>
   <p class="tag">The family money box. Log it the moment you spend it.</p>
   <figure class="quote" aria-live="polite"><span class="k" id="qk">Quote of the day</span><p id="qt"></p><em id="qe"></em><small id="qs"></small><button id="qnext">Another one</button></figure>
@@ -348,6 +366,11 @@ h2.sec button{font:600 14px "Instrument Sans",sans-serif;color:var(--red);min-he
     <div class="btns"><button class="btn" id="bioon" hidden>Turn on fingerprint</button><button class="btn ghost" id="biooff" hidden>Turn off</button></div>
     <p id="biomsg" role="status" style="margin:8px 0 0"></p>
   </div>
+  <div class="card" id="lkcard">
+    <h3>Login screen</h3>
+    <p>Style this phone's lock screen. Ten looks inspired by Kenyan notes and coins, plus the Kibubu classic.</p>
+    <div class="lkpick" id="lkpick" role="group" aria-label="Login screen style"></div>
+  </div>
   <div class="card" id="odcard">
     <h3>Family sync</h3>
     <p id="odstate">Checking…</p>
@@ -581,9 +604,9 @@ const QUOTES = [
  {"k":"Modern","t":"Small daily improvements over time lead to stunning results.","e":"","s":"Robin Sharma"}
 ]
 ;
-const APP_VERSION = 13;
+const APP_VERSION = 14;
 const APP_RELEASED = '21 December 2026';
-const WHATS_NEW = ['Paste or share an M-Pesa message and Kibubu fills in the entry', 'Recurring entries, bills and debts, savings goals with deadlines, and family challenges: tap Plan on Home', 'Budget alerts on Home when a category nears its limit or a bill is due', 'A monthly family report you can share on WhatsApp', 'Transfer between accounts, and fix an account balance in two taps from the savings bubble', 'Receipt photos, a better History search, trends in Budget, and this week\'s meals with their cost'];
+const WHATS_NEW = ['Take a photo of a receipt straight from the + screen, or pick one from your gallery', '10 Kenyan money login screens, from Hamsini to Harambee: pick one in Me, under Login screen'];
 const PEOPLE = { henry: { name: 'Henry', i: 'H', cls: '' }, essie: { name: 'Essie', i: 'E', cls: 'e' } };
 const DEFAULT_PIN = '2027';
 const $ = id => document.getElementById(id);
@@ -1330,13 +1353,51 @@ $('phonechg').onclick = () => dialog('<h3>Set up this phone again?</h3><p>Kibubu
   $('pc-y').onclick = () => { try { localStorage.removeItem('kibubu-phone'); } catch (e) {} close(); lockApp(); go('home'); startScreens(); };
 });
 
+/* ---------- Kenyan money login screens (inspired by note and coin colours, not copies of the designs) ---------- */
+const SVGW = inner => '<svg viewBox="0 0 200 200" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">' + inner + '</svg>';
+const ART = {
+  turbines: SVGW('<path d="M60 190V80M60 80l-30-40M60 80l45-10M60 80l-12 48M140 190V110M140 110l-22-30M140 110l32-7M140 110l-9 35"/><circle cx="60" cy="80" r="6"/><circle cx="140" cy="110" r="5"/><path d="M10 190h180"/>'),
+  maize: SVGW('<path d="M100 195V40"/><ellipse cx="100" cy="70" rx="18" ry="40"/><path d="M85 55h30M84 70h32M85 85h30M88 100h24"/><path d="M100 120c-30-10-55-40-60-80M100 140c30-12 55-40 62-78"/>'),
+  care: SVGW('<rect x="40" y="40" width="120" height="120" rx="26"/><path d="M100 70v60M70 100h60"/><path d="M30 185h140"/>'),
+  savanna: SVGW('<path d="M100 190v-70"/><path d="M40 115c20-22 100-22 120 0-30-8-90-8-120 0z"/><path d="M100 120l-25-12M100 128l28-14"/><circle cx="160" cy="45" r="18"/><path d="M10 190h180"/>'),
+  pillars: SVGW('<path d="M30 70l70-40 70 40z"/><path d="M45 80v85M80 80v85M120 80v85M155 80v85"/><path d="M30 175h140M25 190h150"/>'),
+  ring20: SVGW('<circle cx="100" cy="100" r="85"/><circle cx="100" cy="100" r="55"/><text x="100" y="118" text-anchor="middle" fill="currentColor" stroke="none" font-size="52" font-weight="900" font-family="Sofia Sans Condensed,sans-serif">20</text>'),
+  ring10: SVGW('<circle cx="100" cy="100" r="85"/><circle cx="100" cy="100" r="58"/><text x="100" y="118" text-anchor="middle" fill="currentColor" stroke="none" font-size="52" font-weight="900" font-family="Sofia Sans Condensed,sans-serif">10</text>'),
+  coins: SVGW('<ellipse cx="70" cy="160" rx="45" ry="14"/><path d="M25 160v-18M115 160v-18"/><ellipse cx="70" cy="142" rx="45" ry="14"/><path d="M25 142v-18M115 142v-18"/><ellipse cx="70" cy="124" rx="45" ry="14"/><ellipse cx="140" cy="70" rx="38" ry="38"/><path d="M140 50v40M128 60h20a8 8 0 0 1 0 16h-16a8 8 0 0 0 0 16h20"/>'),
+  chama: SVGW('<circle cx="100" cy="100" r="20"/><circle cx="100" cy="35" r="16"/><circle cx="156" cy="68" r="16"/><circle cx="156" cy="132" r="16"/><circle cx="100" cy="165" r="16"/><circle cx="44" cy="132" r="16"/><circle cx="44" cy="68" r="16"/><path d="M100 51v29M142 76l-25 14M142 124l-25-14M100 149v-29M58 124l25-14M58 76l25 14"/>'),
+  flag: '<svg viewBox="0 0 200 200"><rect y="30" width="200" height="40" fill="#111"/><rect y="74" width="200" height="8" fill="#fff"/><rect y="82" width="200" height="40" fill="#bb1e1e"/><rect y="122" width="200" height="8" fill="#fff"/><rect y="130" width="200" height="40" fill="#0a7a3d"/></svg>'
+};
+const LOCKS = [
+  ['kibubu', 'Kibubu', 'Classic', { bg: '#ff4a1c', ink: '#111', disc: '#111', on: '#fff', sub: '#2b0d04' }, '', ''],
+  ['hamsini', 'Hamsini', 'KES 50 · green energy', { bg: '#3a9a63', ink: '#06210f', disc: '#0d3b22', on: '#eafff1', sub: '#0b3a1d' }, 'turbines', 'KES 50'],
+  ['mia', 'Mia', 'KES 100 · harvest', { bg: '#8a5cc4', ink: '#180826', disc: '#2a1146', on: '#f4ecff', sub: '#2a1146' }, 'maize', 'KES 100'],
+  ['miambili', 'Mia Mbili', 'KES 200 · care', { bg: '#3b82c4', ink: '#04182b', disc: '#0b2a49', on: '#e9f4ff', sub: '#0b2a49' }, 'care', 'KES 200'],
+  ['miatano', 'Mia Tano', 'KES 500 · savanna', { bg: '#d2453a', ink: '#250504', disc: '#4c0f0b', on: '#ffeceb', sub: '#4c0f0b' }, 'savanna', 'KES 500'],
+  ['elfu', 'Elfu', 'KES 1,000 · heritage', { bg: '#b07a3a', ink: '#221303', disc: '#3e2508', on: '#fff4e3', sub: '#3e2508' }, 'pillars', 'KES 1,000'],
+  ['ishirini', 'Ishirini', '20 bob · two-tone', { bg: '#d7b55b', ink: '#231a00', disc: '#9aa0a8', on: '#111', sub: '#3b2c00' }, 'ring20', '20 bob'],
+  ['kumi', 'Kumi', '10 bob · silver and gold', { bg: '#c4c9cf', ink: '#15171a', disc: '#b8913a', on: '#141000', sub: '#33373c' }, 'ring10', '10 bob'],
+  ['akiba', 'Akiba', 'Savings gold', { bg: '#f2c14e', ink: '#231700', disc: '#d99a1e', on: '#231700', sub: '#4a3300' }, 'coins', 'Akiba'],
+  ['chama', 'Chama', 'Save together', { bg: '#14958d', ink: '#021d1b', disc: '#053b38', on: '#e6fffb', sub: '#053b38' }, 'chama', 'Chama'],
+  ['harambee', 'Harambee', 'Pulling together', { bg: '#f4f1e8', ink: '#111', disc: '#d9d2bf', on: '#111', sub: '#333' }, 'flag', 'Harambee']
+];
+const lockSkin = () => { try { const v = localStorage.getItem('kibubu-lockskin'); return LOCKS.find(l => l[0] === v) || LOCKS[0]; } catch (e) { return LOCKS[0]; } };
+function applyLockSkin() {
+  const L = lockSkin(), c = L[3], el = $('lock');
+  el.style.setProperty('--lk-bg', c.bg); el.style.setProperty('--lk-ink', c.ink); el.style.setProperty('--lk-disc', c.disc); el.style.setProperty('--lk-on', c.on); el.style.setProperty('--lk-sub', c.sub);
+  $('lkart').innerHTML = L[4] ? ART[L[4]] : ''; $('lknum').textContent = L[5];
+  if (!S.who) { const m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', c.bg); }
+  if ($('lkpick')) $('lkpick').innerHTML = LOCKS.map(l => '<button data-lk="' + l[0] + '" aria-pressed="' + (l[0] === L[0]) + '"><i style="background:' + l[3].bg + '"><b style="background:' + l[3].disc + '"></b></i><span>' + esc(l[1]) + '<small>' + esc(l[2]) + '</small></span></button>').join('');
+}
+$('lkpick').addEventListener('click', e => { const b = e.target.closest('[data-lk]'); if (!b) return; try { localStorage.setItem('kibubu-lockskin', b.dataset.lk); } catch (err) {} applyLockSkin(); toast(LOCKS.find(l => l[0] === b.dataset.lk)[1] + ' login screen set. You\'ll see it next time Kibubu locks.'); });
+applyLockSkin();
+
 /* ---------- themes ---------- */
 const SKINS = [['kibubu', 'Kibubu', 'linear-gradient(135deg,#ff4a1c 50%,#111 50%)', '#ff4a1c'], ['midnight', 'Midnight', 'linear-gradient(135deg,#0f1115 50%,#ff6a3d 50%)', '#0f1115'], ['savanna', 'Savanna', 'linear-gradient(135deg,#f3e9d6 50%,#d9822b 50%)', '#d9822b'], ['ocean', 'Ocean', 'linear-gradient(135deg,#062a33 50%,#2ad4c4 50%)', '#062a33'], ['bloom', 'Bloom', 'linear-gradient(135deg,#fbe7f1 50%,#e0218a 50%)', '#e0218a']];
 const skinOf = w => { const x = (S.set || {})['theme:' + w]; return x && SKINS.some(k => k[0] === x.v) ? x.v : 'kibubu'; };
 function applySkin() {
   const sk = S.who ? skinOf(S.who) : 'kibubu', root = document.documentElement;
   if (sk === 'kibubu') root.removeAttribute('data-skin'); else root.setAttribute('data-skin', sk);
-  const m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', S.who ? SKINS.find(k => k[0] === sk)[3] : '#ff4a1c');
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', S.who ? SKINS.find(k => k[0] === sk)[3] : lockSkin()[3].bg);
   if ($('skins')) $('skins').innerHTML = SKINS.map(k => '<button class="skin" data-sk="' + k[0] + '" aria-pressed="' + (k[0] === sk) + '"><i style="background:' + k[2] + '"></i>' + k[1] + '</button>').join('');
 }
 $('skins').addEventListener('click', async e => { const b = e.target.closest('.skin'); if (!b || !S.who) return; await setSetting('theme:' + S.who, b.dataset.sk); applySkin(); toast(SKINS.find(k => k[0] === b.dataset.sk)[1] + ' theme on'); });
