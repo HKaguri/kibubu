@@ -10,6 +10,15 @@ Kibubu works with no internet. Entries are saved on the phone. When the phone is
 
 
 
+
+## New in Kibubu 23
+- **Budget tab:**
+  - Bars grow in and percentages count up when you open it.
+  - Tap any line and it morphs open, showing a progress ring, planned, spent, left, share of plan, a per-day allowance for the rest of the month, the number of entries and the latest 3 entries.
+  - Henry changes budgets with the **Change this budget** button inside.
+- **Hide balances:** an open eye means balances are showing; a closed eye means they're hidden. This works in every interface and theme.
+- **The 🐷 savings bubble** looks the same in every interface.
+
 ## New in Kibubu 22: professional interfaces and themes
 Tap your photo › **Look & theme**:
 - **Interface** sets the design: Big Five, Aristocratic, Minimalist, Office Pro, Laid back or Developer.

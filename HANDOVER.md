@@ -279,6 +279,11 @@ The file name is "CONSOLIDATED FAMILY BUDGET WORKBOOK". It started from a Budget
 18: assistant (built-in plus Gemini).
 19: Settings grid, hide balances, screens that never scroll, built-in sync config, restore after a data clear.
 20: developer kit download (Henry only, PIN locked).
+23: Budget tab animation and details.
+   - Bars use `--w`/`--i` and the `budgrow` keyframes; `countUp()` animates the percentages.
+   - `S.budOpen` holds the open line, which opens with a view transition named `budpc`.
+   - The hide-balances button shows the EYE_OPEN or EYE_SHUT icon.
+   - The piggy shows in every interface.
 22: interfaces redesigned (line icons, no emoji) and the 5 themes from `mode:<who>` (dark, white, grey, blue, creme or signature).
    - The CSS uses `html[data-mode]` and `html[data-tone]`.
    - The old `theme:<who>` values map across automatically.

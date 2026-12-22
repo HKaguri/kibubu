@@ -151,7 +151,7 @@ main{max-width:760px;margin:0 auto}
     <button class="av sm" id="meav" aria-label="Me, family sync and about">H</button>
     <div class="hi"><b id="hiname">Hi</b><span id="hisub"></span></div>
     <div class="monthbar"><button id="mprev" aria-label="Previous month">‹</button><span id="mlabel"></span><button id="mnext" aria-label="Next month">›</button></div>
-    <button id="hidebal" aria-label="Hide balances" aria-pressed="false">👁</button>
+    <button id="hidebal" aria-label="Hide balances" aria-pressed="false"></button>
   </header>
   <div class="sync" id="sync" role="status"></div>
   <main>
@@ -644,7 +644,7 @@ header.top #hidebal,header.top #aibtn{width:38px;height:38px;font-size:18px;flex
 [data-ui] .monthbar span{font-weight:600;font-size:13px;min-width:62px}
 [data-ui] header.top{gap:9px}
 [data-ui] .monthbar button{width:30px}
-[data-ui] #hidebal{background:var(--card);box-shadow:inset 0 0 0 1px var(--line);filter:grayscale(1)}
+[data-ui] #hidebal{background:var(--card);box-shadow:inset 0 0 0 1px var(--line);}
 [data-ui] header.top #aibtn{background:var(--ink);color:var(--bg);filter:grayscale(1)}
 [data-ui] .view>h1{font-size:34px!important;letter-spacing:-.02em;font-weight:600}
 [data-ui] h2.sec{font:600 12px/1.2 var(--fb);text-transform:uppercase;letter-spacing:.14em;color:var(--mute);margin:26px 0 12px;align-items:center}
@@ -704,7 +704,6 @@ header.top #hidebal,header.top #aibtn{width:38px;height:38px;font-size:18px;flex
 [data-ui] nav.tabs .fab{width:54px;height:54px;border-radius:var(--rf,18px);background:var(--red);color:var(--on-acc);box-shadow:0 10px 28px color-mix(in srgb,var(--red) 30%,transparent);margin-top:-16px}
 [data-ui] nav.tabs .fab svg{width:26px;height:26px;stroke-width:2.2}
 [data-ui] #svbub{background:var(--elev);color:var(--ink);border:1px solid var(--line);border-right:0;box-shadow:0 10px 30px rgba(0,0,0,.22)}
-[data-ui] #svbub .i{filter:grayscale(1);opacity:.85}
 [data-ui] .sheet{background:var(--bg)}
 [data-ui] .seg{background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
 [data-ui] .seg button{font-weight:600}
@@ -815,13 +814,60 @@ header.top #hidebal,header.top #aibtn{width:38px;height:38px;font-size:18px;flex
 [data-ui=chill] .chip{background:color-mix(in srgb,var(--card) 70%,transparent)}
 
 [data-ui] h2.sec{font-size:12px!important}
-[data-ui] #svbub .i{display:none}
 [data-ui] header.top #aibtn,[data-ui] header.top #hidebal{filter:none;display:grid;place-items:center}
 [data-ui] #hidebal{color:var(--ink)}
 [data-ui] #hidebal[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 [data-ui] #sheet .icn,[data-ui] .fx-rc .btn{color:var(--ink)}
 [data-ui] #fx-smsbtn{display:inline-flex;align-items:center;gap:6px}
 [data-ui] #fx-smsbtn .sico{width:16px;height:16px}
+
+/* ---------- budget: animated bars, count-up %, morphing details (all interfaces) ---------- */
+@property --pp{syntax:'<number>';inherits:true;initial-value:0}
+.bud{cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .25s,padding .25s;border-radius:14px}
+.bud .h{align-items:center}
+.bud .h .bn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bud .h>span:not(.bn){font-size:13.5px}
+.bpill{font-style:normal;font:700 12px/1 var(--fb);min-width:44px;text-align:center;padding:5px 8px;border-radius:999px;background:var(--card);color:var(--ink);font-variant-numeric:tabular-nums;flex:none}
+.bpill.over{background:var(--red);color:var(--on-acc)}
+.bpill:empty{visibility:hidden}
+.bud .track u{width:var(--w)}
+.bud.anim .track u{animation:budgrow .9s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * 45ms)}
+@keyframes budgrow{from{width:0}to{width:var(--w)}}
+.bud.anim{animation:budin .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * 45ms)}
+@keyframes budin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.bud.open{background:var(--card);padding:14px 14px 16px;margin:6px -14px;border-bottom-color:transparent;box-shadow:inset 0 0 0 1px var(--line)}
+.bud.open .track{background:var(--bg)}
+.bdet{animation:bdetin .45s cubic-bezier(.2,.8,.2,1) both;margin-top:14px;cursor:default}
+@keyframes bdetin{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:none}}
+.bdi{display:grid;grid-template-columns:104px 1fr;gap:16px;align-items:center}
+.bring{width:104px;height:104px;border-radius:50%;position:relative;display:grid;place-content:center;text-align:center;background:conic-gradient(var(--ink) calc(min(var(--pp),100) * 1%),var(--line) 0);animation:ringfill 1s cubic-bezier(.2,.8,.2,1) both}
+.bring.over{background:conic-gradient(var(--red) 100%,var(--line) 0)}
+.bring::before{content:"";position:absolute;inset:7px;border-radius:50%;background:var(--card)}
+.bring b,.bring small{position:relative}
+.bring b{font:700 24px/1 var(--fh);font-variant-numeric:tabular-nums}
+.bring small{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.1em;margin-top:3px}
+@keyframes ringfill{from{--pp:0}}
+.bgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin:0}
+.bgrid div{min-width:0}
+.bgrid dt{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.08em;font-weight:600}
+.bgrid dd{margin:2px 0 0;font-weight:700;font-size:15px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.blast{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}
+.blast div{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;padding:5px 0;color:var(--mute)}
+.blast span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.blast b{color:var(--ink);font-variant-numeric:tabular-nums}
+.bchg{margin-top:12px;width:100%}
+::view-transition-group(budpc){animation-duration:.45s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.3s}
+#hidebal .eye{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;animation:eyein .28s cubic-bezier(.2,.8,.2,1)}
+@keyframes eyein{from{transform:scaleY(.2);opacity:.3}to{transform:none;opacity:1}}
+#hidebal{color:var(--ink)}
+[data-ui] .bpill{background:var(--elev);box-shadow:inset 0 0 0 1px var(--line)}
+[data-ui] .bpill.over{background:var(--neg);color:#fff;box-shadow:none}
+[data-ui] .bring{background:conic-gradient(var(--red) calc(min(var(--pp),100) * 1%),var(--line) 0)}
+[data-ui] .bring.over{background:conic-gradient(var(--neg) 100%,var(--line) 0)}
+[data-ui] .bring::before{inset:4px}
+[data-ui=big5] .bring b,[data-ui=aristo] .bring b{font-weight:500}
+@media (prefers-reduced-motion:reduce){.bud.anim,.bud.anim .track u,.bdet,.bring,#hidebal .eye{animation:none}}
 /* ---------- picker ---------- */
 .tabem{display:none}
 .uis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0 16px}
@@ -888,9 +934,9 @@ const QUOTES = [
  {"k":"Modern","t":"Small daily improvements over time lead to stunning results.","e":"","s":"Robin Sharma"}
 ]
 ;
-const APP_VERSION = 22;
+const APP_VERSION = 23;
 const APP_RELEASED = '22 December 2026';
-const WHATS_NEW = ['Redesigned interfaces: Big Five, Aristocratic, Minimalist, Office Pro and Laid back, rebuilt to a professional standard', '5 themes for every interface: Dark, White, Grey, Blue and Creme, or the interface\'s own Signature colours. Tap your photo › Look & theme', 'Line icons, refined type and thin progress rings across the designed interfaces'];
+const WHATS_NEW = ['Budget comes alive: bars grow in, percentages count up, and tapping a line morphs it open with a progress ring, what\'s left, a per-day allowance and the latest entries', 'The hide-balances button shows an open eye when balances show and a closed eye when they are hidden', 'The 🐷 savings bubble now looks the same in every interface'];
 const PEOPLE = { henry: { name: 'Henry', i: 'H', cls: '' }, essie: { name: 'Essie', i: 'E', cls: 'e' } };
 const DEFAULT_PIN = '2027';
 const $ = id => document.getElementById(id);
@@ -1142,6 +1188,7 @@ async function resetPin(w) {
 /* ---------- navigation ---------- */
 function go(tab) {
   try { if ($('v-me').classList.contains('setopen')) closeSet(); } catch (e) {}
+  if (tab === 'budget' && S.tab !== 'budget') S.budKey = null;
   S.tab = tab;
   ['home', 'budget', 'savings', 'history', 'me'].forEach(t => $('v-' + t).hidden = t !== tab);
   document.querySelectorAll('#tabs [data-go]').forEach(b => b.toggleAttribute('aria-current', b.dataset.go === tab) || b.dataset.go === tab && b.setAttribute('aria-current', 'page'));
@@ -1233,12 +1280,29 @@ function render() {
     const names = [...new Set([...Object.keys(plan), ...Object.keys(act)])];
     const rows = names.map(n => ({ n, p: plan[n] || 0, a: act[n] || 0 })).sort((x, y) => (y.p ? y.a / y.p : 9) - (x.p ? x.a / x.p : 9));
     $('budsub').textContent = monthName(S.month) + ' · ' + T.toLowerCase() + (baseCount(S.month) ? ' from the workbook and Kibubu' : ' logged in Kibubu') + ' against the plan' + (Object.keys(budOv(S.month)).length ? ' (with Henry\'s changes).' : ' in Budget Planning.');
-    $('budlist').innerHTML = rows.length ? rows.map(r => {
-      const pc = r.p ? r.a / r.p * 100 : 100, over = T === 'Expenses' && r.a > r.p;
-      const adj = (budOv(S.month)[T] || {})[r.n] !== undefined, ed = S.owner;
-      return '<div class="bud' + (over ? ' over' : '') + (ed ? ' edit' : '') + '"' + (ed ? ' role="button" tabindex="0" data-bcat="' + esc(r.n) + '" aria-label="Change the ' + esc(r.n) + ' budget"' : '') + '><div class="h">' + esc(r.n) + (adj ? '<span class="tag">adjusted</span>' : '') + '<span>' + fmt(r.a) + (r.p ? ' / ' + fmt(r.p) : ' · not planned') + '</span></div><div class="track"><u style="width:' + Math.max(0, Math.min(100, pc)) + '%"></u></div></div>';
+    const totP = sum(rows, r => r.p) || 1, nowYm = todayStr().slice(0, 7);
+    const dim = new Date(+S.month.slice(0, 4), +S.month.slice(5, 7), 0).getDate(), daysLeft = S.month === nowYm ? dim - +todayStr().slice(8, 10) + 1 : 0;
+    const bkey = S.month + T, anim = S.budKey !== bkey; S.budKey = bkey;
+    if (!rows.some(r => r.n === S.budOpen)) S.budOpen = null;
+    $('budlist').innerHTML = rows.length ? rows.map((r, i) => {
+      const pc = r.p ? r.a / r.p * 100 : (r.a ? 100 : 0), over = T === 'Expenses' && r.a > r.p;
+      const adj = (budOv(S.month)[T] || {})[r.n] !== undefined, open = S.budOpen === r.n;
+      const pcs = r.p ? Math.round(pc) + '%' : '—';
+      let det = '';
+      if (open) {
+        const ent = allTx().filter(t => t.d.slice(0, 7) === S.month && t.type === T && t.cat === r.n).sort((x, y) => y.d.localeCompare(x.d) || y.at - x.at);
+        const left = r.p - r.a, verb = T === 'Income' ? 'Received' : T === 'Savings' ? 'Saved' : 'Spent';
+        const cells = [['Planned', r.p ? fmt(r.p) : 'Not planned'], [verb, fmt(r.a)], [T === 'Income' ? (left > 0 ? 'Still to come' : 'Above plan') : left >= 0 ? 'Left' : 'Over by', fmt(Math.abs(left))], ['Share of plan', r.p ? Math.round(r.p / totP * 100) + '%' : '—']];
+        if (T === 'Expenses' && daysLeft && left > 0) cells.push(['Per day left', fmt(Math.floor(left / daysLeft)) + ' × ' + daysLeft + ' days']);
+        cells.push(['Entries in Kibubu', String(ent.length)]);
+        det = '<div class="bdet"><div class="bdi"><div class="bring' + (over ? ' over' : '') + '" style="--pp:' + Math.min(100, Math.max(0, pc)) + '"><b class="bpc">' + pcs + '</b><small>' + (T === 'Expenses' ? 'used' : T === 'Income' ? 'received' : 'saved') + '</small></div><dl class="bgrid">' + cells.map(c => '<div><dt>' + c[0] + '</dt><dd>' + c[1] + '</dd></div>').join('') + '</dl></div>'
+          + (ent.length ? '<div class="blast">' + ent.slice(0, 3).map(t => '<div><span>' + esc(new Date(t.d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })) + ' · ' + esc(t.note || (PEOPLE[t.by] || {}).name || '') + '</span><b>' + fmt(Math.abs(t.amt)) + '</b></div>').join('') + '</div>' : '')
+          + (S.owner ? '<button class="btn ghost bchg" data-bedit="' + esc(r.n) + '">Change this budget</button>' : '') + '</div>';
+      }
+      return '<div class="bud' + (over ? ' over' : '') + (open ? ' open' : '') + (anim ? ' anim' : '') + '" style="--w:' + Math.max(0, Math.min(100, pc)) + '%;--i:' + Math.min(i, 14) + '" role="button" tabindex="0" aria-expanded="' + open + '" data-bopen="' + esc(r.n) + '"><div class="h"><span class="bn">' + esc(r.n) + (adj ? '<span class="tag">adjusted</span>' : '') + '</span><span>' + fmt(r.a) + (r.p ? ' / ' + fmt(r.p) : ' · not planned') + '</span><i class="bpill' + (over ? ' over' : '') + '"' + (open ? '' : ' data-n="' + (r.p ? Math.round(pc) : '') + '"') + '>' + (open ? '' : pcs) + '</i></div><div class="track"><u></u></div>' + det + '</div>';
     }).join('') : '<div class="empty">No plan or entries for this month.</div>';
-    $('budlist').innerHTML += S.owner ? '<p class="budhint">Tap any line to change its budget.</p><button class="btn ghost" id="budadd">+ Budget another category</button>' : '<p class="budhint">Only Henry can change the budget.</p>';
+    $('budlist').innerHTML += S.owner ? '<p class="budhint">Tap any line for its details and to change its budget.</p><button class="btn ghost" id="budadd">+ Budget another category</button>' : '<p class="budhint">Tap any line for its details. Only Henry can change the budget.</p>';
+    if (anim) countUp($('budlist'));
     document.querySelectorAll('#budtype .chip').forEach(c => c.setAttribute('aria-pressed', String(c.dataset.t === T)));
   }
   if (S.tab === 'history') {
@@ -1374,8 +1438,24 @@ $('svper').addEventListener('click', e => { const c = e.target.closest('.chip');
 
 /* filters */
 $('budtype').addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; S.budType = c.dataset.t; render(); });
-$('budlist').addEventListener('click', e => { if (!S.owner) return; if (e.target.closest('#budadd')) return editBudget(null); const b = e.target.closest('[data-bcat]'); if (b) editBudget(b.dataset.bcat); });
-$('budlist').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset.bcat) { e.preventDefault(); editBudget(e.target.dataset.bcat); } });
+$('budlist').addEventListener('click', e => {
+  if (e.target.closest('#budadd')) return S.owner && editBudget(null);
+  const ed = e.target.closest('[data-bedit]'); if (ed) { e.stopPropagation(); return S.owner && editBudget(ed.dataset.bedit); }
+  const b = e.target.closest('[data-bopen]'); if (!b || e.target.closest('.bdet')) return;
+  const name = b.dataset.bopen, go = () => { S.budOpen = S.budOpen === name ? null : name; render(); };
+  const el = b.querySelector('.bpill'); if (el) el.style.viewTransitionName = 'budpc';
+  if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(() => { go(); const r = document.querySelector('.bud.open .bpc'); if (r) r.style.viewTransitionName = 'budpc'; });
+  else go();
+});
+function countUp(root) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  root.querySelectorAll('.bpill[data-n]').forEach(el => {
+    const n = +el.dataset.n; if (!el.dataset.n || !n) return; const t0 = performance.now(), d = 700 + Math.min(14, +getComputedStyle(el.closest('.bud')).getPropertyValue('--i') || 0) * 40;
+    const step = now => { const k = Math.min(1, (now - t0) / d), e = 1 - Math.pow(1 - k, 3); el.textContent = Math.round(n * e) + '%'; if (k < 1) requestAnimationFrame(step); };
+    el.textContent = '0%'; requestAnimationFrame(step);
+  });
+}
+$('budlist').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset.bopen) { e.preventDefault(); e.target.click(); } });
 function editBudget(cat) {
   if (!S.owner) return;
   const T = S.budType, ym = S.month, y = ym.slice(0, 4), mo = +ym.slice(5);
@@ -1861,7 +1941,7 @@ const ICONS = {
   report: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', sms: '<path d="M4 5h16v11H8l-4 4z"/><path d="M8 10h8"/>'
 };
 let uiNow = 'developer';
-const EMOJI_SWAP = [['#aibtn', '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.7 1.8 1.8.7-1.8.7L19 20l-.7-1.8-1.8-.7 1.8-.7z"/>'], ['#hidebal', '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>'], ['#storybtn', '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'], ['label[for=fx-rccam]', '<path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'], ['label[for=fx-rcfile]', '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 16l-5-5-8.5 8.5"/>']];
+const EMOJI_SWAP = [['#aibtn', '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.7 1.8 1.8.7-1.8.7L19 20l-.7-1.8-1.8-.7 1.8-.7z"/>'], ['#storybtn', '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'], ['label[for=fx-rccam]', '<path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'], ['label[for=fx-rcfile]', '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 16l-5-5-8.5 8.5"/>']];
 function seriousIcons() {
   EMOJI_SWAP.forEach(([sel, path]) => document.querySelectorAll(sel).forEach(el => {
     if (el.dataset.orig === undefined) el.dataset.orig = el.innerHTML;
@@ -2000,7 +2080,9 @@ $('setbackbtn').onclick = closeSet;
 const hideKey = () => 'kibubu-hide-' + (S.who || '');
 function hideBal() { try { return localStorage.getItem(hideKey()) === '1'; } catch (e) { return false; } }
 function toggleHide() { try { localStorage.setItem(hideKey(), hideBal() ? '0' : '1'); } catch (e) {} drawHide(); render(); toast(hideBal() ? 'Balances hidden' : 'Balances showing'); }
-function drawHide() { S.hideBal = !!S.who && hideBal(); $('hidebal').textContent = S.hideBal ? '🙈' : '👁'; $('hidebal').setAttribute('aria-label', S.hideBal ? 'Show balances' : 'Hide balances'); $('hidebal').setAttribute('aria-pressed', String(S.hideBal)); }
+const EYE_OPEN = '<svg class="eye" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_SHUT = '<svg class="eye" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 10.5C5 13.6 8.2 15.2 12 15.2s7-1.6 9.5-4.7"/><path d="M5.6 13.4l-1.8 2.4M9.4 14.9l-.7 2.9M14.6 14.9l.7 2.9M18.4 13.4l1.8 2.4"/></svg>';
+function drawHide() { S.hideBal = !!S.who && hideBal(); $('hidebal').innerHTML = S.hideBal ? EYE_SHUT : EYE_OPEN; $('hidebal').setAttribute('aria-label', S.hideBal ? 'Show balances' : 'Hide balances'); $('hidebal').setAttribute('aria-pressed', String(S.hideBal)); }
 $('hidebal').onclick = toggleHide;
 
 /* ---------- log out ---------- */
