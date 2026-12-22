@@ -61,7 +61,7 @@ A new tab, **Kibubu Settings**, appears in the sheet after the next sync. Leave 
   - Notes, with banknote-style fine-line rosettes, wavy lines and the big denomination: **Hamsini (KES 50), Mia (KES 100), Mia Mbili (KES 200), Mia Tano (KES 500), Elfu (KES 1,000)**.
   - Also **Akiba**, **Chama**, **Harambee** and the Kibubu classic.
 
-  The choice is saved on each phone. These are inspired by the currency. They aren't copies of the Central Bank designs, which can't be reproduced.
+  **Rotate** (the default) shows the next one, from 1 bob up to KES 1,000, every time Kibubu opens, locks or logs out. Pick a single screen to keep it fixed. The choice is saved on each phone. These are inspired by the currency. They aren't copies of the Central Bank designs, which can't be reproduced.
 
 ## Kibubu 13
 - **M-Pesa SMS:** on the + screen, tap **📩 Paste M-Pesa SMS**, or long-press the SMS in Messages and tap **Share → Kibubu** (this needs a rebuilt APK, see below). Kibubu reads the amount, date, who, code and fee, and suggests the category and account. It learns your choices for each shop or person. The M-Pesa fee is logged as Transaction Charges. Pasting the same message twice is blocked.

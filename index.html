@@ -606,9 +606,9 @@ const QUOTES = [
  {"k":"Modern","t":"Small daily improvements over time lead to stunning results.","e":"","s":"Robin Sharma"}
 ]
 ;
-const APP_VERSION = 15;
+const APP_VERSION = 16;
 const APP_RELEASED = '21 December 2026';
-const WHATS_NEW = ['Login screens for every Kenyan shilling, from 1 bob to KES 1,000, including the 40 bob coin: banknote-style fine-line rosettes for the notes and ridged rims for the coins. Pick yours in Me, under Login screen'];
+const WHATS_NEW = ['The login screen now rotates through Kenyan money, from 1 bob to KES 1,000, every time you open or unlock Kibubu. Prefer one? Pick it in Me, under Login screen'];
 const PEOPLE = { henry: { name: 'Henry', i: 'H', cls: '' }, essie: { name: 'Essie', i: 'E', cls: 'e' } };
 const DEFAULT_PIN = '2027';
 const $ = id => document.getElementById(id);
@@ -778,6 +778,7 @@ function unlock(w, isDefault) {
   if (seen < APP_VERSION) setTimeout(() => dialog('<h3>New in Kibubu ' + APP_VERSION + '</h3><p>Fresh features for you:</p><ul style="margin:0;padding-left:20px;display:grid;gap:6px">' + WHATS_NEW.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul><button class="btn red" id="wn-ok">Let\'s go</button>', c => $('wn-ok').onclick = () => { try { localStorage.setItem('kibubu-seen-' + w, APP_VERSION); } catch (e) {} c(); }), 700);
 }
 function lockApp(keep) {
+  try { nextLock(); } catch (e) {}
   $('nudge').hidden = true; $('svbub').hidden = true; $('svpanel').hidden = true; S.devAs = false; drawPeople(false);
   if (!keep && phoneOwner()) keep = phoneOwner();
   S.who = null; pick = keep || null; entry = ''; drawDots(); closeSheet(); try { $('dlg').hidden = true; } catch (e) {} applySkin(); drawBioLock();
@@ -1416,16 +1417,28 @@ const LOCKS = [
   ['chama', 'Chama', 'Save together', { bg: '#14958d', ink: '#021d1b', disc: '#053b38', on: '#e6fffb', sub: '#053b38' }, 'chama', 'Chama'],
   ['harambee', 'Harambee', 'Pulling together', { bg: '#f4f1e8', ink: '#111', disc: '#d9d2bf', on: '#111', sub: '#333' }, 'flag', 'Harambee']
 ];
-const lockSkin = () => { try { const v = localStorage.getItem('kibubu-lockskin'); return LOCKS.find(l => l[0] === v) || LOCKS[0]; } catch (e) { return LOCKS[0]; } };
+const ROTATE = ['moja', 'tano', 'kumi', 'ishirini', 'arobaini', 'hamsini', 'mia', 'miambili', 'miatano', 'elfu'];
+const lockPref = () => { try { return localStorage.getItem('kibubu-lockskin') || 'rotate'; } catch (e) { return 'rotate'; } };
+const lockSkin = () => {
+  const v = lockPref();
+  if (v === 'rotate') { let i = 0; try { i = +localStorage.getItem('kibubu-lockrot') || 0; } catch (e) {} return LOCKS.find(l => l[0] === ROTATE[((i % ROTATE.length) + ROTATE.length) % ROTATE.length]); }
+  return LOCKS.find(l => l[0] === v) || LOCKS[0];
+};
+function nextLock() {
+  if (lockPref() !== 'rotate') return;
+  try { const i = (+localStorage.getItem('kibubu-lockrot') || 0) + 1; localStorage.setItem('kibubu-lockrot', String(i % ROTATE.length)); } catch (e) {}
+  applyLockSkin();
+}
 function applyLockSkin() {
   const L = lockSkin(), c = L[3], el = $('lock');
   el.style.setProperty('--lk-bg', c.bg); el.style.setProperty('--lk-ink', c.ink); el.style.setProperty('--lk-disc', c.disc); el.style.setProperty('--lk-on', c.on); el.style.setProperty('--lk-sub', c.sub);
   $('lkart').innerHTML = L[4] ? (ART2[L[4]] ? ART2[L[4]]() : ART[L[4]]) : ''; $('lkart').className = 'lkart' + (ART2[L[4]] ? (/^(moja|tano|kumi|ishirini|arobaini)$/.test(L[4]) ? ' coin' : ' note') : ''); $('lknum').textContent = L[5];
   if (!S.who) { const m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', c.bg); }
-  if ($('lkpick')) $('lkpick').innerHTML = LOCKS.map(l => '<button data-lk="' + l[0] + '" aria-pressed="' + (l[0] === L[0]) + '"><i style="background:' + l[3].bg + '"><b style="background:' + l[3].disc + '"></b></i><span>' + esc(l[1]) + '<small>' + esc(l[2]) + '</small></span></button>').join('');
+  const pref = lockPref();
+  if ($('lkpick')) $('lkpick').innerHTML = '<button data-lk="rotate" aria-pressed="' + (pref === 'rotate') + '"><i style="background:conic-gradient(#c9ced4,#d4ab47,#3a9a63,#8a5cc4,#3b82c4,#d2453a,#b07a3a,#c9ced4)"><b style="background:#111;display:grid;place-items:center;color:#fff;font-size:16px">↻</b></i><span>Rotate<small>1 bob → KES 1,000</small></span></button>' + LOCKS.map(l => '<button data-lk="' + l[0] + '" aria-pressed="' + (pref !== 'rotate' && l[0] === L[0]) + '"><i style="background:' + l[3].bg + '"><b style="background:' + l[3].disc + '"></b></i><span>' + esc(l[1]) + '<small>' + esc(l[2]) + '</small></span></button>').join('');
 }
-$('lkpick').addEventListener('click', e => { const b = e.target.closest('[data-lk]'); if (!b) return; try { localStorage.setItem('kibubu-lockskin', b.dataset.lk); } catch (err) {} applyLockSkin(); toast(LOCKS.find(l => l[0] === b.dataset.lk)[1] + ' login screen set. You\'ll see it next time Kibubu locks.'); });
-applyLockSkin();
+$('lkpick').addEventListener('click', e => { const b = e.target.closest('[data-lk]'); if (!b) return; try { localStorage.setItem('kibubu-lockskin', b.dataset.lk); } catch (err) {} applyLockSkin(); toast(b.dataset.lk === 'rotate' ? 'Rotating: a new note or coin every time Kibubu opens or locks.' : LOCKS.find(l => l[0] === b.dataset.lk)[1] + ' login screen set. You\'ll see it next time Kibubu locks.'); });
+nextLock(); applyLockSkin();
 
 /* ---------- themes ---------- */
 const SKINS = [['kibubu', 'Kibubu', 'linear-gradient(135deg,#ff4a1c 50%,#111 50%)', '#ff4a1c'], ['midnight', 'Midnight', 'linear-gradient(135deg,#0f1115 50%,#ff6a3d 50%)', '#0f1115'], ['savanna', 'Savanna', 'linear-gradient(135deg,#f3e9d6 50%,#d9822b 50%)', '#d9822b'], ['ocean', 'Ocean', 'linear-gradient(135deg,#062a33 50%,#2ad4c4 50%)', '#062a33'], ['bloom', 'Bloom', 'linear-gradient(135deg,#fbe7f1 50%,#e0218a 50%)', '#e0218a']];
