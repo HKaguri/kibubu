@@ -9,6 +9,14 @@ Kibubu works with no internet. Entries are saved on the phone. When the phone is
 
 
 
+
+## New in Kibubu 22: professional interfaces and themes
+Tap your photo › **Look & theme**:
+- **Interface** sets the design: Big Five, Aristocratic, Minimalist, Office Pro, Laid back or Developer.
+- **Theme** sets the colours: Signature (the interface's own), Dark, White, Grey, Blue or Creme. Any theme works with any interface.
+
+Each person's choice syncs to their profile.
+
 ## New in Kibubu 21: 6 interfaces
 Tap your photo › **Interface**. Each person picks their own, and it follows them to any phone:
 - **Big Five**: acacia sunset, leopard spots and animal tabs.

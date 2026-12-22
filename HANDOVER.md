@@ -140,6 +140,7 @@ Phone (PWA / APK) ──POST JSON──► Google Apps Script web app (Code.gs) 
 | `photo:henry`, `photo:essie` | JPEG data URL, at most about 45 KB |
 | `profile:henry`, `profile:essie` | PIN hash and salt, recovery question and answer hash |
 | `theme:<who>` | kibubu, midnight, savanna, ocean or bloom (colour theme, Developer interface only) |
+| `mode:<who>` | signature, dark, white, grey, blue or creme (works with every interface) |
 | `ui:<who>` | big5, aristo, minimal, office, chill or developer |
 | `recurring` | `[{id,type,cat,amt,freq,start,acct,note,by,done:[dates],paused}]` |
 | `debts` | `[{id,name,dir:'owe'|'owed',total,due,payments:[{d,amt,by}],by}]` |
@@ -278,6 +279,9 @@ The file name is "CONSOLIDATED FAMILY BUDGET WORKBOOK". It started from a Budget
 18: assistant (built-in plus Gemini).
 19: Settings grid, hide balances, screens that never scroll, built-in sync config, restore after a data clear.
 20: developer kit download (Henry only, PIN locked).
+22: interfaces redesigned (line icons, no emoji) and the 5 themes from `mode:<who>` (dark, white, grey, blue, creme or signature).
+   - The CSS uses `html[data-mode]` and `html[data-tone]`.
+   - The old `theme:<who>` values map across automatically.
 21: 6 interfaces (setting `ui:<who>`: big5, aristo, minimal, office, chill, developer).
    - Code: CSS in `<style id="uicss">`, keyed on `html[data-ui]`.
    - Logic: UIS, UI_TABS, UI_TITLES, uiGreet and applySkin in index.src.html.
