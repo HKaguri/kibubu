@@ -317,7 +317,7 @@
     if (!navigator.onLine) throw { code: 'offline' };
     const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 45000);
     try {
-      const r = await fetch(C.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: C.code, op: 'ask', mode, question, context: context() }), redirect: 'follow', signal: ctl.signal });
+      const r = await fetch(C.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: C.code, dev: ((window.KibubuGo || {})._test || {}).st ? KibubuGo._test.st.token || '' : '', op: 'ask', mode, question, context: context() }), redirect: 'follow', signal: ctl.signal });
       const j = await r.json().catch(() => null);
       if (!j) throw { code: 'bad' };
       if (!j.ok) throw { code: j.error || 'bad', detail: j.detail };

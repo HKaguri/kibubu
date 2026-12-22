@@ -405,9 +405,14 @@ h2.sec button{font:600 14px var(--fb);color:var(--red);min-height:44px}
     <p id="dlmsg" role="status" style="margin:10px 0 0"></p>
   </div>
   <div class="card setp" data-set="nudge">
-    <h3>Hourly check-ins</h3>
-    <p>While Kibubu is open it nudges you every hour you have not logged anything. Your phone calendar can carry hourly reminders too.</p>
-    <div class="btns"><button class="btn ghost" id="nudgetoggle">Pause check-ins</button></div>
+    <h3>Notifications</h3>
+    <p id="nf-st">Hourly reminders from 7am to 9pm, and a heads-up when your partner logs an entry.</p>
+    <div class="btns"><button class="btn red" id="nf-on">Turn on notifications</button><button class="btn ghost" id="nf-test" hidden>Send a test</button></div>
+    <label class="nfrow"><span><b>Hourly reminders</b><small>7am to 9pm. Skipped when you logged something in the last 45 minutes. 7am brings yesterday's summary, 8pm a wrap-up.</small></span><input type="checkbox" class="sw" id="nf-rem"></label>
+    <label class="nfrow"><span><b id="nf-parl">When your partner logs an entry</b><small>Instantly between 7am and 9pm. Anything logged at night arrives as one 7am summary.</small></span><input type="checkbox" class="sw" id="nf-par"></label>
+    <h4 style="margin:18px 0 4px">While Kibubu is open</h4>
+    <p>An in-app check-in also appears every hour you have not logged anything.</p>
+    <div class="btns"><button class="btn ghost" id="nudgetoggle">Pause in-app check-ins</button></div>
   </div>
   <div class="card setp" data-set="pin">
     <h3>Your PIN</h3>
@@ -438,6 +443,9 @@ h2.sec button{font:600 14px var(--fb);color:var(--red);min-height:44px}
     <p id="devmsg" role="status" style="margin:10px 0 0"></p>
     <p style="margin:14px 0 8px">📦 <b>Developer kit:</b> one zip with every app file, the sync script, the workbook tools, a handover brief and a ready-made prompt for another AI. Download a fresh one after every update.</p>
     <div class="btns"><button class="btn ghost" id="devkit">Download developer kit</button></div>
+    <h4 style="margin:18px 0 4px">Trusted phones</h4>
+    <p style="margin:0 0 8px">Phones that passed verification. Approve a phone that is waiting, or remove a lost one so it must verify again.</p>
+    <div id="tphones" class="tphones"><p class="muted">Open this panel online to load the list.</p></div>
     <p id="phonetxt" style="margin:14px 0 8px"></p>
     <div class="btns"><button class="btn ghost" id="phonechg">Set up this phone for someone else</button></div>
   </div>
@@ -620,6 +628,24 @@ header.top #hidebal,header.top #aibtn{width:38px;height:38px;font-size:18px;flex
 #nudge .x{font-weight:700;min-height:42px;padding:0 6px}
 </style>
 <div class="banner" id="updbar" hidden role="alert"><p><b>A new revamped Kibubu is here</b>Tap update to get the latest features.</p><button class="btn" id="updgo">Update</button><button class="x" id="updx" aria-label="Update later" style="font-weight:700;min-height:42px;padding:0 6px;color:#fff">Later</button></div>
+<div id="verify" hidden role="dialog" aria-modal="true" aria-labelledby="vf-h">
+  <div class="vf">
+    <div class="vf-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2.8l7.5 3v5.6c0 4.6-3.1 8.6-7.5 9.8-4.4-1.2-7.5-5.2-7.5-9.8V5.8z"/><path d="M8.8 12.2l2.2 2.2 4.4-4.6"/></svg></div>
+    <p class="vf-k">Kibubu security</p>
+    <h2 id="vf-h">Verify this phone</h2>
+    <p id="vf-p"></p>
+    <div id="vf-a"><button class="vf-btn" id="vf-send">Send my code</button></div>
+    <div id="vf-b" hidden>
+      <input id="vf-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" aria-label="6-digit code">
+      <button class="vf-btn" id="vf-ok">Verify</button>
+      <button class="vf-link" id="vf-resend">Send a new code</button>
+    </div>
+    <p class="vf-err" id="vf-e" role="alert"></p>
+    <button class="vf-link" id="vf-ask"></button>
+    <button class="vf-link" id="vf-later" hidden>Not now</button>
+    <p class="vf-foot">Kibubu asks once per phone: when it is new, reinstalled or its data was cleared.</p>
+  </div>
+</div>
 <div class="banner" id="nudge" hidden role="status"><p><b>Hourly check-in</b><span id="nudgetxt">Spent, earned or saved anything in the last hour?</span></p><button class="btn" id="nudgego">Log it</button><button class="x" id="nudgex" aria-label="Remind me later">Later</button></div>
 <div id="toast" role="status"></div>
 <canvas id="fx"></canvas>
@@ -868,6 +894,36 @@ header.top #hidebal,header.top #aibtn{width:38px;height:38px;font-size:18px;flex
 [data-ui] .bring::before{inset:4px}
 [data-ui=big5] .bring b,[data-ui=aristo] .bring b{font-weight:500}
 @media (prefers-reduced-motion:reduce){.bud.anim,.bud.anim .track u,.bdet,.bring,#hidebal .eye{animation:none}}
+
+/* ---------- verification screen + notification settings (Kibubu 24) ---------- */
+#verify{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:24px;background:radial-gradient(120% 70% at 50% 0,#1b2230 0,#0b0d12 60%);color:#eef1f6;overflow:hidden}
+#verify .vf{width:min(400px,100%);text-align:center}
+.vf-ic{width:68px;height:68px;margin:0 auto 18px;border-radius:22px;display:grid;place-items:center;background:linear-gradient(145deg,#2a3346,#161b26);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08),0 18px 40px -16px rgba(0,0,0,.7)}
+.vf-ic svg{width:34px;height:34px;fill:none;stroke:#8fb4ff;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.vf-k{margin:0;font:600 11px/1 "Instrument Sans",system-ui,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#7f8aa0}
+#verify h2{font:700 30px/1.1 "Instrument Sans",system-ui,sans-serif;letter-spacing:-.02em;margin:10px 0 10px;color:#fff}
+#vf-p{color:#a9b2c3;line-height:1.5;margin:0 0 22px;font-size:15px}
+.vf-btn{width:100%;min-height:54px;border-radius:14px;background:#eef1f6;color:#0b0d12;font:700 16px/1 "Instrument Sans",system-ui,sans-serif}
+.vf-btn:disabled{opacity:.5}
+#vf-code{width:100%;box-sizing:border-box;min-height:64px;border-radius:14px;border:1px solid #2c3445;background:#121722;color:#fff;text-align:center;font:600 30px/1 ui-monospace,Menlo,monospace;letter-spacing:.5em;padding-left:.5em;margin-bottom:12px}
+#vf-code:focus{outline:2px solid #8fb4ff;outline-offset:2px}
+.vf-link{display:block;margin:14px auto 0;color:#8fb4ff;font-weight:600;font-size:14px;min-height:40px}
+.vf-link:disabled{color:#55607a}
+.vf-err{min-height:20px;color:#ff8a80;font-size:14px;margin:12px 0 0}
+.vf-err.ok{color:#7ee0a8}
+.vf-foot{color:#5f6a80;font-size:12px;margin:22px 0 0;line-height:1.5}
+.nfrow{display:flex;gap:14px;align-items:center;justify-content:space-between;padding:14px 0;border-top:1px solid var(--line);cursor:pointer}
+.nfrow span{display:grid;gap:3px}.nfrow small{color:var(--mute);font-size:13px;line-height:1.4}
+.sw{appearance:none;-webkit-appearance:none;flex:none;width:50px;height:30px;border-radius:999px;background:var(--line);position:relative;cursor:pointer;transition:background .2s;margin:0}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s cubic-bezier(.2,.8,.2,1)}
+.sw:checked{background:var(--red)}.sw:checked::after{transform:translateX(20px)}
+.sw:disabled{opacity:.45}
+.tphones{display:grid;gap:8px;margin-bottom:10px}
+.tph{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line)}
+.tph div{flex:1;min-width:0}.tph b{display:block;font-size:14px}.tph small{color:var(--mute);font-size:12px}
+.tph.wait{box-shadow:inset 0 0 0 1.5px var(--red)}
+.tph .btn{min-height:36px;padding:0 12px;font-size:13px}
+.muted{color:var(--mute)}
 /* ---------- picker ---------- */
 .tabem{display:none}
 .uis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0 16px}
@@ -934,9 +990,9 @@ const QUOTES = [
  {"k":"Modern","t":"Small daily improvements over time lead to stunning results.","e":"","s":"Robin Sharma"}
 ]
 ;
-const APP_VERSION = 23;
+const APP_VERSION = 24;
 const APP_RELEASED = '22 December 2026';
-const WHATS_NEW = ['Budget comes alive: bars grow in, percentages count up, and tapping a line morphs it open with a progress ring, what\'s left, a per-day allowance and the latest entries', 'The hide-balances button shows an open eye when balances show and a closed eye when they are hidden', 'The 🐷 savings bubble now looks the same in every interface'];
+const WHATS_NEW = ['Notifications: a short reminder every hour from 7am to 9pm (yesterday\'s summary at 7am, a wrap-up at 8pm), and an alert when your partner logs an entry. Turn them on in Settings › Notifications', 'Security: every new, reinstalled or reset phone verifies once with a code sent to your WhatsApp', 'Henry can see trusted phones, approve a waiting phone and remove a lost one in Developer settings'];
 const PEOPLE = { henry: { name: 'Henry', i: 'H', cls: '' }, essie: { name: 'Essie', i: 'E', cls: 'e' } };
 const DEFAULT_PIN = '2027';
 const $ = id => document.getElementById(id);
@@ -1065,7 +1121,9 @@ $('su-go').onclick = () => {
   if (!w) { $('su-e').textContent = v ? 'Kibubu is set up for Henry and Essie. Type one of those names.' : 'Type your name first.'; return; }
   if (!$('su-code').hidden) { const c = $('su-code').value.trim(); if (!c) { $('su-e').textContent = 'Type the family code too (ask Henry).'; return; } KibubuGo.Cloud.setup(KibubuGo.Cloud.state().url, c); }
   try { localStorage.setItem('kibubu-phone', w); } catch (e) {}
+  try { const C = KibubuGo.Cloud; if (C.tokenWho() && C.tokenWho() !== w && C.tokenWho() !== 'henry') C.resetDevice(); } catch (e) {}
   startScreens(); selectWho(w);
+  setTimeout(() => { try { KibubuGo.Cloud.soon(50); } catch (e) {} }, 50);
 };
 $('su-name').addEventListener('keydown', e => { if (e.key === 'Enter') $('su-go').click(); });
 $('devin').onclick = () => { drawPeople(true); selectWho('henry'); lockMsg('Developer sign-in: Henry, enter your PIN'); };
@@ -1145,7 +1203,7 @@ function hourlyNudge() {
 setInterval(() => { idleCheck(); hourlyNudge(); }, 15000);
 $('nudgego').onclick = () => { $('nudge').hidden = true; openSheet(); };
 $('nudgex').onclick = () => { $('nudge').hidden = true; S.lastNudge = Date.now(); };
-$('nudgetoggle').onclick = () => { S.nudgeOff = !S.nudgeOff; $('nudgetoggle').textContent = S.nudgeOff ? 'Resume check-ins' : 'Pause check-ins'; toast(S.nudgeOff ? 'Check-ins paused for this session' : 'Check-ins back on'); };
+$('nudgetoggle').onclick = () => { S.nudgeOff = !S.nudgeOff; $('nudgetoggle').textContent = S.nudgeOff ? 'Resume in-app check-ins' : 'Pause in-app check-ins'; toast(S.nudgeOff ? 'Check-ins paused for this session' : 'Check-ins back on'); };
 $('updgo').onclick = () => KibubuGo.Updates.apply();
 $('updx').onclick = () => { $('updbar').hidden = true; updLater = true; };
 let updLater = false;
@@ -1734,7 +1792,7 @@ $('devkit').onclick = () => {
   });
 };
 async function buildDevKit() {
-  const APPFILES = ['index.html', 'sync.js', 'features.js', 'assistant.js', 'xlsxfill.js', 'sw.js', 'config.js', 'manifest.webmanifest', 'Code.gs', 'README.md', 'HANDOVER.md', 'meals.json', 'workbook.json', 'jszip.min.js', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
+  const APPFILES = ['index.html', 'sync.js', 'features.js', 'assistant.js', 'xlsxfill.js', 'sw.js', 'config.js', 'manifest.webmanifest', 'Code.gs', 'README.md', 'HANDOVER.md', 'meals.json', 'workbook.json', 'jszip.min.js', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'badge-96.png', 'notif-reminder.jpg', 'notif-entry.jpg', 'notif-morning.jpg', 'notif-evening.jpg'];
   const get = async f => { try { const r = await fetch(f + '?kit=' + Date.now(), { cache: 'no-store' }); if (r.ok) return r; } catch (e) {} try { return await caches.match(f, { ignoreSearch: true }) || null; } catch (e) { return null; } };
   const zip = new JSZip(), root = zip.folder('Kibubu ' + APP_VERSION + ' developer kit'), app = root.folder('app'), missing = [];
   let n = 0;
@@ -1774,7 +1832,7 @@ async function buildDevKit() {
 
 $('phonechg').onclick = () => dialog('<h3>Set up this phone again?</h3><p>Kibubu will ask whose phone this is. Entries stay safe.</p><div class="btns"><button class="btn red" id="pc-y">Yes</button><button class="btn ghost" id="pc-n">Cancel</button></div>', close => {
   $('pc-n').onclick = close;
-  $('pc-y').onclick = () => { try { localStorage.removeItem('kibubu-phone'); } catch (e) {} close(); lockApp(); go('home'); startScreens(); };
+  $('pc-y').onclick = () => { try { localStorage.removeItem('kibubu-phone'); } catch (e) {} try { KibubuGo.Cloud.resetDevice(); } catch (e) {} close(); lockApp(); go('home'); startScreens(); };
 });
 
 /* ---------- sounds (made in the app, no files) ---------- */
@@ -2050,7 +2108,7 @@ const SETS = [
   ['balances', '🙈', '#e6e6e6', 'Hide balances', () => hideBal() ? 'Hidden' : 'Showing'],
   ['plan', '🧭', '#ffe9d6', 'Plan tools', () => 'Goals, bills…'],
   ['excel', '📊', '#dcf3ef', 'Excel workbook', () => 'Download'],
-  ['nudge', '⏰', '#fff1c9', 'Check-ins', () => S.nudgeOff ? 'Paused' : 'Hourly'],
+  ['nudge', '🔔', '#fff1c9', 'Notifications', () => Push.on() ? 'On' : 'Off'],
   ['lock', '🔒', '#e3e8ef', 'Lock now', () => ''],
   ['about', 'ℹ️', '#e8eefc', 'About', () => 'Kibubu ' + APP_VERSION],
   ['dev', '🛠', '#2b2b2b', 'Developer', () => 'Henry only']
@@ -2070,11 +2128,156 @@ function openSet(k) {
   v.querySelectorAll('.setp').forEach(c => c.classList.toggle('on', c.dataset.set === k || (k === 'dev' && c.dataset.set === 'sync')));
   $('setback').hidden = false; $('settitle').textContent = (SETS.find(x => x[0] === k) || [0, 0, 0, ''])[3];
   if (k === 'plan' && window.KF) KF.render();
+  if (k === 'nudge') drawNotif();
+  clearInterval(tpTimer); if (k === 'dev') { loadPhones(); tpTimer = setInterval(() => { if ($('v-me').classList.contains('setopen') && $('devcard').classList.contains('on')) loadPhones(); else clearInterval(tpTimer); }, 6000); }
   window.scrollTo(0, 0);
 }
 function closeSet() { const v = $('v-me'); v.classList.remove('setopen'); v.querySelectorAll('.setp').forEach(c => c.classList.remove('on')); $('setback').hidden = true; drawSettings(); }
 $('setgrid').addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (b) openSet(b.dataset.open); });
 $('setbackbtn').onclick = closeSet;
+
+
+/* ---------- phone verification (one time per phone) ---------- */
+let vfPoll = null, vfCool = 0, vfOptional = false;
+const vfWho = () => phoneOwner() || S.who;
+function showVerify(opt) {
+  const C = KibubuGo.Cloud, w = vfWho(); if (!w) return;
+  if (!opt && !C.needsVerify()) return;
+  if (!$('verify').hidden) return;
+  vfOptional = !!opt;
+  $('verify').hidden = false; $('vf-a').hidden = false; $('vf-b').hidden = true; $('vf-e').textContent = ''; $('vf-e').className = 'vf-err';
+  $('vf-later').hidden = !vfOptional;
+  $('vf-p').textContent = PEOPLE[w].name + ', for your security Kibubu confirms it is really you on this phone. We will send a 6-digit code to your WhatsApp.';
+  $('vf-ask').textContent = w === 'henry' ? 'Can\'t get the code?' : 'Ask Henry to approve this phone instead';
+  $('vf-ask').hidden = false;
+}
+function vfMsg(t, ok) { $('vf-e').textContent = t; $('vf-e').className = 'vf-err' + (ok ? ' ok' : ''); }
+function vfCooldown() {
+  vfCool = 45; const b = $('vf-resend'); b.disabled = true;
+  const t = setInterval(() => { vfCool--; b.textContent = vfCool > 0 ? 'Send a new code in ' + vfCool + 's' : 'Send a new code'; if (vfCool <= 0) { clearInterval(t); b.disabled = false; } }, 1000);
+}
+async function vfSend() {
+  const w = vfWho(); $('vf-send').disabled = true; vfMsg('Sending…', true);
+  try {
+    const r = await KibubuGo.Cloud.sendCode(w);
+    if (r.ok && r.via !== 'none') {
+      $('vf-a').hidden = true; $('vf-b').hidden = false; vfCooldown(); setTimeout(() => $('vf-code').focus(), 50);
+      vfMsg((r.via === 'whatsapp' ? 'Code sent to your WhatsApp ' : 'WhatsApp did not go through, so the code went to your email ') + r.to + '.', true);
+    } else if (r.ok) { vfMsg('No WhatsApp number is set up for ' + PEOPLE[w].name + ' yet.'); vfAsk(true); }
+    else vfMsg(r.error === 'toomany' ? 'Too many codes asked for. Wait an hour, or ask Henry to approve.' : r.error === 'key' ? 'The family code on this phone is wrong.' : 'Could not send the code. Try again.');
+  } catch (e) { vfMsg('You are offline. Connect to the internet to verify this phone.'); }
+  $('vf-send').disabled = false;
+}
+async function vfCheck() {
+  const code = $('vf-code').value.replace(/\D/g, '');
+  if (code.length !== 6) return vfMsg('Type all 6 digits.');
+  $('vf-ok').disabled = true;
+  try {
+    const r = await KibubuGo.Cloud.checkCode(code);
+    if (r.ok) return vfDone();
+    $('vf-code').value = '';
+    vfMsg(r.error === 'wrong' ? 'That code is not right. ' + r.left + (r.left === 1 ? ' try' : ' tries') + ' left.' : r.error === 'expired' ? 'That code has expired. Send a new one.' : r.error === 'toomany' ? 'Too many wrong tries. Send a new code.' : 'Could not check the code. Try again.');
+  } catch (e) { vfMsg('You are offline. Connect and try again.'); }
+  $('vf-ok').disabled = false;
+}
+async function vfAsk(auto) {
+  const w = vfWho();
+  if (w === 'henry') { vfMsg('Open the Kibubu Sync sheet › Extensions › Apps Script, choose approveLatestPhone and press Run. This phone unlocks by itself.', true); }
+  else vfMsg('Waiting for Henry… On his phone: photo › Developer › Trusted phones › Approve.', true);
+  if (!auto) { try { await KibubuGo.Cloud.sendCode(w); } catch (e) {} }
+  clearInterval(vfPoll); const t0 = Date.now();
+  vfPoll = setInterval(async () => {
+    if (Date.now() - t0 > 15 * 60000) { clearInterval(vfPoll); vfMsg('The request expired. Tap Send my code to try again.'); return; }
+    try { const r = await KibubuGo.Cloud.pollApproval(); if (r.ok) vfDone(); } catch (e) {}
+  }, 4000);
+}
+function vfDone() {
+  clearInterval(vfPoll); $('vf-ok').disabled = false; $('vf-code').value = '';
+  $('verify').hidden = true; toast('Phone verified'); KibubuGo.Cloud.soon(100);
+  const after = () => { if (Push.ok() && Notification.permission === 'default') offerPush(); else Push.subscribe(false).catch(() => {}); };
+  const t = setInterval(() => { if (S.who && $('lock').hidden) { clearInterval(t); setTimeout(after, 800); } }, 800);
+}
+$('vf-send').onclick = vfSend; $('vf-resend').onclick = vfSend; $('vf-ok').onclick = vfCheck;
+$('vf-code').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6); if (e.target.value.length === 6) vfCheck(); });
+$('vf-ask').onclick = () => vfAsk(false);
+$('vf-later').onclick = () => { clearInterval(vfPoll); $('verify').hidden = true; };
+
+/* ---------- push notifications ---------- */
+const b64uBytes = s => { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+const Push = {
+  ok: () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && !window.KIBUBU_NO_SW,
+  on: () => Push.ok() && Notification.permission === 'granted',
+  async enable() {
+    if (!this.ok()) throw { code: 'unsupported' };
+    const perm = await Notification.requestPermission(); if (perm !== 'granted') throw { code: 'denied' };
+    return this.subscribe(true);
+  },
+  async subscribe(force) {
+    if (!this.on()) return null;
+    const C = KibubuGo.Cloud; if (!C.hasToken()) throw { code: 'verify' };
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) { const k = await C.op('push_key'); if (!k.ok) throw { code: k.error }; sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uBytes(k.key) }); }
+    const mark = sub.endpoint + '|' + todayStr(); let last = ''; try { last = localStorage.getItem('kibubu-pushsent'); } catch (e) {}
+    if (force || last !== mark) { const r = await C.op('push_sub', { sub: { endpoint: sub.endpoint } }); if (!r.ok) throw { code: r.error }; try { localStorage.setItem('kibubu-pushsent', mark); } catch (e) {} }
+    return sub;
+  }
+};
+const nfPrefs = () => Object.assign({ remind: true, partner: true }, ((S.set || {})['notif:' + S.who] || {}).v || {});
+function drawNotif() {
+  if (!S.who || !$('nf-on')) return;
+  const other = PEOPLE[S.who === 'henry' ? 'essie' : 'henry'].name, pf = nfPrefs(), on = Push.on();
+  $('nf-parl').textContent = 'When ' + other + ' logs an entry';
+  $('nf-rem').checked = pf.remind; $('nf-par').checked = pf.partner;
+  $('nf-on').hidden = on; $('nf-test').hidden = !on;
+  $('nf-st').textContent = !Push.ok() ? 'This phone or browser cannot show Kibubu notifications. Install the Kibubu app (APK) to get them.'
+    : Notification.permission === 'denied' ? 'Notifications are blocked for Kibubu. Turn them on in your phone Settings › Apps › Kibubu › Notifications, then come back.'
+    : on ? 'Notifications are on for this phone.' : 'Hourly reminders from 7am to 9pm, and a heads-up when ' + other + ' logs an entry.';
+  $('nudgetoggle').textContent = S.nudgeOff ? 'Resume in-app check-ins' : 'Pause in-app check-ins';
+}
+async function turnOnPush() {
+  try { await Push.enable(); toast('Notifications on'); }
+  catch (e) {
+    if (e && (e.code === 'verify' || e.code === 'device')) { showVerify(true); }
+    else toast(e && e.code === 'denied' ? 'Notifications were not allowed' : e && e.code === 'unsupported' ? 'Not supported on this phone' : 'Could not turn on notifications. Check your connection.');
+  }
+  drawNotif(); try { drawSettings(); } catch (e) {}
+}
+function offerPush() {
+  try { if (localStorage.getItem('kibubu-pushasked')) return; localStorage.setItem('kibubu-pushasked', '1'); } catch (e) {}
+  dialog('<h3>Stay on top of the budget</h3><p>Kibubu can send a short reminder every hour from 7am to 9pm, and tell you when ' + esc(PEOPLE[S.who === 'henry' ? 'essie' : 'henry'].name) + ' logs an entry. You can change this any time in Settings › Notifications.</p><div class="btns"><button class="btn red" id="op-y">Turn on notifications</button><button class="btn ghost" id="op-n">Not now</button></div>', close => {
+    $('op-n').onclick = close; $('op-y').onclick = () => { close(); turnOnPush(); };
+  });
+}
+$('nf-on').onclick = turnOnPush;
+$('nf-test').onclick = async () => {
+  try { await Push.subscribe(true); const r = await KibubuGo.Cloud.op('push_test'); toast(r.ok && r.reached ? 'Test sent. It arrives in a few seconds.' : 'Could not reach this phone. Try turning notifications off and on.'); }
+  catch (e) { if (e && (e.code === 'verify' || e.code === 'device')) showVerify(true); else toast('Could not send the test. Check your connection.'); }
+};
+['nf-rem', 'nf-par'].forEach(id => $(id).addEventListener('change', async () => {
+  await setSetting('notif:' + S.who, { remind: $('nf-rem').checked, partner: $('nf-par').checked });
+  toast('Saved'); drawNotif();
+}));
+
+/* ---------- trusted phones (Henry) ---------- */
+let tpTimer = null;
+async function loadPhones() {
+  const box = $('tphones'); if (!box || !S.owner) return;
+  try {
+    const r = await KibubuGo.Cloud.op('devices');
+    if (!r.ok) { box.innerHTML = '<p class="muted">' + (r.error === 'device' ? 'Verify this phone first to manage trusted phones.' : 'Could not load the list.') + '</p>'; return; }
+    const pend = (r.pending || []).map(p => '<div class="tph wait"><div><b>' + esc(PEOPLE[p.who] ? PEOPLE[p.who].name : p.who) + ' · ' + esc(p.name) + '</b><small>Waiting for approval</small></div><button class="btn red" data-appr="' + esc(p.dev) + '">Approve</button></div>').join('');
+    const ph = (r.phones || []).map(p => '<div class="tph"><div><b>' + esc(PEOPLE[p.who] ? PEOPLE[p.who].name : p.who) + ' · ' + esc(p.name) + (p.row === r.me ? ' (this phone)' : '') + '</b><small>Verified ' + esc(p.verified) + ' · last seen ' + esc(p.seen) + (p.push ? ' · notifications on' : '') + '</small></div>' + (p.row === r.me ? '' : '<button class="btn ghost" data-rev="' + p.row + '">Remove</button>') + '</div>').join('');
+    box.innerHTML = pend + (ph || '<p class="muted">No trusted phones yet.</p>');
+  } catch (e) { box.innerHTML = '<p class="muted">Go online to load trusted phones.</p>'; }
+}
+$('tphones').addEventListener('click', async e => {
+  const a = e.target.closest('[data-appr]'), rv = e.target.closest('[data-rev]');
+  if (a) { a.disabled = true; const r = await KibubuGo.Cloud.op('approve', { dev_id: a.dataset.appr }).catch(() => ({})); toast(r.ok ? 'Approved. The phone unlocks in a few seconds.' : 'Could not approve'); loadPhones(); }
+  if (rv) dialog('<h3>Remove this phone?</h3><p>It stops syncing until it is verified again. Use this for a lost or old phone.</p><div class="btns"><button class="btn red" id="rv-y">Remove</button><button class="btn ghost" id="rv-n">Cancel</button></div>', close => {
+    $('rv-n').onclick = close; $('rv-y').onclick = async () => { close(); await KibubuGo.Cloud.op('revoke', { row: +rv.dataset.rev }).catch(() => {}); toast('Phone removed'); loadPhones(); };
+  });
+});
 
 /* ---------- hide balances ---------- */
 const hideKey = () => 'kibubu-hide-' + (S.who || '');
@@ -2203,6 +2406,9 @@ window.KibubuDebug = { get S() { return S; }, planOf, photoOf, budOv };
     G.Cloud.on(() => { if (!G.Cloud.state().busy && G.Cloud.state().last) done(); }); setTimeout(done, 15000);
   }
   G.Cloud.on(() => { drawSync(); if (S.tab === 'me') drawCloud(); });
+  G.Cloud.onDevice = () => showVerify();
+  if (G.Cloud.needsVerify()) setTimeout(() => showVerify(), 400);
+  setTimeout(() => { if (Push.on()) Push.subscribe(false).catch(() => {}); }, 4000);
   G.Cloud.onSynced = r => toast(r.pulled && !r.sent ? 'Updated from the other phone' : 'Synced with the family sheet');
   G.Updates.onReady = () => { $('updbar').hidden = updLater; };
   G.Updates.init();

@@ -2,6 +2,7 @@
  * Kibubu family sync — free, runs in your own Google account.
  * Setup: paste this into Extensions › Apps Script of a new Google Sheet, run "setup" once,
  * then Deploy › New deployment › Web app (Execute as: Me, Who has access: Anyone).
+ * Kibubu 24: phone verification and notifications — see setupSecurity and setupNotifications at the bottom.
  */
 const SHEET = 'Kibubu Entries';
 const HEAD = ['Date', 'Type', 'Category', 'Amount', 'Details', 'Logged by', 'Note', 'Narration', 'ID', 'Logged at', 'Updated at', 'Deleted'];
@@ -50,8 +51,23 @@ function doPost(e) {
   let req;
   try { req = JSON.parse(e.postData.contents); } catch (x) { return out({ ok: false, error: 'bad request' }); }
   if (String(req.key || '') !== PropertiesService.getScriptProperties().getProperty('KEY')) return out({ ok: false, error: 'key' });
+  const sec = security_(req); if (sec) return out(sec);
+  const me = deviceOf_(req.dev), secured = PropertiesService.getScriptProperties().getProperty('SECURITY') === 'on';
+  if (secured && !me) return out({ ok: false, error: 'device' });
+  if (me && (!(me.r[D.seen] instanceof Date) || Date.now() - me.r[D.seen].getTime() > 600000)) me.sh.getRange(me.row, D.seen + 1).setValue(new Date());
+  if (req.op === 'devices' || req.op === 'approve' || req.op === 'revoke') return out(me ? devAdmin_(req, me) : { ok: false, error: 'device' });
+  if (req.op === 'push_key') return out({ ok: true, key: vapid_().pub });
+  if (req.op === 'push_sub') { if (!me) return out({ ok: false, error: 'device' }); me.sh.getRange(me.row, D.ep + 1).setValue(String((req.sub || {}).endpoint || '').slice(0, 1000)); return out({ ok: true }); }
+  if (req.op === 'inbox') {
+    if (!me) return out({ ok: true, items: [] });
+    let box = []; try { box = JSON.parse(me.r[D.inbox] || '[]'); } catch (x) {}
+    me.sh.getRange(me.row, D.inbox + 1).setValue('[]');
+    return out({ ok: true, items: box });
+  }
+  if (req.op === 'push_test') { if (!me) return out({ ok: false, error: 'device' }); return out({ ok: true, reached: pushTo_(me.who, [{ kind: 'reminder', title: 'Notifications are on', body: 'Kibubu will remind you hourly from 7am to 9pm and tell you when ' + PEOPLE_[me.who === 'henry' ? 'essie' : 'henry'] + ' logs an entry.', url: './' }], { urgent: true }) }); }
   if (req.op === 'ask') { try { return out(ask_(req)); } catch (x) { return out({ ok: false, error: 'ai', detail: String(x && x.message || x).slice(0, 160) }); } }
   const lock = LockService.getScriptLock();
+  let reply, fresh = [], actor = me ? me.who : '';
   lock.waitLock(25000);
   try {
     const sh = sheet_(), tz = Session.getScriptTimeZone();
@@ -65,7 +81,7 @@ function doPost(e) {
       if (c.del) { if (i !== undefined) { vals[i][C.del] = 'yes' + (c.reason ? ' — ' + String(c.reason).slice(0, 200) : ''); vals[i][C.upd] = new Date(); } return; }
       const p = String(c.d).split('-').map(Number);
       const row = [new Date(p[0], p[1] - 1, p[2]), c.type, c.cat, Number(c.amt), c.details, c.byName, c.note, c.story, c.id, c.at ? new Date(c.at) : '', new Date(), ''];
-      if (i !== undefined) vals[i] = row; else { at[c.id] = vals.length; vals.push(row); }
+      if (i !== undefined) vals[i] = row; else { at[c.id] = vals.length; vals.push(row); if (!/L$/.test(String(c.id))) { fresh.push(c); if (!actor) actor = String(c.by || ''); } }
     });
     if (changes.length && vals.length) {
       sh.getRange(2, 1, vals.length, HEAD.length).setValues(vals);
@@ -78,8 +94,10 @@ function doPost(e) {
       note: String(r[C.note] || ''), story: String(r[C.story] || ''), by: String(r[C.by] || '').toLowerCase(),
       at: r[C.at] instanceof Date ? r[C.at].getTime() : 0
     }));
-    return out({ ok: true, entries: entries, settings: settings_(req.settings || []), sheetUrl: SpreadsheetApp.getActive().getUrl() });
+    reply = { ok: true, entries: entries, settings: settings_(req.settings || []), sheetUrl: SpreadsheetApp.getActive().getUrl() };
   } finally { lock.releaseLock(); }
+  try { notifyPartner_(fresh, actor); } catch (x) {}
+  return out(reply);
 }
 
 /* Budgets and photos shared by both phones. One row per setting; the newest change wins. */
@@ -130,3 +148,252 @@ function testAI() {
   const r = ask_({ mode: 'chat', question: 'Say hello to Henry and Essie in one short sentence.', context: { today: new Date().toISOString().slice(0, 10) } });
   Logger.log(JSON.stringify(r));
 }
+
+/* =====================================================================================
+   SECURITY + NOTIFICATIONS (Kibubu 24)
+   One-time setup — fill in SECURITY_SETUP below, then run setupSecurity once, and run
+   setupNotifications once. Both ask Google for permission the first time; click Allow.
+   The values are copied into Script Properties, so future Code.gs updates keep them.
+   ===================================================================================== */
+const SECURITY_SETUP = {
+  henry: { whatsapp: '', callmebotKey: '', email: '' },   // e.g. whatsapp: '+254712345678', email: 'kagurishindano@gmail.com'
+  essie: { whatsapp: '', callmebotKey: '', email: '' }
+};
+const PEOPLE_ = { henry: 'Henry', essie: 'Essie' };
+const DEVICES = 'Kibubu Devices';
+const DHEAD = ['Token (hashed)', 'Who', 'Phone', 'Status', 'Verified', 'Last seen', 'Push endpoint', 'Inbox', 'Device ID'];
+const D = { hash: 0, who: 1, name: 2, status: 3, ver: 4, seen: 5, ep: 6, inbox: 7, dev: 8 };
+const TZ = 'Africa/Nairobi';
+
+function setupSecurity() {
+  const P = PropertiesService.getScriptProperties();
+  Object.keys(SECURITY_SETUP).forEach(w => {
+    const s = SECURITY_SETUP[w], up = w.toUpperCase();
+    if (s.whatsapp) P.setProperty('WA_' + up, String(s.whatsapp).replace(/[^+\d]/g, ''));
+    if (s.callmebotKey) P.setProperty('WAKEY_' + up, String(s.callmebotKey).trim());
+    if (s.email) P.setProperty('EMAIL_' + up, String(s.email).trim());
+  });
+  devSheet_();
+  const ready = ['henry', 'essie'].map(w => PEOPLE_[w] + ': ' + (P.getProperty('WA_' + w.toUpperCase()) && P.getProperty('WAKEY_' + w.toUpperCase()) ? 'WhatsApp ✓' : 'no WhatsApp') + (P.getProperty('EMAIL_' + w.toUpperCase()) ? ', email ✓' : ', no email'));
+  if (!P.getProperty('WA_HENRY') && !P.getProperty('EMAIL_HENRY')) { Logger.log('Add at least Henry\'s WhatsApp or email first. Security is still OFF.'); return; }
+  try { MailApp.getRemainingDailyQuota(); } catch (e) {}
+  P.setProperty('SECURITY', 'on');
+  Logger.log('Security is ON. Every phone verifies once. ' + ready.join(' · '));
+}
+function securityOff() { PropertiesService.getScriptProperties().deleteProperty('SECURITY'); Logger.log('Security is OFF: phones no longer need verifying.'); }
+/* Emergency: approve the most recent phone waiting for a code (run from the editor). */
+function approveLatestPhone() {
+  const C = CacheService.getScriptCache(), list = JSON.parse(C.get('pendlist') || '[]');
+  if (!list.length) { Logger.log('No phone is waiting. Tap "Send code" on the phone first, then run this within 15 minutes.'); return; }
+  const p = list[list.length - 1]; C.put('appr:' + p.dev, '1', 900);
+  Logger.log('Approved ' + PEOPLE_[p.who] + '\'s phone (' + p.name + '). It unlocks within a few seconds.');
+}
+
+function devSheet_() {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName(DEVICES);
+  if (!sh) { sh = ss.insertSheet(DEVICES); sh.getRange(1, 1, 1, DHEAD.length).setValues([DHEAD]).setFontWeight('bold'); sh.setFrozenRows(1); sh.hideColumns(1); sh.hideColumns(7, 3); }
+  return sh;
+}
+function devRows_() { const sh = devSheet_(), n = sh.getLastRow(); return { sh, vals: n > 1 ? sh.getRange(2, 1, n - 1, DHEAD.length).getValues() : [] }; }
+function sha_(s) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s)).map(b => ((b + 256) % 256).toString(16).padStart(2, '0')).join(''); }
+function rnd6_() { return String(parseInt(Utilities.getUuid().replace(/-/g, '').slice(0, 12), 16) % 1000000).padStart(6, '0'); }
+function mask_(s) { s = String(s || ''); return s.indexOf('@') > 0 ? s.slice(0, 2) + '•••' + s.slice(s.indexOf('@')) : '•••' + s.slice(-3); }
+function deviceOf_(token) {
+  if (!token) return null;
+  const h = sha_(token), d = devRows_();
+  for (let i = 0; i < d.vals.length; i++) if (d.vals[i][D.hash] === h && d.vals[i][D.status] === 'active') return { row: i + 2, who: String(d.vals[i][D.who]), sh: d.sh, r: d.vals[i] };
+  return null;
+}
+function issueToken_(who, name, devId) {
+  const token = Utilities.getUuid() + Utilities.getUuid(), sh = devSheet_();
+  sh.appendRow([sha_(token), who, String(name || 'Phone').slice(0, 60), 'active', new Date(), new Date(), '', '[]', devId || '']);
+  return token;
+}
+
+function sendCode_(who, code, name) {
+  const P = PropertiesService.getScriptProperties(), up = who.toUpperCase();
+  const msg = 'Kibubu verification code: ' + code + '\n\nIt expires in 10 minutes. It was requested for ' + PEOPLE_[who] + ' on a new phone (' + name + '). If this was not you, ignore this message: nobody can get in without the code.';
+  const wa = P.getProperty('WA_' + up), wk = P.getProperty('WAKEY_' + up);
+  if (wa && wk) {
+    try {
+      const r = UrlFetchApp.fetch('https://api.callmebot.com/whatsapp.php?phone=' + encodeURIComponent(wa) + '&text=' + encodeURIComponent(msg) + '&apikey=' + encodeURIComponent(wk), { muteHttpExceptions: true });
+      const t = r.getContentText();
+      if (r.getResponseCode() === 200 && !/invalid|error|not\s+allowed/i.test(t)) return { via: 'whatsapp', to: mask_(wa) };
+    } catch (e) {}
+  }
+  const em = P.getProperty('EMAIL_' + up);
+  if (em) {
+    MailApp.sendEmail({ to: em, subject: 'Kibubu code: ' + code, body: msg, name: 'Kibubu',
+      htmlBody: '<div style="font-family:Arial,sans-serif;max-width:420px;margin:auto;padding:28px;border:1px solid #eee;border-radius:16px"><p style="color:#888;font-size:12px;letter-spacing:.12em;text-transform:uppercase;margin:0">Kibubu · phone verification</p><p style="font-size:40px;letter-spacing:10px;font-weight:700;margin:18px 0">' + code + '</p><p style="color:#444;line-height:1.5">It expires in 10 minutes. It was requested for <b>' + PEOPLE_[who] + '</b> on a new phone (' + name + ').</p><p style="color:#888;font-size:13px">Not you? Ignore this email. Nobody can get in without the code.</p></div>' });
+    return { via: 'email', to: mask_(em) };
+  }
+  return { via: 'none' };
+}
+
+/* Ops that work before a phone is verified. Everything else needs a verified phone when SECURITY is on. */
+function security_(req) {
+  const C = CacheService.getScriptCache(), who = String(req.who || ''), dev = String(req.dev_id || '').slice(0, 64);
+  if (req.op === 'otp_send') {
+    if (!PEOPLE_[who] || !dev) return { ok: false, error: 'bad request' };
+    const n = Number(C.get('otpn:' + who) || 0); if (n >= 6) return { ok: false, error: 'toomany' };
+    C.put('otpn:' + who, String(n + 1), 3600);
+    const code = rnd6_(), name = String(req.dev_name || 'Phone').slice(0, 60);
+    C.put('otp:' + dev, JSON.stringify({ who: who, h: sha_(code), tries: 0, name: name }), 600);
+    const list = JSON.parse(C.get('pendlist') || '[]').filter(p => p.dev !== dev && Date.now() - p.t < 900000);
+    list.push({ dev: dev, who: who, name: name, t: Date.now() }); C.put('pendlist', JSON.stringify(list.slice(-10)), 900);
+    const s = sendCode_(who, code, name);
+    return { ok: true, via: s.via, to: s.to || '' };
+  }
+  if (req.op === 'otp_verify') {
+    const o = JSON.parse(C.get('otp:' + dev) || 'null');
+    if (!o) return { ok: false, error: 'expired' };
+    if (o.tries >= 5) return { ok: false, error: 'toomany' };
+    if (sha_(String(req.code || '')) !== o.h) { o.tries++; C.put('otp:' + dev, JSON.stringify(o), 600); return { ok: false, error: 'wrong', left: 5 - o.tries }; }
+    C.remove('otp:' + dev); dropPending_(dev);
+    return { ok: true, token: issueToken_(o.who, o.name, dev), who: o.who };
+  }
+  if (req.op === 'otp_poll') {
+    if (!C.get('appr:' + dev)) return { ok: false, error: 'wait' };
+    const p = JSON.parse(C.get('pendlist') || '[]').filter(x => x.dev === dev)[0];
+    C.remove('appr:' + dev); if (!p) return { ok: false, error: 'expired' }; dropPending_(dev);
+    return { ok: true, token: issueToken_(p.who, p.name + ' (approved)', dev), who: p.who };
+  }
+  return null;
+}
+
+function dropPending_(dev) { const C = CacheService.getScriptCache(); C.put('pendlist', JSON.stringify(JSON.parse(C.get('pendlist') || '[]').filter(p => p.dev !== dev)), 900); }
+/* Henry's tools: list, approve and remove phones */
+function devAdmin_(req, me) {
+  const C = CacheService.getScriptCache();
+  if (me.who !== 'henry') return { ok: false, error: 'henry only' };
+  if (req.op === 'approve') { C.put('appr:' + String(req.dev_id), '1', 900); return { ok: true }; }
+  const d = devRows_();
+  if (req.op === 'revoke') { const r = Number(req.row); if (r >= 2 && r <= d.vals.length + 1) d.sh.getRange(r, D.status + 1).setValue('removed'); return { ok: true }; }
+  const fmt = v => v instanceof Date ? Utilities.formatDate(v, TZ, 'd MMM yyyy, HH:mm') : '';
+  return { ok: true, me: me.row, phones: d.vals.map((r, i) => ({ row: i + 2, who: String(r[D.who]), name: String(r[D.name]), status: String(r[D.status]), verified: fmt(r[D.ver]), seen: fmt(r[D.seen]), push: !!r[D.ep] })).filter(x => x.status === 'active'),
+    pending: JSON.parse(C.get('pendlist') || '[]').filter(p => Date.now() - p.t < 900000) };
+}
+
+/* ---------------- Web Push (free, no extra accounts): VAPID signed with a P-256 key made here ---------------- */
+const EC_ = (() => {
+  const B = s => BigInt(s), ZERO = B(0), ONE = B(1), TWO = B(2), THREE = B(3);
+  const P = B('0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff');
+  const N = B('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551');
+  const G = [B('0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'), B('0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5')];
+  const mod = (a, m) => { const r = a % m; return r >= ZERO ? r : r + m; };
+  const inv = (a, m) => { let [r0, r1, s0, s1] = [mod(a, m), m, ONE, ZERO]; while (r1 !== ZERO) { const q = r0 / r1; [r0, r1] = [r1, r0 - q * r1]; [s0, s1] = [s1, s0 - q * s1]; } return mod(s0, m); };
+  const add = (p, q) => {
+    if (!p) return q; if (!q) return p;
+    if (p[0] === q[0] && mod(p[1] + q[1], P) === ZERO) return null;
+    const l = p[0] === q[0] ? mod(THREE * p[0] * p[0] - THREE, P) * inv(TWO * p[1], P) % P : mod(q[1] - p[1], P) * inv(mod(q[0] - p[0], P), P) % P;
+    const x = mod(l * l - p[0] - q[0], P); return [x, mod(l * (p[0] - x) - p[1], P)];
+  };
+  const mul = (k, pt) => { let r = null, a = pt; while (k > ZERO) { if (k & ONE) r = add(r, a); a = add(a, a); k >>= ONE; } return r; };
+  const hex = n => n.toString(16).padStart(64, '0');
+  const bytes = h => { const o = []; for (let i = 0; i < h.length; i += 2) { const v = parseInt(h.substr(i, 2), 16); o.push(v > 127 ? v - 256 : v); } return o; };
+  const rand = () => mod(B('0x' + (Utilities.getUuid() + Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '')), N - ONE) + ONE;
+  return {
+    keys() { const d = rand(), Q = mul(d, G); return { d: hex(d), pub: hex(Q[0]) + hex(Q[1]) }; },
+    sign(dHex, msg) {   // ES256 over SHA-256(msg); returns 64-byte r||s as signed bytes
+      const d = B('0x' + dHex), z = B('0x' + sha_(msg));
+      for (;;) { const k = rand(), R = mul(k, G), r = mod(R[0], N); if (r === ZERO) continue; const s = mod(inv(k, N) * (z + r * d), N); if (s === ZERO) continue; return bytes(hex(r) + hex(s)); }
+    },
+    bytes
+  };
+})();
+const b64u_ = b => Utilities.base64EncodeWebSafe(b).replace(/=+$/, '');
+function vapid_() {
+  const P = PropertiesService.getScriptProperties();
+  let d = P.getProperty('VAPID_D'), pub = P.getProperty('VAPID_PUB');
+  if (!d || !pub) { const k = EC_.keys(); d = k.d; pub = b64u_(EC_.bytes('04' + k.pub)); P.setProperty('VAPID_D', d); P.setProperty('VAPID_PUB', pub); }
+  return { d: d, pub: pub };
+}
+function vapidHeader_(endpoint) {
+  const v = vapid_(), aud = endpoint.match(/^https?:\/\/[^/]+/)[0];
+  const sub = PropertiesService.getScriptProperties().getProperty('EMAIL_HENRY') || 'kibubu@example.com';
+  const enc = o => b64u_(Utilities.newBlob(JSON.stringify(o)).getBytes());
+  const input = enc({ typ: 'JWT', alg: 'ES256' }) + '.' + enc({ aud: aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'mailto:' + sub });
+  return 'vapid t=' + input + '.' + b64u_(EC_.sign(v.d, input)) + ', k=' + v.pub;
+}
+
+/* Queue notes for a person and wake their phones. Phones fetch the text from their inbox (op "inbox"). */
+function pushTo_(who, notes, opts) {
+  opts = opts || {};
+  if (!notes.length) return 0;
+  const d = devRows_(), reqs = [], rows = [];
+  d.vals.forEach((r, i) => {
+    if (r[D.who] !== who || r[D.status] !== 'active' || !r[D.ep]) return;
+    let box = []; try { box = JSON.parse(r[D.inbox] || '[]'); } catch (e) {}
+    box = box.concat(notes.map(n => Object.assign({ ts: Date.now() }, n))).slice(-6);
+    d.sh.getRange(i + 2, D.inbox + 1).setValue(JSON.stringify(box));
+    reqs.push({ url: String(r[D.ep]), method: 'post', headers: { Authorization: vapidHeader_(String(r[D.ep])), TTL: '43200', Urgency: opts.urgent ? 'high' : 'normal' }, payload: '', muteHttpExceptions: true });
+    rows.push(i + 2);
+  });
+  if (!reqs.length) return 0;
+  const res = UrlFetchApp.fetchAll(reqs);
+  res.forEach((r, j) => { const c = r.getResponseCode(); if (c === 404 || c === 410) d.sh.getRange(rows[j], D.ep + 1).setValue(''); });
+  return res.filter(r => r.getResponseCode() < 300).length;
+}
+function prefs_(who) {
+  const sh = SpreadsheetApp.getActive().getSheetByName(SETTINGS); let p = { remind: true, partner: true };
+  if (!sh || sh.getLastRow() < 2) return p;
+  const v = sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues().filter(r => r[0] === 'notif:' + who)[0];
+  try { if (v) p = Object.assign(p, JSON.parse(v[1])); } catch (e) {}
+  return p;
+}
+function inWindow_() { const h = Number(Utilities.formatDate(new Date(), TZ, 'H')), m = Number(Utilities.formatDate(new Date(), TZ, 'm')); return h >= 7 && (h < 21 || (h === 21 && m === 0)); }
+const money_ = n => 'KES ' + Math.round(n).toLocaleString('en-US');
+const verb_ = t => t === 'Income' ? 'received' : t === 'Savings' ? 'saved' : 'spent';
+
+/* Called after a sync: tell the other person about new entries (or keep them for 7am). */
+function notifyPartner_(fresh, actor) {
+  if (!fresh.length || !PEOPLE_[actor]) return;
+  const other = actor === 'henry' ? 'essie' : 'henry';
+  if (!prefs_(other).partner) return;
+  const name = PEOPLE_[actor];
+  const one = fresh.length === 1 ? fresh[0] : null;
+  const note = one
+    ? { kind: 'entry', title: name + ' ' + (one.type === 'Income' ? 'received ' : one.type === 'Savings' ? 'saved ' : 'spent ') + money_(Math.abs(one.amt)), body: one.cat + (one.note ? ' · ' + one.note : '') + ' · ' + Utilities.formatDate(new Date(), TZ, 'HH:mm'), url: './' }
+    : { kind: 'entry', title: name + ' logged ' + fresh.length + ' entries', body: fresh.slice(0, 3).map(t => money_(Math.abs(t.amt)) + ' ' + t.cat).join(' · ') + (fresh.length > 3 ? ' · and ' + (fresh.length - 3) + ' more' : ''), url: './' };
+  if (inWindow_()) pushTo_(other, [note]);
+  else { const P = PropertiesService.getScriptProperties(), k = 'Q_' + other.toUpperCase(), q = JSON.parse(P.getProperty(k) || '[]'); q.push({ by: actor, n: fresh.length, sum: fresh.reduce((a, t) => a + Math.abs(t.amt), 0) }); P.setProperty(k, JSON.stringify(q.slice(-50))); }
+}
+
+/* Runs every hour (setupNotifications installs it). Quiet outside 7am–9pm Nairobi time. */
+function kibubuHourly() {
+  if (!inWindow_()) return;
+  const h = Number(Utilities.formatDate(new Date(), TZ, 'H')), today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+  const yest = Utilities.formatDate(new Date(Date.now() - 864e5), TZ, 'yyyy-MM-dd');
+  const sh = sheet_(), n = sh.getLastRow(), vals = n > 1 ? sh.getRange(2, 1, n - 1, HEAD.length).getValues() : [];
+  const day = v => v instanceof Date ? Utilities.formatDate(v, TZ, 'yyyy-MM-dd') : String(v).slice(0, 10);
+  const rows = vals.filter(r => r[C.id] && !r[C.del] && !/L$/.test(String(r[C.id])));
+  const P = PropertiesService.getScriptProperties();
+  ['henry', 'essie'].forEach(who => {
+    const pf = prefs_(who), notes = [], name = PEOPLE_[who];
+    const k = 'Q_' + who.toUpperCase(), q = JSON.parse(P.getProperty(k) || '[]');
+    if (q.length && pf.partner) {
+      const by = q[0].by, cnt = q.reduce((a, x) => a + x.n, 0), sum = q.reduce((a, x) => a + x.sum, 0);
+      notes.push({ kind: 'entry', title: 'While you were away', body: PEOPLE_[by] + ' logged ' + cnt + (cnt === 1 ? ' entry' : ' entries') + ' worth ' + money_(sum) + '.', url: './' });
+    }
+    P.deleteProperty(k);
+    if (pf.remind) {
+      const mine = rows.filter(r => String(r[C.by]).toLowerCase() === who);
+      const tSp = mine.filter(r => day(r[C.date]) === today && r[C.type] === 'Expenses'), ySp = mine.filter(r => day(r[C.date]) === yest && r[C.type] === 'Expenses');
+      const last = mine.reduce((a, r) => Math.max(a, r[C.at] instanceof Date ? r[C.at].getTime() : 0), 0);
+      const tot = tSp.reduce((a, r) => a + Math.abs(Number(r[C.amt]) || 0), 0);
+      const ago = last ? Math.round((Date.now() - last) / 60000) : 99999;
+      if (h === 7) notes.push({ kind: 'morning', title: 'Good morning, ' + name, body: ySp.length ? 'Yesterday you spent ' + money_(ySp.reduce((a, r) => a + Math.abs(Number(r[C.amt]) || 0), 0)) + ' across ' + ySp.length + (ySp.length === 1 ? ' entry' : ' entries') + '. Here\'s to a mindful day.' : 'A fresh day for the family budget. Log as you go and it stays effortless.', url: './' });
+      else if (h === 20) notes.push({ kind: 'evening', title: 'Today\'s wrap-up', body: tSp.length ? money_(tot) + ' spent today across ' + tSp.length + (tSp.length === 1 ? ' entry' : ' entries') + '. Anything you missed?' : 'No spending logged today. If something slipped through, add it before bed.', url: './?add=Expenses' });
+      else if (ago >= 45) notes.push({ kind: 'reminder', title: tSp.length ? 'Today so far: ' + money_(tot) : 'Nothing logged yet today', body: tSp.length ? 'Last entry ' + (ago < 120 ? ago + ' minutes' : Math.round(ago / 60) + ' hours') + ' ago. Spent, earned or saved anything since?' : 'Fare, airtime, lunch? Logging takes five seconds.', url: './?add=Expenses' });
+    }
+    if (notes.length) pushTo_(who, notes);
+  });
+}
+function setupNotifications() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'kibubuHourly').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('kibubuHourly').timeBased().everyHours(1).create();
+  vapid_();
+  Logger.log('Hourly notifications are on (7am–9pm Nairobi time). Turn them on in Kibubu › your photo › Notifications on each phone.');
+}
+function testPush() { ['henry', 'essie'].forEach(w => Logger.log(PEOPLE_[w] + ': ' + pushTo_(w, [{ kind: 'reminder', title: 'Kibubu notifications work', body: 'This is a test from your Apps Script.', url: './' }], { urgent: true }) + ' phone(s) reached')); }

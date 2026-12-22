@@ -11,6 +11,17 @@ Kibubu works with no internet. Entries are saved on the phone. When the phone is
 
 
 
+
+## New in Kibubu 24: phone verification and notifications
+**Upload the app files first and update both phones, then turn security on.** Older app versions can't verify, so they would stop syncing.
+
+1. **Apps Script:** paste the new Code.gs, then Deploy › Manage deployments › ✏️ › New version › Deploy.
+2. **WhatsApp codes (free, through CallMeBot):** each person follows the steps on callmebot.com's "Free WhatsApp API" page to get their own API key. Then fill in `SECURITY_SETUP` at the bottom of Code.gs with each person's number, key and email (the email is the backup channel). Choose `setupSecurity` and press Run.
+3. **Notifications:** choose `setupNotifications` and press Run. On each phone, go to your photo › Notifications › Turn on.
+4. **Emergency:** if a phone can't get a code, Henry approves it from Developer › Trusted phones. Henry's own phone can be approved by running `approveLatestPhone` in Apps Script. `securityOff` turns verification off.
+
+The Excel live feed keeps working with the family code alone.
+
 ## New in Kibubu 23
 - **Budget tab:**
   - Bars grow in and percentages count up when you open it.

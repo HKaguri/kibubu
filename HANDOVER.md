@@ -141,6 +141,7 @@ Phone (PWA / APK) ──POST JSON──► Google Apps Script web app (Code.gs) 
 | `profile:henry`, `profile:essie` | PIN hash and salt, recovery question and answer hash |
 | `theme:<who>` | kibubu, midnight, savanna, ocean or bloom (colour theme, Developer interface only) |
 | `mode:<who>` | signature, dark, white, grey, blue or creme (works with every interface) |
+| `notif:<who>` | {remind, partner} notification switches |
 | `ui:<who>` | big5, aristo, minimal, office, chill or developer |
 | `recurring` | `[{id,type,cat,amt,freq,start,acct,note,by,done:[dates],paused}]` |
 | `debts` | `[{id,name,dir:'owe'|'owed',total,due,payments:[{d,amt,by}],by}]` |
@@ -151,6 +152,18 @@ Phone (PWA / APK) ──POST JSON──► Google Apps Script web app (Code.gs) 
 - An entry ID is base36 time plus random characters, all lowercase.
 - A linked account row has ID = main ID + **"L"** (capital L), type Savings, category = the account, and amount ± the main amount.
 - Linked rows are hidden in History and shown as "from/into <account>" on the main row.
+
+### Security and notifications (Kibubu 24)
+Script Properties:
+- `SECURITY=on`
+- `WA_HENRY`, `WAKEY_HENRY`, `EMAIL_HENRY` (and the same for Essie)
+- `VAPID_D`, `VAPID_PUB` (created automatically)
+- `Q_HENRY`, `Q_ESSIE` (overnight queues)
+
+Ops:
+- otp_send, otp_verify, otp_poll
+- devices, approve, revoke (Henry only)
+- push_key, push_sub, inbox, push_test
 
 ### Sync protocol (Code.gs `doPost`, Content-Type text/plain)
 
@@ -279,6 +292,12 @@ The file name is "CONSOLIDATED FAMILY BUDGET WORKBOOK". It started from a Budget
 18: assistant (built-in plus Gemini).
 19: Settings grid, hide balances, screens that never scroll, built-in sync config, restore after a data clear.
 20: developer kit download (Henry only, PIN locked).
+24: phone verification and push notifications.
+   - Verification: `security_`, `deviceOf_` and the `Kibubu Devices` sheet. Codes go by CallMeBot WhatsApp, with Gmail as the fallback, or Henry approves the phone. Every request carries a `dev` token once SECURITY=on.
+   - Push: Web Push with VAPID; the ES256 signer is in pure Apps Script (`EC_`). Pushes carry no payload; the service worker fetches `op:inbox`.
+   - Hourly trigger: `kibubuHourly`, 7am–9pm Nairobi time. Partner alerts come from `notifyPartner_`; night entries queue in `Q_<WHO>`.
+   - Preferences: the setting `notif:<who>`.
+   - New files: badge-96.png and notif-*.jpg.
 23: Budget tab animation and details.
    - Bars use `--w`/`--i` and the `budgrow` keyframes; `countUp()` animates the percentages.
    - `S.budOpen` holds the open line, which opens with a view transition named `budpc`.

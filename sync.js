@@ -84,17 +84,22 @@
   if (CFG.syncUrl && /^https:\/\/script\.google/.test(CFG.syncUrl)) st.url = CFG.syncUrl;
   if (CFG.familyCode && !/PASTE/i.test(CFG.familyCode)) st.code = String(CFG.familyCode);
   const BUILT_IN = !!(CFG.syncUrl && /^https:\/\/script\.google/.test(CFG.syncUrl));
-  const saveSt = () => LS.set('kibubu-cloud', st);
+  if (!st.devId) st.devId = 'd' + Date.now().toString(36) + Array.from(crypto.getRandomValues(new Uint8Array(10))).map(b => b.toString(16).padStart(2, '0')).join('');
+  const saveSt = () => { LS.set('kibubu-cloud', st); writeAuth(); };
+  /* lets the service worker read notification text and send waiting entries */
+  function writeAuth() { try { caches.open('kibubu-user').then(c => c.put(new Request('_auth'), new Response(JSON.stringify({ url: st.url || '', key: st.code || '', dev: st.token || '' }), { headers: { 'Content-Type': 'application/json' } }))).catch(() => {}); } catch (e) {} }
   let busy = false, again = false, timer = null; const listeners = [];
   const notify = () => { listeners.forEach(f => { try { f(); } catch (e) {} }); if (typeof publishPending === 'function') publishPending(); };
 
   async function call(body) {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 30000);
     let r;
-    try { r = await fetch(st.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), redirect: 'follow', signal: ctl.signal }); }
+    try { r = await fetch(st.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ dev: st.token || '' }, body)), redirect: 'follow', signal: ctl.signal }); }
     catch (e) { throw { code: 'net' }; } finally { clearTimeout(t); }
     const j = await r.json().catch(() => null);
     if (!j) throw { code: 'bad', msg: 'The sync address did not answer like Kibubu sync. Check the address in Me.' };
+    if (!j.ok && body.op) return j;
+    if (!j.ok && j.error === 'device') { if (!st.needVerify) { st.needVerify = true; saveSt(); } setTimeout(() => Cloud.onDevice && Cloud.onDevice(), 0); throw { code: 'device', msg: 'This phone needs a one-time verification.' }; }
     if (!j.ok) throw { code: j.error === 'key' ? 'key' : 'bad', msg: j.error === 'key' ? 'The family code is wrong. Check it in Me.' : (j.error || 'Sync failed.') };
     return j;
   }
@@ -159,7 +164,7 @@
         const changes = st.url && st.code ? buildChanges() : [];
         const c = await caches.open('kibubu-user');
         const settings = st.url && st.code && !st.oldScript ? pendingSettings() : [];
-        await c.put(new Request('_pending'), new Response(JSON.stringify({ url: st.url || '', key: st.code || '', changes, settings }), { headers: { 'Content-Type': 'application/json' } }));
+        await c.put(new Request('_pending'), new Response(JSON.stringify({ url: st.url || '', key: st.code || '', dev: st.token || '', changes, settings }), { headers: { 'Content-Type': 'application/json' } }));
         if ((changes.length || settings.length) && 'serviceWorker' in navigator) {
           const reg = await navigator.serviceWorker.ready;
           if (reg.sync) await reg.sync.register('kibubu-sync').catch(() => {});
@@ -186,6 +191,19 @@
       if (!st.oldScript) n += pendingSettings().length;
       return n;
     },
+    needsVerify: () => !!st.needVerify,
+    async op(name, extra) { return call(Object.assign({ key: st.code, op: name }, extra || {})); },
+    async deviceName() {
+      try { if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) { const h = await navigator.userAgentData.getHighEntropyValues(['model', 'platform']); if (h.model) return h.model; } } catch (e) {}
+      const m = navigator.userAgent.match(/Android [\d.]+; ([^;)]+)/); return m && m[1] !== 'K' ? m[1] : /Android/.test(navigator.userAgent) ? 'Android phone' : /iPhone/.test(navigator.userAgent) ? 'iPhone' : 'Computer';
+    },
+    async sendCode(who) { return this.op('otp_send', { who, dev_id: st.devId, dev_name: await this.deviceName() }); },
+    async checkCode(code) { const r = await this.op('otp_verify', { dev_id: st.devId, code: String(code) }); if (r.ok) this.trusted(r.token, r.who); return r; },
+    async pollApproval() { const r = await this.op('otp_poll', { dev_id: st.devId }); if (r.ok) this.trusted(r.token, r.who); return r; },
+    trusted(token, who) { st.token = token; st.tokenWho = who; st.needVerify = false; st.err = null; saveSt(); notify(); this.soon(100); },
+    resetDevice() { st.token = ''; st.tokenWho = ''; saveSt(); },
+    tokenWho: () => st.tokenWho || '',
+    hasToken: () => !!st.token,
     state() { return { builtIn: BUILT_IN, oldScript: !!st.oldScript, configured: this.configured(), busy, last: st.last || 0, err: st.err || null, url: st.url || '', code: st.code || '', sheet: st.sheet || '', pending: this.pending(), online: navigator.onLine }; },
     statusLine() {
       const s = this.state(), n = s.pending, nn = n + (n === 1 ? ' entry' : ' entries');
@@ -209,7 +227,7 @@
         st.err = null; st.last = Date.now(); saveSt();
         if ((r.sent || r.pulled) && this.onSynced) this.onSynced(r);
       } catch (e) {
-        st.err = e.code === 'net' ? null : (e.msg || 'Sync failed. It will try again.'); saveSt();
+        st.err = e.code === 'net' || e.code === 'device' ? null : (e.msg || 'Sync failed. It will try again.'); saveSt();
         if (e.code === 'net') setTimeout(() => this.sync(), 15000);
       } finally { busy = false; notify(); if (again) setTimeout(() => this.sync(), 300); }
     }
@@ -239,5 +257,6 @@
     apply() { const w = this.reg && this.reg.waiting; if (w) w.postMessage('skip'); else location.reload(); }
   };
 
+  writeAuth();
   window.KibubuGo = { LocalDB, Downloads, Dictation, Assets, Cloud, Updates, _test: { compose, st } };
 })();
