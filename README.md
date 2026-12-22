@@ -12,6 +12,14 @@ Kibubu works with no internet. Entries are saved on the phone. When the phone is
 
 
 
+
+## New in Kibubu 25
+- **Automatic M-Pesa:** see your photo › Auto M-Pesa. MacroDroid forwards each M-Pesa SMS to your private link, and Kibubu shows it on Home ready-filled. Duplicates (same M-Pesa code) are ignored.
+- **Smart defaults:** a note or M-Pesa name you have used before picks its category and account by itself.
+- **Weekly backups:** run `setupBackups` once in Apps Script. Every Sunday at about 2am, a copy goes to Drive › Kibubu Backups, and the newest 12 are kept.
+- **Balance check:** on the 1st of each month at 9am, a notification opens the accounts list.
+- **System health:** Developer › System health shows sync, verification, reminders, backups, the Gemini key and Auto M-Pesa at a glance. Henry also gets a "Back up now" button.
+
 ## New in Kibubu 24: phone verification and notifications
 **Upload the app files first and update both phones, then turn security on.** Older app versions can't verify, so they would stop syncing.
 

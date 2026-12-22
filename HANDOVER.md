@@ -292,6 +292,7 @@ The file name is "CONSOLIDATED FAMILY BUDGET WORKBOOK". It started from a Budget
 18: assistant (built-in plus Gemini).
 19: Settings grid, hide balances, screens that never scroll, built-in sync config, restore after a data clear.
 20: developer kit download (Henry only, PIN locked).
+25: automatic M-Pesa (`smsIn_`, the `Kibubu SMS Inbox` sheet, the token `SMSTOK_<WHO>`, `?op=sms&t=`), weekly backups (`kibubuBackup`/`setupBackups`), health (`op:health`), the 1st-of-month balance check, and learned note/party → category and account (localStorage `kibubu-notecat` and `kibubu-smscat`).
 24: phone verification and push notifications.
    - Verification: `security_`, `deviceOf_` and the `Kibubu Devices` sheet. Codes go by CallMeBot WhatsApp, with Gmail as the fallback, or Henry approves the phone. Every request carries a `dev` token once SECURITY=on.
    - Push: Web Push with VAPID; the ES256 signer is in pure Apps Script (`EC_`). Pushes carry no payload; the service worker fetches `op:inbox`.

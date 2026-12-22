@@ -1,5 +1,5 @@
 /* Kibubu offline shell. Change VERSION on every release so phones get the "new revamped update" banner. */
-const VERSION = 'kibubu-24.1';
+const VERSION = 'kibubu-25.0';
 const SHELL = ['./', 'index.html', 'sync.js', 'features.js', 'assistant.js', 'meals.json', 'xlsxfill.js', 'workbook.json', 'jszip.min.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'config.js', 'badge-96.png', 'notif-reminder.jpg', 'notif-entry.jpg', 'notif-morning.jpg', 'notif-evening.jpg'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => { if (!self.registration.active) return self.skipWaiting(); }));
@@ -49,11 +49,12 @@ const KINDS = {
   reminder: { actions: [{ action: 'add', title: 'Log an entry' }, { action: 'open', title: 'Open Kibubu' }] },
   morning: { actions: [{ action: 'add', title: 'Log an entry' }, { action: 'open', title: 'See the plan' }] },
   evening: { actions: [{ action: 'add', title: 'Add what I missed' }, { action: 'open', title: 'Open Kibubu' }] },
-  entry: { actions: [{ action: 'open', title: 'View in Kibubu' }] }
+  entry: { actions: [{ action: 'open', title: 'View in Kibubu' }] },
+  mpesa: { actions: [{ action: 'open', title: 'Check and log' }] }
 };
 function optsFor(it) {
   const k = KINDS[it.kind] ? it.kind : 'reminder';
-  return { body: it.body || '', icon: 'icon-192.png', badge: 'badge-96.png', image: 'notif-' + k + '.jpg', tag: 'kibubu-' + k + (k === 'entry' ? '-' + (it.ts || Date.now()) : ''), renotify: true,
+  return { body: it.body || '', icon: 'icon-192.png', badge: 'badge-96.png', image: 'notif-' + (k === 'mpesa' ? 'entry' : k) + '.jpg', tag: 'kibubu-' + k + (k === 'entry' || k === 'mpesa' ? '-' + (it.ts || Date.now()) : ''), renotify: true,
     timestamp: it.ts || Date.now(), vibrate: k === 'entry' ? [40, 60, 40] : [70, 50, 70], actions: KINDS[k].actions, data: { url: it.url || './', kind: k } };
 }
 async function showInbox() {

@@ -31,6 +31,7 @@ function sheet_() {
 }
 
 function doGet(e) {
+  if (e && e.parameter && e.parameter.op === 'sms') return ContentService.createTextOutput(JSON.stringify(smsIn_(e.parameter))).setMimeType(ContentService.MimeType.JSON);
   const p = (e && e.parameter) || {};
   if (p.format !== 'csv') return ContentService.createTextOutput('Kibubu sync is running.');
   if (String(p.key || '') !== PropertiesService.getScriptProperties().getProperty('KEY')) return ContentService.createTextOutput('Wrong family code');
@@ -49,13 +50,17 @@ function doGet(e) {
 function doPost(e) {
   const out = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
   let req;
-  try { req = JSON.parse(e.postData.contents); } catch (x) { return out({ ok: false, error: 'bad request' }); }
+  try { req = JSON.parse(e.postData.contents); } catch (x) { if (e && e.parameter && e.parameter.op === 'sms') return out(smsIn_(Object.assign({ text: e.postData && e.postData.contents }, e.parameter))); return out({ ok: false, error: 'bad request' }); }
+  if (req.op === 'sms_in') return out(smsIn_(req));
   if (String(req.key || '') !== PropertiesService.getScriptProperties().getProperty('KEY')) return out({ ok: false, error: 'key' });
   const sec = security_(req); if (sec) return out(sec);
   const me = deviceOf_(req.dev), secured = PropertiesService.getScriptProperties().getProperty('SECURITY') === 'on';
   if (secured && !me) return out({ ok: false, error: 'device' });
   if (me && (!(me.r[D.seen] instanceof Date) || Date.now() - me.r[D.seen].getTime() > 600000)) me.sh.getRange(me.row, D.seen + 1).setValue(new Date());
   if (req.op === 'devices' || req.op === 'approve' || req.op === 'revoke') return out(me ? devAdmin_(req, me) : { ok: false, error: 'device' });
+  if (req.op === 'health') return out(me ? (me.who === 'henry' ? health_(me) : { ok: false, error: 'henry only' }) : { ok: false, error: 'device' });
+  if (req.op === 'backup_now') { if (!me || me.who !== 'henry') return out({ ok: false, error: 'henry only' }); try { return out({ ok: true, name: kibubuBackup() }); } catch (x) { return out({ ok: false, error: 'backup', detail: String(x && x.message || x).slice(0, 160) }); } }
+  if (req.op === 'sms_token') { if (!me) return out({ ok: false, error: 'device' }); return out({ ok: true, token: smsToken_(me.who, !!req.fresh) }); }
   if (req.op === 'push_key') return out({ ok: true, key: vapid_().pub });
   if (req.op === 'push_sub') { if (!me) return out({ ok: false, error: 'device' }); me.sh.getRange(me.row, D.ep + 1).setValue(String((req.sub || {}).endpoint || '').slice(0, 1000)); return out({ ok: true }); }
   if (req.op === 'inbox') {
@@ -94,7 +99,9 @@ function doPost(e) {
       note: String(r[C.note] || ''), story: String(r[C.story] || ''), by: String(r[C.by] || '').toLowerCase(),
       at: r[C.at] instanceof Date ? r[C.at].getTime() : 0
     }));
-    reply = { ok: true, entries: entries, settings: settings_(req.settings || []), sheetUrl: SpreadsheetApp.getActive().getUrl() };
+    const smsWho = me ? me.who : (PEOPLE_[req.phone] ? req.phone : '');
+    try { smsMark_(req.smsDone); } catch (x) {}
+    reply = { ok: true, entries: entries, settings: settings_(req.settings || []), sheetUrl: SpreadsheetApp.getActive().getUrl(), sms: smsWho ? smsPending_(smsWho) : [] };
   } finally { lock.releaseLock(); }
   try { notifyPartner_(fresh, actor); } catch (x) {}
   return out(reply);
@@ -367,6 +374,7 @@ function notifyPartner_(fresh, actor) {
 
 /* Runs every hour (setupNotifications installs it). Quiet outside 7am–9pm Nairobi time. */
 function kibubuHourly() {
+  PropertiesService.getScriptProperties().setProperty('LAST_HOURLY', String(Date.now()));
   if (!inWindow_()) return;
   const h = Number(Utilities.formatDate(new Date(), TZ, 'H')), today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
   const yest = Utilities.formatDate(new Date(Date.now() - 864e5), TZ, 'yyyy-MM-dd');
@@ -392,6 +400,7 @@ function kibubuHourly() {
       else if (h === 20) notes.push({ kind: 'evening', title: 'Today\'s wrap-up', body: tSp.length ? money_(tot) + ' spent today across ' + tSp.length + (tSp.length === 1 ? ' entry' : ' entries') + '. Anything you missed?' : 'No spending logged today. If something slipped through, add it before bed.', url: './?add=Expenses' });
       else if (ago >= 45) notes.push({ kind: 'reminder', title: tSp.length ? 'Today so far: ' + money_(tot) : 'Nothing logged yet today', body: tSp.length ? 'Last entry ' + (ago < 120 ? ago + ' minutes' : Math.round(ago / 60) + ' hours') + ' ago. Spent, earned or saved anything since?' : 'Fare, airtime, lunch? Logging takes five seconds.', url: './?add=Expenses' });
     }
+    if (Number(Utilities.formatDate(new Date(), TZ, 'd')) === 1 && h === 9) notes.push({ kind: 'reminder', title: 'New month: check your balances', body: 'Compare each account in Kibubu with your M-Pesa and bank balances. Two minutes keeps the books true.', url: './?recon=1' });
     if (notes.length) pushTo_(who, notes);
   });
 }
@@ -402,3 +411,80 @@ function setupNotifications() {
   Logger.log('Hourly notifications are on (7am–9pm Nairobi time). Turn them on in Kibubu › your photo › Notifications on each phone.');
 }
 function testPush() { ['henry', 'essie'].forEach(w => Logger.log(PEOPLE_[w] + ': ' + pushTo_(w, [{ kind: 'reminder', title: 'Kibubu notifications work', body: 'This is a test from your Apps Script.', url: './' }], { urgent: true }) + ' phone(s) reached')); }
+
+/* =====================================================================================
+   KIBUBU 25: automatic M-Pesa SMS, weekly backups, monthly balance check, health
+   ===================================================================================== */
+const SMSIN = 'Kibubu SMS Inbox';
+const SHEAD = ['Received', 'Who', 'Message', 'Status', 'ID'];
+function smsSheet_() {
+  const ss = SpreadsheetApp.getActive(); let sh = ss.getSheetByName(SMSIN);
+  if (!sh) { sh = ss.insertSheet(SMSIN); sh.getRange(1, 1, 1, SHEAD.length).setValues([SHEAD]).setFontWeight('bold'); sh.setFrozenRows(1); }
+  return sh;
+}
+function smsToken_(who, fresh) {
+  const P = PropertiesService.getScriptProperties(), k = 'SMSTOK_' + who.toUpperCase();
+  let t = P.getProperty(k);
+  if (!t || fresh) { t = Utilities.getUuid().replace(/-/g, '').slice(0, 20); P.setProperty(k, t); }
+  return t;
+}
+/* MacroDroid calls:  <web app URL>?op=sms&t=<token>&text=<the SMS>  (GET or POST) */
+function smsIn_(p) {
+  const P = PropertiesService.getScriptProperties(), tok = String(p.t || '');
+  const who = tok.length >= 16 ? ['henry', 'essie'].filter(w => P.getProperty('SMSTOK_' + w.toUpperCase()) === tok)[0] : null;
+  if (!who) return { ok: false, error: 'token' };
+  const text = String(p.text || '').replace(/\s+/g, ' ').trim().slice(0, 1200);
+  if (!/ksh/i.test(text) || !/confirm/i.test(text)) return { ok: true, ignored: 'not an M-Pesa confirmation' };
+  const C = CacheService.getScriptCache(), n = Number(C.get('smsn:' + who) || 0); if (n > 150) return { ok: false, error: 'toomany' };
+  C.put('smsn:' + who, String(n + 1), 21600);
+  const code = (text.match(/^([A-Z0-9]{10})\b/) || [])[1] || '', sh = smsSheet_(), last = sh.getLastRow();
+  if (code && last > 1) { const prev = sh.getRange(Math.max(2, last - 300), 3, Math.min(300, last - 1), 1).getValues(); if (prev.some(r => String(r[0]).indexOf(code) === 0)) return { ok: true, ignored: 'duplicate' }; }
+  const id = 's' + Date.now().toString(36) + Utilities.getUuid().slice(0, 4);
+  sh.appendRow([new Date(), who, text, 'new', id]);
+  const amt = (text.match(/Ksh\s?([\d,]+(?:\.\d{1,2})?)/i) || [])[1] || '';
+  const party = ((text.match(/(?:paid to|sent to|received Ksh\s?[\d,.]+ from)\s+(.+?)(?:\s+\d{9,12})?\.?\s+on \d/i) || [])[1] || (/airtime/i.test(text) ? 'Airtime' : '')).trim();
+  const verb = /received/i.test(text) ? 'Received' : /withdraw/i.test(text) ? 'Withdrew' : /M-?Shwari/i.test(text) ? 'M-Shwari' : 'Paid';
+  try { if (inWindow_()) pushTo_(who, [{ kind: 'mpesa', title: verb + ' KES ' + amt + (party ? (verb === 'Received' ? ' from ' : ' · ') + party : ''), body: 'From M-Pesa. Tap to check the category and log it.', url: './?smsq=1' }]); } catch (e) {}
+  return { ok: true, queued: id };
+}
+function smsPending_(who) {
+  const sh = SpreadsheetApp.getActive().getSheetByName(SMSIN); if (!sh || sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, SHEAD.length).getValues().filter(r => r[1] === who && r[3] === 'new').slice(-30).map(r => ({ id: String(r[4]), text: String(r[2]), at: r[0] instanceof Date ? r[0].getTime() : 0 }));
+}
+function smsMark_(list) {
+  if (!list || !list.length) return;
+  const sh = SpreadsheetApp.getActive().getSheetByName(SMSIN); if (!sh || sh.getLastRow() < 2) return;
+  const ids = sh.getRange(2, 5, sh.getLastRow() - 1, 1).getValues().map(r => String(r[0]));
+  list.forEach(x => { const i = ids.indexOf(String(x.id)); if (i >= 0) sh.getRange(i + 2, 4).setValue(['logged', 'skipped', 'duplicate'].indexOf(x.status) >= 0 ? x.status : 'skipped'); });
+}
+
+/* Weekly backup: a dated copy of this whole sheet in Drive › "Kibubu Backups"; keeps the newest 12. */
+function kibubuBackup() {
+  const ss = SpreadsheetApp.getActive(), file = DriveApp.getFileById(ss.getId());
+  const it = DriveApp.getFoldersByName('Kibubu Backups'), folder = it.hasNext() ? it.next() : DriveApp.createFolder('Kibubu Backups');
+  const name = 'Kibubu Sync backup ' + Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HHmm');
+  file.makeCopy(name, folder);
+  const files = [], fi = folder.getFiles(); while (fi.hasNext()) { const f = fi.next(); if (/^Kibubu Sync backup /.test(f.getName())) files.push(f); }
+  files.sort((a, b) => b.getDateCreated() - a.getDateCreated()).slice(12).forEach(f => f.setTrashed(true));
+  PropertiesService.getScriptProperties().setProperty('LAST_BACKUP', JSON.stringify({ at: Date.now(), name: name, url: folder.getUrl(), kept: Math.min(files.length, 12) }));
+  return name;
+}
+function setupBackups() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'kibubuBackup').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('kibubuBackup').timeBased().onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(2).inTimezone(TZ).create();
+  const n = kibubuBackup();
+  Logger.log('Weekly backups are on (every Sunday about 2am). First backup made now: "' + n + '" in Google Drive › Kibubu Backups. The newest 12 are kept.');
+}
+
+/* System health for Henry's Developer panel */
+function health_(me) {
+  const P = PropertiesService.getScriptProperties(), trig = ScriptApp.getProjectTriggers().map(t => t.getHandlerFunction());
+  const d = devRows_(), act = d.vals.filter(r => r[D.status] === 'active');
+  let lb = null; try { lb = JSON.parse(P.getProperty('LAST_BACKUP') || 'null'); } catch (e) {}
+  const sh = sheet_(), live = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, HEAD.length).getValues().filter(r => r[C.id] && !r[C.del]).length : 0;
+  const sm = SpreadsheetApp.getActive().getSheetByName(SMSIN), smsNew = sm && sm.getLastRow() > 1 ? sm.getRange(2, 4, sm.getLastRow() - 1, 1).getValues().filter(r => r[0] === 'new').length : 0;
+  const w = x => ({ whatsapp: !!(P.getProperty('WA_' + x) && P.getProperty('WAKEY_' + x)), email: !!P.getProperty('EMAIL_' + x), sms: !!P.getProperty('SMSTOK_' + x) });
+  return { ok: true, server: 25, security: P.getProperty('SECURITY') === 'on', hourly: trig.indexOf('kibubuHourly') >= 0, lastHourly: Number(P.getProperty('LAST_HOURLY') || 0),
+    backups: trig.indexOf('kibubuBackup') >= 0, lastBackup: lb, gemini: !!P.getProperty('GEMINI_KEY'), henry: w('HENRY'), essie: w('ESSIE'),
+    phones: act.length, pushPhones: act.filter(r => r[D.ep]).length, entries: live, smsNew: smsNew, me: me.who };
+}

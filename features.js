@@ -117,15 +117,19 @@
       };
     });
   }
-  function applySms(p) {
+  function applySms(p, smsId) {
     const note = (p.how ? p.how + ' ' : '') + (p.party && p.party !== 'Airtime' ? p.party : '') + (p.code ? ' · M-Pesa ' + p.code : '');
     let d;
     if (p.kind === 'Transfer') {
       const toShwari = p.how === 'To M-Shwari', w = p.how === 'Withdrawn';
       const cash = K.ACCTS().find(a => a === 'Cash ' + K.PEOPLE[S().who].name) || '';
       d = { type: 'Transfer', amt: String(p.amt), d: p.d, note: note.trim(), acct: toShwari || w ? mpesaAcct() : mshwariAcct(), cat: toShwari ? mshwariAcct() : w ? cash : mpesaAcct() };
-    } else d = { type: p.kind, amt: String(p.amt), d: p.d, note: note.trim(), acct: mpesaAcct(), cat: guessCat(p) };
+    } else {
+      const lr = LS.get('kibubu-smscat', {})[(p.party || '').toUpperCase()];
+      d = { type: p.kind, amt: String(p.amt), d: p.d, note: note.trim(), acct: (lr && lr.acct && K.ACCTS().includes(lr.acct)) ? lr.acct : mpesaAcct(), cat: guessCat(p) };
+    }
     d.smsParty = (p.party || '').toUpperCase(); d.smsFee = p.fee > 0 ? p.fee : 0;
+    if (smsId) d.smsId = smsId;
     K.openNew(d);
     K.toast(p.fee > 0 ? 'Filled in from the SMS. The KES ' + fmt(p.fee) + ' fee will be logged too.' : 'Filled in from the SMS. Check and tap Log it.');
   }
@@ -463,7 +467,7 @@
     const tools = '<div class="fx-tools" role="group" aria-label="Plan tools"><button data-tool="rec"><span>🔁</span>Recurring</button><button data-tool="goals"><span>🎯</span>Goals</button><button data-tool="debts"><span>🧾</span>Bills & debts</button><button data-tool="ch"><span>🏆</span>Challenges</button><button data-tool="report"><span>📊</span>Report</button><button data-tool="sms"><span>📩</span>M-Pesa SMS</button></div>';
     const alHtml = al.length ? '<div class="fx-card"><h3>Heads up<small>' + al.length + '</small></h3>' + al.map((a, i) => '<div class="fx-al' + (a.bad ? ' bad' : '') + '"><i>' + a.i + '</i><div class="x"><b>' + esc(a.t) + '</b><small>' + esc(a.s) + '</small></div>' + (a.rec ? '<div class="go"><button data-rl="' + i + '">Log</button></div>' : a.debt ? '<div class="go"><button data-dp="' + i + '">Pay</button></div>' : a.report ? '<div class="go"><button data-rp="1">Open</button></div>' : '') + '</div>').join('') + '</div>' : '';
     const ch = challengesHtml(false), gl = listOf('goals').length ? '<div class="fx-card"><h3>Goals<small><button class="linkish" data-tool="goals" style="min-height:auto">Manage</button></small></h3>' + goalsHtml(false) + '</div>' : '';
-    return { html: tools + alHtml + (ch ? '<div class="fx-card"><h3>Challenges</h3>' + ch + '</div>' : '') + mealsHtml(), al, gl };
+    return { html: mqHtml() + tools + alHtml + (ch ? '<div class="fx-card"><h3>Challenges</h3>' + ch + '</div>' : '') + mealsHtml(), al, gl };
   }
   function trendsHtml() {
     const T = S().budType || 'Expenses', ym = S().month, yms = []; let x = ym; for (let i = 0; i < 6; i++) { yms.unshift(x); x = prevYm(x); }
@@ -535,12 +539,55 @@
 
   async function afterSave(id, D) {
     if (D && D.receipt) await rcPut(id, D.receipt); else if (D && D.receiptRemoved) await rcDel(id);
-    if (D && D.smsParty && D.cat) { const L = LS.get('kibubu-smscat', {}); L[D.smsParty] = { type: D.type === 'Income' ? 'Income' : 'Expenses', cat: D.cat }; LS.set('kibubu-smscat', L); }
+    if (D && D.smsParty && D.cat) { const L = LS.get('kibubu-smscat', {}); L[D.smsParty] = { type: D.type === 'Income' ? 'Income' : 'Expenses', cat: D.cat, acct: D.acct || '' }; LS.set('kibubu-smscat', L); }
+    if (D && D.cat && D.note && !D.smsParty && (D.type === 'Expenses' || D.type === 'Income')) { const k = noteKey(D.note); if (k) { const N = LS.get('kibubu-notecat', {}); N[D.type + '|' + k] = { cat: D.cat, acct: D.acct || '' }; LS.set('kibubu-notecat', N); } }
+    if (D && D.smsId && window.KibubuGo) { KibubuGo.Cloud.smsMark(D.smsId, 'logged'); if (KibubuGo.Cloud.smsQueue().length) setTimeout(() => smsReview(), 900); }
     if (D && D.smsFee > 0 && !S().editId) {
       const feeCat = catsOf('Expenses').find(c => /transaction charges/i.test(c)) || catsOf('Expenses').find(c => /charge|fee/i.test(c)) || 'Transaction Charges';
       await K.addEntry({ type: 'Expenses', cat: feeCat, amt: String(D.smsFee), d: D.d, acct: D.acct || mpesaAcct(), note: 'M-Pesa fee' + (D.note ? ' · ' + D.note : '') });
     }
   }
+
+  /* ---------- smart defaults: a note you have used before picks its category and account ---------- */
+  const noteKey = n => String(n || '').toLowerCase().replace(/m-pesa \w+/g, '').replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim().split(' ').slice(0, 2).join(' ');
+  document.addEventListener('change', e => {
+    if (!e.target || e.target.id !== 'fnote') return;
+    const D = S().draft; if (!D || D.cat || S().editId || !(D.type === 'Expenses' || D.type === 'Income')) return;
+    const hit = LS.get('kibubu-notecat', {})[D.type + '|' + noteKey(e.target.value)]; if (!hit) return;
+    const chip = [...document.querySelectorAll('#cats [data-c]')].find(b => b.dataset.c === hit.cat);
+    if (chip) { chip.click(); if (hit.acct) { const a = [...document.querySelectorAll('#accts [data-a]')].find(b => b.dataset.a === hit.acct); if (a) a.click(); } K.toast('Picked ' + hit.cat + ', like last time'); }
+  });
+
+  /* ---------- automatic M-Pesa: messages forwarded by MacroDroid wait here for a quick check ---------- */
+  const mq = () => (window.KibubuGo ? KibubuGo.Cloud.smsQueue() : []);
+  function mqParsed() {
+    const out = [];
+    mq().forEach(m => {
+      const p = parseMpesa(m.text);
+      if (!p) { KibubuGo.Cloud.smsMark(m.id, 'skipped'); return; }
+      if (p.code && tx().some(t => (t.note || '').includes(p.code))) { KibubuGo.Cloud.smsMark(m.id, 'duplicate'); return; }
+      out.push({ m, p });
+    });
+    return out;
+  }
+  const mqLine = p => (p.kind === 'Income' ? '+ ' : p.kind === 'Transfer' ? '⇄ ' : '− ') + 'KES ' + fmt(p.amt) + ' · ' + (p.how ? p.how + ' ' : '') + (p.party && p.party !== 'Airtime' ? p.party : p.party || '');
+  function mqHtml() {
+    const L = mqParsed(); if (!L.length) return '';
+    return '<div class="fx-card fx-mq"><h3>M-Pesa to log<small>' + L.length + '</small></h3><p style="margin:0 0 10px;color:var(--mute)">Forwarded from your phone. Check each one and log it in a tap.</p>' + L.slice(0, 3).map(x => '<div class="fx-al"><i>📩</i><div class="x"><b>' + esc(mqLine(x.p)) + '</b><small>' + esc(new Date(x.p.d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })) + (x.p.code ? ' · ' + esc(x.p.code) : '') + '</small></div></div>').join('') + '<div class="btns" style="margin-top:8px"><button class="btn red" data-mq="go">Review and log</button></div></div>';
+  }
+  function smsReview() {
+    const L = mqParsed();
+    if (!L.length) { K.toast('No M-Pesa messages waiting'); render(); return; }
+    K.dialog('<h3>M-Pesa to log</h3><p>' + L.length + (L.length === 1 ? ' message' : ' messages') + ' forwarded from your phone. Log opens it ready-filled; you check the category and save.</p><div class="fx-mql">' + L.map((x, i) => '<div class="fx-al"><div class="x"><b>' + esc(mqLine(x.p)) + '</b><small>' + esc(x.p.d) + (x.p.fee ? ' · fee KES ' + fmt(x.p.fee) : '') + '</small></div><div class="go"><button data-ml="' + i + '">Log</button><button data-ms="' + i + '" class="g">Skip</button></div></div>').join('') + '</div><div class="btns"><button class="btn ghost" id="mq-x">Later</button>' + (L.length > 1 ? '<button class="btn ghost" id="mq-all">Skip all</button>' : '') + '</div>', close => {
+      $('mq-x').onclick = close;
+      if ($('mq-all')) $('mq-all').onclick = () => { L.forEach(x => KibubuGo.Cloud.smsMark(x.m.id, 'skipped')); close(); render(); K.toast('Skipped'); };
+      document.querySelectorAll('[data-ml]').forEach(b => b.onclick = () => { const x = L[+b.dataset.ml]; close(); applySms(x.p, x.m.id); });
+      document.querySelectorAll('[data-ms]').forEach(b => b.onclick = () => { const x = L[+b.dataset.ms]; KibubuGo.Cloud.smsMark(x.m.id, 'skipped'); close(); render(); if (mqParsed().length) setTimeout(smsReview, 250); });
+    });
+  }
+  document.addEventListener('click', e => { if (e.target.closest('[data-mq="go"]')) smsReview(); });
+  let mqSeen = -1;
+  if (window.KibubuGo) KibubuGo.Cloud.on(() => { const n = mq().length; if (n !== mqSeen) { mqSeen = n; if (S().who && S().tab === 'home') render(); } });
 
   /* ---------- 12. shortcuts and shared SMS ---------- */
   function onUnlock() {
@@ -550,10 +597,12 @@
     const add = q.get('add');
     if (add && ['Expenses', 'Income', 'Savings', 'Transfer'].includes(add)) { used = true; K.openNew({ type: add }); }
     if (q.get('sms') !== null) { used = true; K.openNew({}); setTimeout(() => smsDialog(''), 250); }
+    if (q.get('smsq') !== null) { used = true; setTimeout(smsReview, 400); }
+    if (q.get('recon') !== null) { used = true; setTimeout(() => { const p = $('svpanel'); if (p && p.hidden) $('svbub').click(); K.toast('Tap an account to check its balance'); }, 500); }
     if (used) history.replaceState(null, '', location.pathname);
     render();
   }
 
-  window.KF = { sheetOpened() { sheetFor = null; drawSheetExtras(); }, render, histMatch, afterSave, onUnlock, parseMpesa, reconcile, reportText, _test: { occurrences, dueRecurring, chState, goalState, HF } };
+  window.KF = { smsReview, sheetOpened() { sheetFor = null; drawSheetExtras(); }, render, histMatch, afterSave, onUnlock, parseMpesa, reconcile, reportText, _test: { occurrences, dueRecurring, chState, goalState, HF } };
   if (S().who) render();
 })();

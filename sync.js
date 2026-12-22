@@ -112,7 +112,11 @@
     }
     for (const id of Object.keys(st.synced)) if (!local[id]) changes.push({ id, del: true, reason: st.why[id] || '' });
     const settings = pendingSettings();
-    const res = await call({ key: st.code, changes, settings });
+    const smsDone = (st.smsDone || []).slice();
+    let phone = ''; try { phone = localStorage.getItem('kibubu-phone') || ''; } catch (e) {}
+    const res = await call({ key: st.code, changes, settings, smsDone, phone });
+    if (smsDone.length) st.smsDone = (st.smsDone || []).filter(x => !smsDone.some(y => y.id === x.id));
+    if (Array.isArray(res.sms)) { const gone = new Set((st.smsDone || []).map(x => x.id)); st.smsq = res.sms.filter(x => !gone.has(x.id)); }
     st.sheet = res.sheetUrl || st.sheet;
     const server = new Map((res.entries || []).map(e => [String(e.id), e]));
     const now = LocalDB.all('tx'); let pulled = 0;
@@ -192,6 +196,8 @@
       return n;
     },
     needsVerify: () => !!st.needVerify,
+    smsQueue: () => (st.smsq || []).slice(),
+    smsMark(id, status) { st.smsq = (st.smsq || []).filter(x => x.id !== id); st.smsDone = (st.smsDone || []).concat([{ id, status }]); saveSt(); notify(); this.soon(1500); },
     async op(name, extra) { return call(Object.assign({ key: st.code, op: name }, extra || {})); },
     async deviceName() {
       try { if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) { const h = await navigator.userAgentData.getHighEntropyValues(['model', 'platform']); if (h.model) return h.model; } } catch (e) {}

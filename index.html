@@ -387,6 +387,21 @@ h2.sec button{font:600 14px var(--fb);color:var(--red);min-height:44px}
     <p>Style this phone's lock screen: every Kenyan shilling from the 1 bob coin to the KES 1,000 note, plus Akiba, Chama, Harambee and the Kibubu classic. Inspired by each one's colours, not copies of the real designs.</p>
     <div class="lkpick" id="lkpick" role="group" aria-label="Login screen style"></div>
   </div>
+  <div class="card setp" data-set="mpesa">
+    <h3>Automatic M-Pesa</h3>
+    <p>Your phone forwards every M-Pesa confirmation to Kibubu. Each one waits on Home ready-filled, with amount, date, who and fee; you check the category and tap Log it. It is free, using the MacroDroid app.</p>
+    <div class="mpurl"><b>Your private forwarding link</b><code id="mp-url">Open this panel online to make your link.</code>
+      <div class="btns"><button class="btn red" id="mp-copy">Copy my link</button><button class="btn ghost" id="mp-new">Make a new link</button></div></div>
+    <ol class="mpsteps">
+      <li>Install <b>MacroDroid</b> from the Play Store (free) and open it.</li>
+      <li>Tap <b>Add Macro</b>. Under <b>Triggers</b> tap <b>+</b> › <b>Call/SMS</b> › <b>SMS Received</b>. Choose <b>Any Number</b>, then <b>Content › Contains</b> and type <code>Confirmed</code>. Tap OK.</li>
+      <li>Under <b>Actions</b> tap <b>+</b> › <b>Connectivity</b> › <b>HTTP Request</b>. Set <b>Method</b> to <b>POST</b> and paste your link in <b>URL</b>.</li>
+      <li>Open the <b>Content body</b> (or Body) tab: choose <b>text/plain</b>, tap the <b>…</b> (magic text) button and pick <b>SMS message</b>, so the box shows <code>[sms_message]</code>. Tap the ✓.</li>
+      <li>Name the macro <b>Kibubu M-Pesa</b> and tap the ✓ to save. Allow the SMS permission when asked.</li>
+      <li>In Android <b>Settings › Apps › MacroDroid › Battery</b>, choose <b>Unrestricted</b> so it keeps working in the background.</li>
+    </ol>
+    <p class="muted" style="font-size:13px">The link can only drop messages in; it cannot read anything. Keep it private. If it ever leaks, tap Make a new link and paste the new one into MacroDroid.</p>
+  </div>
   <div class="card about setp" data-set="about">
     <h3>About Kibubu</h3>
     <dl><dt>Version</dt><dd id="abver"></dd><dt>Released</dt><dd id="abdate"></dd><dt>Made for</dt><dd>Henry and Essie</dd></dl>
@@ -443,6 +458,9 @@ h2.sec button{font:600 14px var(--fb);color:var(--red);min-height:44px}
     <p id="devmsg" role="status" style="margin:10px 0 0"></p>
     <p style="margin:14px 0 8px">📦 <b>Developer kit:</b> one zip with every app file, the sync script, the workbook tools, a handover brief and a ready-made prompt for another AI. Download a fresh one after every update.</p>
     <div class="btns"><button class="btn ghost" id="devkit">Download developer kit</button></div>
+    <h4 style="margin:18px 0 4px">System health</h4>
+    <div id="health" class="health"><p class="muted">Open this panel online to check.</p></div>
+    <div class="btns"><button class="btn ghost" id="hl-refresh">Check again</button><button class="btn ghost" id="hl-backup">Back up now</button></div>
     <h4 style="margin:18px 0 4px">Trusted phones</h4>
     <p style="margin:0 0 8px">Phones that passed verification. Approve a phone that is waiting, or remove a lost one so it must verify again.</p>
     <div id="tphones" class="tphones"><p class="muted">Open this panel online to load the list.</p></div>
@@ -924,6 +942,15 @@ header.top #hidebal,header.top #aibtn{width:38px;height:38px;font-size:18px;flex
 .tph.wait{box-shadow:inset 0 0 0 1.5px var(--red)}
 .tph .btn{min-height:36px;padding:0 12px;font-size:13px}
 .muted{color:var(--mute)}
+
+.mpurl{display:grid;gap:8px;margin:12px 0;padding:14px;border-radius:14px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line)}
+.mpurl code{display:block;font-size:12px;word-break:break-all;color:var(--mute);line-height:1.4}
+.mpsteps{padding-left:20px;margin:10px 0;display:grid;gap:8px;font-size:14.5px;line-height:1.45}
+.mpsteps code{background:var(--bg);padding:1px 6px;border-radius:6px;font-size:13px}
+.health{display:grid;gap:2px;margin-bottom:8px}
+.hrow{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.hrow i{font-style:normal;width:20px;flex:none;text-align:center}.hrow b{font-weight:600}.hrow span{flex:1;min-width:0}.hrow small{display:block;color:var(--mute);font-size:12px;margin-top:1px}
+.fx-mql{display:grid;gap:4px;margin:8px 0 12px;max-height:50vh;overflow:auto}
 /* ---------- picker ---------- */
 .tabem{display:none}
 .uis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0 16px}
@@ -990,9 +1017,9 @@ const QUOTES = [
  {"k":"Modern","t":"Small daily improvements over time lead to stunning results.","e":"","s":"Robin Sharma"}
 ]
 ;
-const APP_VERSION = 24.1;
+const APP_VERSION = 25;
 const APP_RELEASED = '22 December 2026';
-const WHATS_NEW = ['Notifications: a short reminder every hour from 7am to 9pm (yesterday\'s summary at 7am, a wrap-up at 8pm), and an alert when your partner logs an entry. Turn them on in Settings › Notifications', 'Security: every new, reinstalled or reset phone verifies once with a code sent to your WhatsApp', 'Henry can see trusted phones, approve a waiting phone and remove a lost one in Developer settings'];
+const WHATS_NEW = ['Automatic M-Pesa: your phone forwards each M-Pesa SMS to Kibubu (free, with MacroDroid). It waits on Home ready-filled; check the category and log it. Settings › Auto M-Pesa', 'Smarter defaults: notes and M-Pesa names you have used before pick their category and account by themselves', 'Weekly automatic backups of the family sheet, a balance-check reminder on the 1st of each month, and a System health check for Henry'];
 const PEOPLE = { henry: { name: 'Henry', i: 'H', cls: '' }, essie: { name: 'Essie', i: 'E', cls: 'e' } };
 const DEFAULT_PIN = '2027';
 const $ = id => document.getElementById(id);
@@ -1996,7 +2023,7 @@ const ICONS = {
   logout: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/>',
   rec: '<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>', goals: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
   debts: '<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/>', ch: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M10 17h4"/>',
-  report: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', sms: '<path d="M4 5h16v11H8l-4 4z"/><path d="M8 10h8"/>'
+  report: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', mpesa: '<path d="M4 5h16v11H8l-4 4z"/><path d="M9 10.5l2 2 4-4"/>', sms: '<path d="M4 5h16v11H8l-4 4z"/><path d="M8 10h8"/>'
 };
 let uiNow = 'developer';
 const EMOJI_SWAP = [['#aibtn', '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.7 1.8 1.8.7-1.8.7L19 20l-.7-1.8-1.8-.7 1.8-.7z"/>'], ['#storybtn', '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'], ['label[for=fx-rccam]', '<path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'], ['label[for=fx-rcfile]', '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 16l-5-5-8.5 8.5"/>']];
@@ -2109,6 +2136,7 @@ const SETS = [
   ['plan', '🧭', '#ffe9d6', 'Plan tools', () => 'Goals, bills…'],
   ['excel', '📊', '#dcf3ef', 'Excel workbook', () => 'Download'],
   ['nudge', '🔔', '#fff1c9', 'Notifications', () => Push.on() ? 'On' : 'Off'],
+  ['mpesa', '📩', '#e2f5e9', 'Auto M-Pesa', () => { const n = window.KibubuGo ? KibubuGo.Cloud.smsQueue().length : 0; return n ? n + ' to log' : 'Forward SMS'; }],
   ['lock', '🔒', '#e3e8ef', 'Lock now', () => ''],
   ['about', 'ℹ️', '#e8eefc', 'About', () => 'Kibubu ' + APP_VERSION],
   ['dev', '🛠', '#2b2b2b', 'Developer', () => 'Henry only']
@@ -2129,7 +2157,8 @@ function openSet(k) {
   $('setback').hidden = false; $('settitle').textContent = (SETS.find(x => x[0] === k) || [0, 0, 0, ''])[3];
   if (k === 'plan' && window.KF) KF.render();
   if (k === 'nudge') drawNotif();
-  clearInterval(tpTimer); if (k === 'dev') { loadPhones(); tpTimer = setInterval(() => { if ($('v-me').classList.contains('setopen') && $('devcard').classList.contains('on')) loadPhones(); else clearInterval(tpTimer); }, 6000); }
+  clearInterval(tpTimer); if (k === 'mpesa') loadSmsLink(false);
+  if (k === 'dev') { loadPhones(); loadHealth(); tpTimer = setInterval(() => { if ($('v-me').classList.contains('setopen') && $('devcard').classList.contains('on')) loadPhones(); else clearInterval(tpTimer); }, 6000); }
   window.scrollTo(0, 0);
 }
 function closeSet() { const v = $('v-me'); v.classList.remove('setopen'); v.querySelectorAll('.setp').forEach(c => c.classList.remove('on')); $('setback').hidden = true; drawSettings(); }
@@ -2259,6 +2288,45 @@ $('nf-test').onclick = async () => {
   await setSetting('notif:' + S.who, { remind: $('nf-rem').checked, partner: $('nf-par').checked });
   toast('Saved'); drawNotif();
 }));
+
+
+/* ---------- automatic M-Pesa link ---------- */
+async function loadSmsLink(fresh) {
+  const el = $('mp-url'); if (!el) return;
+  try {
+    const r = await KibubuGo.Cloud.op('sms_token', fresh ? { fresh: true } : {});
+    if (!r.ok) { el.textContent = r.error === 'device' ? 'Verify this phone first.' : 'Could not make your link. Check your connection.'; return; }
+    el.textContent = KibubuGo.Cloud.state().url + '?op=sms&t=' + r.token;
+    if (fresh) toast('New link made. Paste it into MacroDroid; the old one stops working.');
+  } catch (e) { el.textContent = 'Go online to make your link.'; }
+}
+$('mp-copy').onclick = async () => { const t = $('mp-url').textContent; if (!/^https:/.test(t)) return toast('Your link is not ready yet'); try { await navigator.clipboard.writeText(t); toast('Link copied. Paste it into MacroDroid.'); } catch (e) { toast('Long-press the link to copy it'); } };
+$('mp-new').onclick = () => dialog('<h3>Make a new link?</h3><p>The old link stops working, so you must paste the new one into MacroDroid.</p><div class="btns"><button class="btn red" id="mn-y">Make a new link</button><button class="btn ghost" id="mn-n">Cancel</button></div>', close => { $('mn-n').onclick = close; $('mn-y').onclick = () => { close(); loadSmsLink(true); }; });
+
+/* ---------- system health (Henry) ---------- */
+async function loadHealth() {
+  const box = $('health'); if (!box || !S.owner) return;
+  const C = KibubuGo.Cloud, st = C.state(), ago = t => { if (!t) return 'never'; const m = Math.round((Date.now() - t) / 60000); return m < 2 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' days ago'; };
+  const row = (ok, t, sub) => '<div class="hrow"><i>' + (ok === null ? '•' : ok ? '✅' : '⚠️') + '</i><span><b>' + t + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span></div>';
+  let html = row(true, 'This phone: Kibubu ' + APP_VERSION, (st.url ? 'Synced ' + ago(st.last) : 'Sync not connected') + (st.pending ? ' · ' + st.pending + ' waiting to send' : '') + (st.err ? ' · ' + esc(st.err) : ''))
+    + row(Push.on(), 'Notifications on this phone', Push.on() ? 'On' : 'Off. Turn on in Settings › Notifications');
+  box.innerHTML = html + row(null, 'Checking the server…');
+  try {
+    const h = await C.op('health');
+    if (!h.ok) { box.innerHTML = html + row(false, h.error === 'device' ? 'Verify this phone to see server health' : 'Server check failed', h.error === 'key' ? 'Wrong family code' : 'Is the new Code.gs deployed as a New version?'); return; }
+    const ch = p => (p.whatsapp ? 'WhatsApp ✓' : 'no WhatsApp') + ' · ' + (p.email ? 'email ✓' : 'no email');
+    const lb = h.lastBackup;
+    html += row(h.security, 'Phone verification', h.security ? 'On · ' + h.phones + ' trusted phone' + (h.phones === 1 ? '' : 's') + ' · Henry: ' + ch(h.henry) + ' · Essie: ' + ch(h.essie) : 'Off. Run setupSecurity in Apps Script')
+      + row(h.hourly && Date.now() - h.lastHourly < 3 * 3600000, 'Hourly reminders', h.hourly ? 'Last run ' + ago(h.lastHourly) + ' · ' + h.pushPhones + ' phone' + (h.pushPhones === 1 ? '' : 's') + ' receiving' : 'Off. Run setupNotifications in Apps Script')
+      + row(h.backups && lb && Date.now() - lb.at < 8 * 864e5, 'Weekly backups', h.backups ? (lb ? 'Last: ' + esc(lb.name) + ' (' + ago(lb.at) + ') · ' + lb.kept + ' kept' + (lb.url ? ' · <a href="' + esc(lb.url) + '" target="_blank" rel="noopener">open folder</a>' : '') : 'No backup yet') : 'Off. Run setupBackups in Apps Script')
+      + row(h.gemini, 'Assistant (Gemini)', h.gemini ? 'Key set' : 'No key. Add GEMINI_KEY in Script properties')
+      + row(h.henry.sms || h.essie.sms, 'Automatic M-Pesa', 'Henry: ' + (h.henry.sms ? 'link made' : 'not set up') + ' · Essie: ' + (h.essie.sms ? 'link made' : 'not set up') + (h.smsNew ? ' · ' + h.smsNew + ' waiting to be logged' : ''))
+      + row(null, h.entries.toLocaleString('en-KE') + ' entries in the family sheet', 'Server version ' + h.server);
+    box.innerHTML = html;
+  } catch (e) { box.innerHTML = html + row(false, 'Offline', 'Connect to check the server'); }
+}
+$('hl-refresh').onclick = loadHealth;
+$('hl-backup').onclick = async () => { $('hl-backup').disabled = true; toast('Backing up…'); try { const r = await KibubuGo.Cloud.op('backup_now'); toast(r.ok ? 'Backed up: ' + r.name : 'Backup failed. Run setupBackups in Apps Script first.'); } catch (e) { toast('Go online to back up'); } $('hl-backup').disabled = false; loadHealth(); };
 
 /* ---------- trusted phones (Henry) ---------- */
 let tpTimer = null;
