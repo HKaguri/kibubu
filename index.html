@@ -990,7 +990,7 @@ const QUOTES = [
  {"k":"Modern","t":"Small daily improvements over time lead to stunning results.","e":"","s":"Robin Sharma"}
 ]
 ;
-const APP_VERSION = 24;
+const APP_VERSION = 24.1;
 const APP_RELEASED = '22 December 2026';
 const WHATS_NEW = ['Notifications: a short reminder every hour from 7am to 9pm (yesterday\'s summary at 7am, a wrap-up at 8pm), and an alert when your partner logs an entry. Turn them on in Settings › Notifications', 'Security: every new, reinstalled or reset phone verifies once with a code sent to your WhatsApp', 'Henry can see trusted phones, approve a waiting phone and remove a lost one in Developer settings'];
 const PEOPLE = { henry: { name: 'Henry', i: 'H', cls: '' }, essie: { name: 'Essie', i: 'E', cls: 'e' } };
@@ -2138,7 +2138,7 @@ $('setbackbtn').onclick = closeSet;
 
 
 /* ---------- phone verification (one time per phone) ---------- */
-let vfPoll = null, vfCool = 0, vfOptional = false;
+let vfPoll = null, vfCool = 0, vfOptional = false, vfSent = 0;
 const vfWho = () => phoneOwner() || S.who;
 function showVerify(opt) {
   const C = KibubuGo.Cloud, w = vfWho(); if (!w) return;
@@ -2162,7 +2162,8 @@ async function vfSend() {
     const r = await KibubuGo.Cloud.sendCode(w);
     if (r.ok && r.via !== 'none') {
       $('vf-a').hidden = true; $('vf-b').hidden = false; vfCooldown(); setTimeout(() => $('vf-code').focus(), 50);
-      vfMsg((r.via === 'whatsapp' ? 'Code sent to your WhatsApp ' : 'WhatsApp did not go through, so the code went to your email ') + r.to + '.', true);
+      vfSent = Date.now();
+      vfMsg(r.via === 'both' ? 'Code sent to your WhatsApp ' + r.to + ' and your email ' + r.email + '. Use whichever arrives first.' : r.via === 'whatsapp' ? 'Code sent to your WhatsApp ' + r.to + '. It can take a few minutes.' : 'Code sent to your email ' + r.to + '.', true);
     } else if (r.ok) { vfMsg('No WhatsApp number is set up for ' + PEOPLE[w].name + ' yet.'); vfAsk(true); }
     else vfMsg(r.error === 'toomany' ? 'Too many codes asked for. Wait an hour, or ask Henry to approve.' : r.error === 'key' ? 'The family code on this phone is wrong.' : 'Could not send the code. Try again.');
   } catch (e) { vfMsg('You are offline. Connect to the internet to verify this phone.'); }
@@ -2176,7 +2177,7 @@ async function vfCheck() {
     const r = await KibubuGo.Cloud.checkCode(code);
     if (r.ok) return vfDone();
     $('vf-code').value = '';
-    vfMsg(r.error === 'wrong' ? 'That code is not right. ' + r.left + (r.left === 1 ? ' try' : ' tries') + ' left.' : r.error === 'expired' ? 'That code has expired. Send a new one.' : r.error === 'toomany' ? 'Too many wrong tries. Send a new code.' : 'Could not check the code. Try again.');
+    vfMsg(r.error === 'wrong' ? 'That code is not right. Use one of the last 3 codes you received. ' + r.left + (r.left === 1 ? ' try' : ' tries') + ' left.' : r.error === 'expired' ? 'Your codes have expired. Send a new one.' : r.error === 'toomany' ? 'Too many wrong tries. Send a new code.' : 'Could not check the code. Try again.');
   } catch (e) { vfMsg('You are offline. Connect and try again.'); }
   $('vf-ok').disabled = false;
 }
@@ -2184,7 +2185,7 @@ async function vfAsk(auto) {
   const w = vfWho();
   if (w === 'henry') { vfMsg('Open the Kibubu Sync sheet › Extensions › Apps Script, choose approveLatestPhone and press Run. This phone unlocks by itself.', true); }
   else vfMsg('Waiting for Henry… On his phone: photo › Developer › Trusted phones › Approve.', true);
-  if (!auto) { try { await KibubuGo.Cloud.sendCode(w); } catch (e) {} }
+  if (!auto && Date.now() - vfSent > 14 * 60000) { try { await KibubuGo.Cloud.sendCode(w); vfSent = Date.now(); } catch (e) {} }
   clearInterval(vfPoll); const t0 = Date.now();
   vfPoll = setInterval(async () => {
     if (Date.now() - t0 > 15 * 60000) { clearInterval(vfPoll); vfMsg('The request expired. Tap Send my code to try again.'); return; }

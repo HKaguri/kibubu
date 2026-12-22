@@ -213,21 +213,23 @@ function issueToken_(who, name, devId) {
 
 function sendCode_(who, code, name) {
   const P = PropertiesService.getScriptProperties(), up = who.toUpperCase();
-  const msg = 'Kibubu verification code: ' + code + '\n\nIt expires in 10 minutes. It was requested for ' + PEOPLE_[who] + ' on a new phone (' + name + '). If this was not you, ignore this message: nobody can get in without the code.';
-  const wa = P.getProperty('WA_' + up), wk = P.getProperty('WAKEY_' + up);
+  const msg = 'Kibubu verification code: ' + code + '\n\nIt expires in 15 minutes. It was requested for ' + PEOPLE_[who] + ' on a new phone (' + name + '). If this was not you, ignore this message: nobody can get in without the code.';
+  const wa = P.getProperty('WA_' + up), wk = P.getProperty('WAKEY_' + up), em = P.getProperty('EMAIL_' + up);
+  let waOk = false;
   if (wa && wk) {
     try {
       const r = UrlFetchApp.fetch('https://api.callmebot.com/whatsapp.php?phone=' + encodeURIComponent(wa) + '&text=' + encodeURIComponent(msg) + '&apikey=' + encodeURIComponent(wk), { muteHttpExceptions: true });
-      const t = r.getContentText();
-      if (r.getResponseCode() === 200 && !/invalid|error|not\s+allowed/i.test(t)) return { via: 'whatsapp', to: mask_(wa) };
+      waOk = r.getResponseCode() === 200 && !/invalid|error|not\s+allowed/i.test(r.getContentText());
     } catch (e) {}
   }
-  const em = P.getProperty('EMAIL_' + up);
+  let emOk = false;
   if (em) {
-    MailApp.sendEmail({ to: em, subject: 'Kibubu code: ' + code, body: msg, name: 'Kibubu',
-      htmlBody: '<div style="font-family:Arial,sans-serif;max-width:420px;margin:auto;padding:28px;border:1px solid #eee;border-radius:16px"><p style="color:#888;font-size:12px;letter-spacing:.12em;text-transform:uppercase;margin:0">Kibubu · phone verification</p><p style="font-size:40px;letter-spacing:10px;font-weight:700;margin:18px 0">' + code + '</p><p style="color:#444;line-height:1.5">It expires in 10 minutes. It was requested for <b>' + PEOPLE_[who] + '</b> on a new phone (' + name + ').</p><p style="color:#888;font-size:13px">Not you? Ignore this email. Nobody can get in without the code.</p></div>' });
-    return { via: 'email', to: mask_(em) };
+    try { MailApp.sendEmail({ to: em, subject: 'Kibubu code: ' + code, body: msg, name: 'Kibubu',
+      htmlBody: '<div style="font-family:Arial,sans-serif;max-width:420px;margin:auto;padding:28px;border:1px solid #eee;border-radius:16px"><p style="color:#888;font-size:12px;letter-spacing:.12em;text-transform:uppercase;margin:0">Kibubu · phone verification</p><p style="font-size:40px;letter-spacing:10px;font-weight:700;margin:18px 0">' + code + '</p><p style="color:#444;line-height:1.5">It expires in 15 minutes. It was requested for <b>' + PEOPLE_[who] + '</b> on a new phone (' + name + ').</p><p style="color:#888;font-size:13px">Not you? Ignore this email. Nobody can get in without the code.</p></div>' }); emOk = true; } catch (e) {}
   }
+  if (waOk && emOk) return { via: 'both', to: mask_(wa), email: mask_(em) };
+  if (waOk) return { via: 'whatsapp', to: mask_(wa) };
+  if (emOk) return { via: 'email', to: mask_(em) };
   return { via: 'none' };
 }
 
@@ -239,7 +241,9 @@ function security_(req) {
     const n = Number(C.get('otpn:' + who) || 0); if (n >= 6) return { ok: false, error: 'toomany' };
     C.put('otpn:' + who, String(n + 1), 3600);
     const code = rnd6_(), name = String(req.dev_name || 'Phone').slice(0, 60);
-    C.put('otp:' + dev, JSON.stringify({ who: who, h: sha_(code), tries: 0, name: name }), 600);
+    const prev = JSON.parse(C.get('otp:' + dev) || 'null'), hs = ((prev && prev.who === who && prev.hs) || []).filter(x => Date.now() - x.t < 900000).slice(-2);
+    hs.push({ h: sha_(code), t: Date.now() });
+    C.put('otp:' + dev, JSON.stringify({ who: who, hs: hs, tries: 0, name: name }), 900);
     const list = JSON.parse(C.get('pendlist') || '[]').filter(p => p.dev !== dev && Date.now() - p.t < 900000);
     list.push({ dev: dev, who: who, name: name, t: Date.now() }); C.put('pendlist', JSON.stringify(list.slice(-10)), 900);
     const s = sendCode_(who, code, name);
@@ -249,7 +253,8 @@ function security_(req) {
     const o = JSON.parse(C.get('otp:' + dev) || 'null');
     if (!o) return { ok: false, error: 'expired' };
     if (o.tries >= 5) return { ok: false, error: 'toomany' };
-    if (sha_(String(req.code || '')) !== o.h) { o.tries++; C.put('otp:' + dev, JSON.stringify(o), 600); return { ok: false, error: 'wrong', left: 5 - o.tries }; }
+    const h = sha_(String(req.code || '')), good = (o.hs || []).some(x => x.h === h && Date.now() - x.t < 900000);
+    if (!good) { o.tries++; C.put('otp:' + dev, JSON.stringify(o), 900); return { ok: false, error: 'wrong', left: Math.max(0, 5 - o.tries) }; }
     C.remove('otp:' + dev); dropPending_(dev);
     return { ok: true, token: issueToken_(o.who, o.name, dev), who: o.who };
   }
