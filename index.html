@@ -363,6 +363,9 @@ h2.sec button{font:600 14px "Instrument Sans",sans-serif;color:var(--red);min-he
     <h3>Your theme</h3>
     <p>Only you see your theme. It stays until you change it, on any phone.</p>
     <div class="skins" id="skins" role="group" aria-label="Theme"></div>
+    <h3 style="margin-top:16px">Sounds</h3>
+    <label class="chk" style="display:flex;gap:10px;align-items:center;font-weight:600"><input type="checkbox" id="sndon" style="width:24px;height:24px;accent-color:var(--red)"> Play sounds when I log money</label>
+    <div class="chips" id="sndtry" role="group" aria-label="Hear the sounds" style="margin-top:8px"><button class="chip" data-s="income">💰 Income</button><button class="chip" data-s="expense">🪙 Expense</button><button class="chip" data-s="transfer">⇄ Transfer</button><button class="chip" data-s="save">🐷 Savings</button></div>
     <h3 style="margin-top:16px">Fingerprint login</h3>
     <p id="biotxt">Checking this phone…</p>
     <div class="btns"><button class="btn" id="bioon" hidden>Turn on fingerprint</button><button class="btn ghost" id="biooff" hidden>Turn off</button></div>
@@ -606,9 +609,9 @@ const QUOTES = [
  {"k":"Modern","t":"Small daily improvements over time lead to stunning results.","e":"","s":"Robin Sharma"}
 ]
 ;
-const APP_VERSION = 16;
+const APP_VERSION = 17;
 const APP_RELEASED = '21 December 2026';
-const WHATS_NEW = ['The login screen now rotates through Kenyan money, from 1 bob to KES 1,000, every time you open or unlock Kibubu. Prefer one? Pick it in Me, under Login screen'];
+const WHATS_NEW = ['Sounds: a cha-ching when money comes in, a coin-out sound for expenses, a whoosh for transfers and a clink for savings. Turn them off or hear them in Me, under Sounds'];
 const PEOPLE = { henry: { name: 'Henry', i: 'H', cls: '' }, essie: { name: 'Essie', i: 'E', cls: 'e' } };
 const DEFAULT_PIN = '2027';
 const $ = id => document.getElementById(id);
@@ -974,7 +977,7 @@ function render() {
     $('recq').textContent = p.q ? 'Change recovery question' : 'Set recovery question';
     const pending = entriesForExcel();
     $('dltxt').textContent = (outbox.length ? outbox.length + ' entries are still waiting to sync and are included below. ' : '') + 'Download the family workbook' + (S.cfg.templateName ? ' (' + S.cfg.templateName + ')' : ' (v10)') + ' with ' + pending.length + ' Kibubu ' + (pending.length === 1 ? 'entry' : 'entries') + ' added to Budget Tracking. Every tab recalculates when you open it in Excel.';
-    $('dlbtn').hidden = !dlc; drawCloud(); drawBio();
+    $('dlbtn').hidden = !dlc; drawCloud(); drawBio(); $('sndon').checked = soundOn();
     $('phonetxt').textContent = 'This phone is set up for ' + (PEOPLE[phoneOwner()] || { name: 'nobody yet' }).name + '.' + (S.devAs ? ' You are in ' + PEOPLE[S.who].name + '\'s profile with developer access.' : '');
     $('abver').textContent = 'Kibubu ' + APP_VERSION; $('abdate').textContent = APP_RELEASED; $('abnewh').textContent = 'New in version ' + APP_VERSION;
     $('abnew').innerHTML = WHATS_NEW.map(x => '<li>' + esc(x) + '</li>').join('');
@@ -1238,7 +1241,7 @@ $('savebtn').onclick = async () => {
       const ld = linkedData(data, D); if (ld) outbox.push({ id: id + 'L', data: ld });
       saveOutbox(); render(); flushOutbox();
       try { window.KF && KF.afterSave(id, S.draft); } catch (e) {}
-      burst(D.type); toast((D.type === 'Savings' ? (amt < 0 ? 'Withdrawal logged' : 'Stashed. Nice one!') : D.type === 'Income' ? 'Money in!' : 'Logged') + (D.acct ? ' · ' + D.acct + ' updated' : ''));
+      sfx(sfxFor(D.type, S.draft.type === 'Transfer')); burst(D.type); toast((D.type === 'Savings' ? (amt < 0 ? 'Withdrawal logged' : 'Stashed. Nice one!') : D.type === 'Income' ? 'Money in!' : 'Logged') + (D.acct ? ' · ' + D.acct + ' updated' : ''));
     }
     S.editId = null; S.draft = { type: S.draft.type, amt: '', cat: '', d: todayStr(), note: '', story: '', sign: 1, acct: lastAcct(D.type) };
     closeSheet();
@@ -1355,6 +1358,37 @@ $('phonechg').onclick = () => dialog('<h3>Set up this phone again?</h3><p>Kibubu
   $('pc-n').onclick = close;
   $('pc-y').onclick = () => { try { localStorage.removeItem('kibubu-phone'); } catch (e) {} close(); lockApp(); go('home'); startScreens(); };
 });
+
+/* ---------- sounds (made in the app, no files) ---------- */
+function sfxGraph(ctx, dest, kind, t) {
+  const tone = (f, st, dur, type, vol, f2) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(f, t + st); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + st + dur); g.gain.setValueAtTime(0.0001, t + st); g.gain.exponentialRampToValueAtTime(vol, t + st + .008); g.gain.exponentialRampToValueAtTime(.0001, t + st + dur); o.connect(g); g.connect(dest); o.start(t + st); o.stop(t + st + dur + .05); };
+  const noise = (st, dur, fc, q, vol, fc2) => { const n = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * dur), ctx.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const sN = ctx.createBufferSource(); sN.buffer = n; const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = q; bp.frequency.setValueAtTime(fc, t + st); if (fc2) bp.frequency.exponentialRampToValueAtTime(fc2, t + st + dur); const g = ctx.createGain(); g.gain.setValueAtTime(vol, t + st); g.gain.exponentialRampToValueAtTime(.001, t + st + dur); sN.connect(bp); bp.connect(g); g.connect(dest); sN.start(t + st); };
+  if (kind === 'income') {            // cha-ching: register click, bell, coin shimmer
+    noise(0, .05, 3200, 1, .7); tone(1200, 0, .07, 'square', .08); noise(.08, .045, 2400, 1, .55);
+    tone(2093, .15, 1.2, 'sine', .5); tone(2637, .15, 1.0, 'sine', .3); tone(3136, .16, .9, 'sine', .2); tone(4186, .17, .6, 'sine', .12);
+    noise(.15, .55, 7500, 2, .16);
+  } else if (kind === 'expense') {    // coin out: falling bloop and a soft thud
+    tone(900, 0, .24, 'triangle', .45, 300); tone(240, .2, .2, 'sine', .4, 110); noise(.2, .09, 700, 2, .25);
+  } else if (kind === 'transfer') {   // whoosh across, then two rising notes
+    noise(0, .38, 380, 1.2, .5, 3400); tone(660, .22, .16, 'sine', .32); tone(990, .34, .28, 'sine', .32);
+  } else {                            // savings: coin clink into the kibubu
+    noise(0, .04, 6000, 2, .3); tone(2400, 0, .28, 'sine', .32); tone(3050, .1, .34, 'sine', .26);
+  }
+}
+let AC = null;
+const soundOn = () => { try { return localStorage.getItem('kibubu-sound') !== 'off'; } catch (e) { return true; } };
+function sfx(kind, force) {
+  if (!force && !soundOn()) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === 'suspended') AC.resume();
+    const out = AC.createGain(); out.gain.value = ({ income: .6, expense: 1.25, transfer: 1.5, save: 1.4 })[kind] || 1; out.connect(AC.destination);
+    sfxGraph(AC, out, kind, AC.currentTime + .02);
+    window.__lastSfx = kind;
+  } catch (e) {}
+  try { navigator.vibrate && navigator.vibrate(kind === 'income' ? [25, 40, 70] : kind === 'expense' ? [35] : kind === 'transfer' ? [15, 30, 15, 30] : [20]); } catch (e) {}
+}
+const sfxFor = (type, transfer) => transfer ? 'transfer' : type === 'Income' ? 'income' : type === 'Expenses' ? 'expense' : 'save';
 
 /* ---------- Kenyan money login screens (inspired by note and coin colours, not copies of the designs) ---------- */
 const SVGW = inner => '<svg viewBox="0 0 200 200" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">' + inner + '</svg>';
@@ -1504,6 +1538,9 @@ $('svbub').onclick = () => { $('svpanel').hidden = !$('svpanel').hidden; drawBub
 document.addEventListener('click', e => { if (!$('svpanel').hidden && !e.target.closest('#svpanel,#svbub')) $('svpanel').hidden = true; });
 setInterval(() => { if (S.who) drawBubble(); }, 1500);
 
+$('sndon').addEventListener('change', e => { try { localStorage.setItem('kibubu-sound', e.target.checked ? 'on' : 'off'); } catch (err) {} if (e.target.checked) sfx('income'); toast(e.target.checked ? 'Sounds on' : 'Sounds off'); });
+$('sndtry').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b) sfx(b.dataset.s, true); });
+
 /* ---------- log out ---------- */
 $('logout').onclick = () => {
   dialog('<h3>Log out?</h3><p>Kibubu goes back to the lock screen. Your entries stay safe and keep syncing.</p><div class="btns"><button class="btn red" id="lo-y">Log out</button><button class="btn ghost" id="lo-n">Cancel</button></div>', close => {
@@ -1582,7 +1619,7 @@ $('odopen').onclick = () => { const u = KibubuGo.Cloud.state().sheet; if (u) win
 window.K = {
   get S() { return S; }, get db() { return db; }, get APP() { return APP; }, PEOPLE, MONTHS,
   allTx, render, go, openSheet, closeSheet, dialog, toast, fmt, esc, setSetting, savedBy, planOf, agg, burst, isLinked, linkOf, mainOf,
-  monthName, todayStr, pad2, ACCTS, addEntry, removeTx, drawBubble,
+  monthName, todayStr, pad2, ACCTS, addEntry, removeTx, drawBubble, sfx, sfxFor, sfxGraph,
   openNew(d) { S.editId = null; S.draft = { type: 'Expenses', amt: '', cat: '', d: todayStr(), note: '', story: '', sign: 1, acct: undefined, ...d }; openSheet(); drawSheet(); try { window.KF && KF.sheetOpened(); } catch (e) {} }
 };
 window.KibubuDebug = { get S() { return S; }, planOf, photoOf, budOv };

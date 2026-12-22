@@ -54,6 +54,11 @@ Version 8 shares Henry's budget changes and your photos between the phones. To d
 
 A new tab, **Kibubu Settings**, appears in the sheet after the next sync. Leave it as it is.
 
+## Kibubu 17: sounds
+- **Income:** a cash-register "cha-ching". **Expense:** a coin-out "bloop". **Transfer:** a whoosh between accounts. **Savings:** a coin clink. Each comes with a short buzz.
+- The sounds also play when you log a recurring entry or a debt payment, or fix a balance.
+- Turn them off, or hear each one, in **Me → Your theme → Sounds**. The setting is per phone. The sounds are made inside the app, so there are no files to download and they work offline.
+
 ## Kibubu 14–15
 - **Receipt camera:** on the + screen, tap **📷 Take receipt photo** to open the camera straight away, or **🖼 Gallery** to pick an existing photo. **📷 Retake** replaces it. Receipts stay on the phone that took them.
 - **Login screens:** in Me, go to **Login screen** and pick one. There's a screen for every Kenyan shilling, each in its own colours:

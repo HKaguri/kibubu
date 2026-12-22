@@ -204,7 +204,7 @@
       $('rl-y').onclick = async () => {
         const a = +$('rl-a').value; if (!(a > 0)) return;
         await K.addEntry({ type: it.type, cat: it.cat, amt: String(a), sign: it.sign || 1, acct: it.acct || '', d: d <= today() ? d : today(), note: it.note || 'Recurring' });
-        await markRec(it.id, d); close(); K.burst(it.type); K.toast('Logged'); K.render();
+        await markRec(it.id, d); close(); K.sfx && K.sfx(K.sfxFor(it.type, false)); K.burst(it.type); K.toast('Logged'); K.render();
       };
     });
   }
@@ -276,7 +276,7 @@
         const a = +$('pf-a').value, d = $('pf-d').value || today(); if (!(a > 0)) return;
         await saveList('debts', listOf('debts').map(x => x.id === it.id ? { ...x, payments: [...(x.payments || []), { d, amt: a, by: S().who }] } : x));
         if ($('pf-log').checked) await K.addEntry({ type: T, cat: $('pf-c').value, amt: String(a), d, acct: $('pf-ac').value, note: it.name });
-        K.toast(a >= left ? it.name + ' settled!' : 'Payment saved'); if (a >= left) K.burst('Income');
+        K.sfx && K.sfx($('pf-log').checked ? K.sfxFor(T, false) : 'save'); K.toast(a >= left ? it.name + ' settled!' : 'Payment saved'); if (a >= left) K.burst('Income');
         debtsManager();
       };
     });
@@ -387,7 +387,7 @@
       $('rx-y').onclick = async () => {
         const real = +$('rx-a').value || 0, d = Math.round((real - cur) * 100) / 100; if (Math.abs(d) < .005) { close(); return; }
         await K.addEntry({ type: 'Savings', cat: acct, amt: String(Math.abs(d)), sign: d > 0 ? 1 : -1, acct: '', note: 'Balance correction' });
-        close(); K.toast(acct + ' is now ' + money(real)); K.render();
+        close(); K.sfx && K.sfx('save'); K.toast(acct + ' is now ' + money(real)); K.render();
       };
     });
   }
