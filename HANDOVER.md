@@ -1,0 +1,281 @@
+# Kibubu: developer handover
+
+This brief lets any developer or AI assistant continue Kibubu without the original chat. It summarises how everything was designed and built. It is not a word-for-word transcript.
+
+**Owner and developer:** Henry Kaguri (GitHub: HKaguri). **Users:** Henry and Essie.
+**Live app:** https://hkaguri.github.io/kibubu/ (GitHub Pages, repository `HKaguri/kibubu`).
+**Kit version:** matches the app version shown in Settings → About (see `APP_VERSION` in index.html).
+
+---
+
+## 1. Opening prompt for another AI
+
+Copy and paste this, then attach or paste the files you want changed:
+
+> You are continuing development of **Kibubu**, a family money app for Henry and Essie in Kenya (amounts in KES). It is an offline-first Progressive Web App on GitHub Pages, packaged as an Android APK with PWABuilder. It syncs through a Google Sheet with Google Apps Script (`Code.gs`) and feeds an Excel workbook ("CONSOLIDATED FAMILY BUDGET WORKBOOK", currently v11 live) that uses Power Query. Everything must stay **free** (no paid services, no card). Read HANDOVER.md first: it describes the architecture, data formats, release steps and conventions.
+>
+> Rules:
+> 1. Never break the sync format or the Google Sheet columns.
+> 2. Never drop the double-entry linked rows (ID + "L").
+> 3. Bump `APP_VERSION` and `WHATS_NEW` in index.html and `VERSION` in sw.js on every release.
+> 4. List exactly which files Henry must upload to GitHub, and say whether Code.gs needs pasting and redeploying.
+> 5. Keep Henry-only (developer) features behind `S.owner`.
+> 6. Explain changes in plain language for a non-programmer.
+
+---
+
+## 2. What Kibubu does (feature list as of version 19)
+
+**Logging**
+- Expense, Income, Savings and Transfer entries, made from a keypad.
+- Categories come from the workbook.
+- Optional note, narration (typed or dictated) and receipt photo (camera or gallery, kept on the phone only).
+
+**Double entry**
+- Every entry can name an account: "paid from", "received into", "moved from" or "to".
+- Kibubu adds a linked Savings row that moves that account's balance.
+- A transfer is Savings +X on the destination plus a linked −X on the source, so it is net zero.
+
+**Phones and sign-in**
+- Offline first: everything saves on the phone first, and an outbox syncs when online. Android background sync also sends entries while the app is closed.
+- On first launch each phone asks "Whose phone is this?" (Henry or Essie), plus the family code if it is not in config.js.
+- 4-digit PINs (default 2027), stored as SHA-256 with a salt. They sync between phones as `profile:<who>` settings.
+- A recovery question, and a 5-attempt lockout.
+
+**Locking**
+- Locks after 5 minutes idle, when the app has been in the background for at least 15 seconds, or on Log out.
+- Fingerprint unlock uses WebAuthn with the phone's own sensor. The credential ID is stored per phone and per person.
+
+**Roles**
+- Henry is the developer (`S.owner`). His PIN also opens Essie's profile with developer rights, and "Developer sign-in" appears on Essie's lock screen.
+- Essie sees all history, but entries other people logged open read-only for her.
+
+**Settings** (tap your photo) is a grid of tiles:
+- Theme: 5 skins per user.
+- Login screen: Rotate (KES 1 → 1,000) or a fixed design, with coin and note designs inspired by Kenyan money (not copies of Central Bank designs).
+- Sounds and fingerprint.
+- PIN & recovery, and hide balances (👁).
+- Plan tools, the Excel download, check-ins and About.
+- Developer: Family sync, PIN resets, uploading a workbook template, the developer kit, and setting up a phone for someone else.
+
+**Home**
+- Left to spend this month, the "Kibubu thinks" forecasts, Heads-up alerts, Plan tools, challenges, meals and Quick add.
+- The 🐷 savings bubble shows all-time savings; tap an account to fix its balance.
+
+**Plan tools**
+- Recurring entries (monthly, every 2 months, weekly, yearly), bills and debts with payments, savings goals with deadlines, family challenges, and a monthly report shared through WhatsApp.
+
+**Budget**
+- Plan vs actual by category. Henry can change any month's budget, or the rest of the year; these sync as `budget:YYYY-MM`.
+- Trends over the last 6 months.
+
+**History**
+- Search plus filters: account, period, amount.
+- Tap an entry to edit it. Deleting needs a reason and removes both lines of a double entry.
+
+**Other features**
+- **M-Pesa SMS import:** paste the message, or Android Share → Kibubu. It reads the amount, date, party, code and fee, learns categories, logs the fee as "Transaction Charges", and blocks duplicates by M-Pesa code.
+- **Assistant (✨):**
+  - Voice and typed commands are parsed on the phone into a confirm card. Nothing is saved without a tap.
+  - Built-in answers and forecasts.
+  - Open-ended questions go to Gemini through Code.gs.
+- **Sounds:** made with Web Audio in the app, plus a vibration (cha-ching, coin-out, whoosh, clink).
+- **Excel download:** builds workbook v10 in the browser (JSZip plus `xlsxfill.js`), with all entries in Budget Tracking and Henry's budget changes in Budget Planning.
+
+---
+
+## 3. Architecture
+
+```
+Phone (PWA / APK) ──POST JSON──► Google Apps Script web app (Code.gs) ──► Google Sheet "Kibubu Sync"
+   │  localStorage + Cache API                │ op:'ask' ──► Gemini API (free tier, key in Script Properties)
+   │                                          │ GET ?format=csv&key= ──► Excel Power Query (workbook v11 live)
+   └─ builds .xlsx offline (JSZip + xlsxfill.js + workbook.json template)
+```
+
+### Files (repository root = what GitHub Pages serves)
+
+| File | Role |
+|---|---|
+| index.html | The whole app UI and core logic. Generated from `dev/index.src.html` by `dev/tools/build.py`, which injects `appdata.json` and `quotes.json`. |
+| sync.js | Local database (LocalDB, same API style as Firestore), outbox sync with the Apps Script, settings sync, background-sync payload, update banner (service worker), dictation, downloads. |
+| features.js | Kibubu 13+ features: SMS import, recurring entries, alerts, report, goals, debts, balance fix, receipts, History filters, trends, meals, challenges, shortcuts and share target. |
+| assistant.js | The ✨ assistant: command parser, built-in questions, forecasts, Gemini calls. |
+| xlsxfill.js | Fills the workbook template: Tracking rows, cached Balance and Effective Date, table and range growth, Budget Planning changes. |
+| workbook.json | The v10 workbook template as base64 or XML parts. |
+| meals.json | Meal plan for January 2027, taken from the workbook's Meal Plan tab. |
+| config.js | Built-in settings: `syncUrl` (Apps Script /exec URL) and `familyCode` (empty means each phone asks once). |
+| sw.js | Service worker: offline cache, update banner, background sync and periodic sync. |
+| manifest.webmanifest | Name, icons, shortcuts, share target and colours. Changes here need an APK rebuild. |
+| Code.gs | Paste into Apps Script. Handles sync, settings, the CSV feed and the Gemini assistant. Redeploy a **New version** after pasting. |
+| README.md | The user-facing setup guide and a per-version changelog. |
+| HANDOVER.md | This file. |
+| devkit.zip | The dev/ folder packed as one file (GitHub's uploader can't take folders). The app unpacks it into the developer kit. Not needed to run the app. |
+
+### Inside index.html (main script)
+- **Global state `S`:** `who`, `tab`, `month`, `txs`, `prof`, `set` (synced settings), `draft` (entry being edited), `owner` (getter: Henry, or developer access), `hideBal`.
+- **Helpers:** `allTx()`, `agg(ym, type)` (workbook history plus Kibubu entries for a month), `planOf(ym, type)` (workbook plan plus Henry's changes), `savedBy(from, to)` (balance per account), `fmt` (masked when balances are hidden), `fmtRaw`, `dialog(html, fn)`, `toast`, `burst` (confetti), `sfx(kind)`.
+- **Bridge:** `window.K` exposes these to features.js and assistant.js. `window.KF` is features and `window.KA` is the assistant. `KibubuDebug` is for tests.
+- **`APP` data** (injected): `cats`, `plan` (by month, type and category from Budget Planning), `base` (workbook history aggregates), `baseCount`, `baseLast`, `quick`, `owners`.
+
+---
+
+## 4. Data formats
+
+### Google Sheet "Kibubu Sync"
+
+**Tab "Kibubu Entries"**, one row per entry, columns A–L:
+
+`Date | Type | Category | Amount | Details | Logged by | Note | Narration | ID | Logged at | Updated at | Deleted`
+
+- Type is Expenses, Income or Savings. A transfer is stored as Savings rows.
+- Details = `note — narration · Name`.
+- Deleted is `yes — reason (who)`. Rows are never physically removed.
+
+**Tab "Kibubu Settings":** `Key | Value (JSON text) | Updated (ms) | By`. The newest change wins. Keys:
+
+| Key | Holds |
+|---|---|
+| `budget:YYYY-MM` | `{Expenses:{cat:amt}, Income:{…}, Savings:{…}}`, Henry's changes |
+| `photo:henry`, `photo:essie` | JPEG data URL, at most about 45 KB |
+| `profile:henry`, `profile:essie` | PIN hash and salt, recovery question and answer hash |
+| `theme:<who>` | kibubu, midnight, savanna, ocean or bloom |
+| `recurring` | `[{id,type,cat,amt,freq,start,acct,note,by,done:[dates],paused}]` |
+| `debts` | `[{id,name,dir:'owe'|'owed',total,due,payments:[{d,amt,by}],by}]` |
+| `goals` | `[{id,name,target,due:'YYYY-MM',acct,by}]` |
+| `challenges` | `[{id,kind:'nospend'|'cap'|'save'|'streak',cat,days,amt,start,ym,by}]` |
+
+### IDs and double entry
+- An entry ID is base36 time plus random characters, all lowercase.
+- A linked account row has ID = main ID + **"L"** (capital L), type Savings, category = the account, and amount ± the main amount.
+- Linked rows are hidden in History and shown as "from/into <account>" on the main row.
+
+### Sync protocol (Code.gs `doPost`, Content-Type text/plain)
+
+```
+→ {key, changes:[{id,d,type,cat,amt,note,story,by,byName,details,at} | {id,del:true,reason}], settings:[{key,v,at,by}]}
+← {ok:true, entries:[{id,d,type,cat,amt,note,story,by,at}], settings:[{key,v,at,by}], sheetUrl}
+→ {key, op:'ask', mode:'chat'|'parse', question, context}   ← {ok, answer} | {ok:false, error:'nokey'|'ai'|'key', detail}
+GET ?format=csv&key=CODE  →  Date,Type,Category,Amount,Details,Ref  (live rows, oldest first; Ref = k:<id>|<who>|<at>)
+```
+
+**The family code** is in Script Properties as `KEY` (set by `setup()`). The Gemini key is `GEMINI_KEY`. `GEMINI_MODEL` is optional (default `gemini-flash-latest`).
+
+### Phone storage (localStorage unless stated otherwise)
+
+| Key | Holds |
+|---|---|
+| `kdb:tx`, `kdb:profiles`, `kdb:settings`, `kdb:config` | Local database collections |
+| `kibubu-cloud` | Sync state: url, code, synced signatures, delete reasons, last sync, errors |
+| `kibubu-outbox` | Entries not yet written locally |
+| `kibubu-phone` | The phone's owner |
+| `kibubu-lockskin`, `kibubu-lockrot` | Login screen choice and rotation position |
+| `kibubu-sound` | Sounds on or off |
+| `kibubu-hide-<who>` | Hide balances |
+| `kibubu-bio-<who>` | Fingerprint credential ID |
+| `kibubu-acct-<who>-<type>` | Last account used |
+| `kibubu-smscat` | SMS party → category learned |
+| `kibubu-rcids` | IDs of entries with a receipt |
+| `kibubu-chseen` | Challenges already celebrated |
+| `kibubu-seen-<who>` | "What's new" version seen |
+
+**Cache API:** `kibubu-<version>` (app shell), `kibubu-user` (uploaded template and background-sync `_pending`), `kibubu-receipts`, `kibubu-fonts`.
+
+---
+
+## 5. The Excel workbook
+
+The file name is "CONSOLIDATED FAMILY BUDGET WORKBOOK". It started from a Budget Planner template, and v11 live is current.
+
+**Tabs:**
+- Budget Settings, Dropdown Data, Budget Calculations, Budget Planning, Budget Tracking, Budget Dashboard;
+- Essie's Budget, Henry's Budget, Budget Breakdowns, Meal Plan, Savings, Things to figure out;
+- Kibubu Live (v11).
+
+**Budget Tracking:**
+- Table `Tracking` C8:J3680 with columns `Date, Type, Category, Amount, Details, Balance, Effective Date, Ref` (Ref, column J, is hidden).
+- History runs to row 1680.
+- v11 rows 1681–3680 are **live rows**: `N/T(INDEX('Kibubu Live'!$X:$X, ROW()-ROW($C$1681)+2))`. Empty ones are zero and display blank.
+- Manual rows must be inserted **above** row 1681.
+
+**Kibubu Live:** the Power Query loads the CSV feed into A1. Settings are in I4 (address) and I5 (code), and I7 builds the M query text.
+
+**Budget Planning:**
+- Labels are in column C.
+- Sections are Income (header row then categories), Expenses and Savings, each ending at a "Total" row.
+- Month column = E + 14×(year − 2026) + (month − 1). For example, 2027 is S..AD.
+- Rows: Rent = Henry's Budget C8, Water = C9, Supermarket = Henry J43 + Essie L31, Gas comes from Essie's GAS REFILL box (paid every 2 months).
+
+**Personal tabs:**
+- Henry's Budget: C3 = salary from Planning, C5 = savings, C14 = J43, C20 subtotal, C22 net.
+- Essie's Budget: C3, C5, gas box C25 and C26, C18 per-month gas, C19 = L31 personal items, C20 subtotal, C22 net.
+- "LASTS (MONTHS)" columns spread multi-month items.
+
+**Savings tab:** targets are SUMPRODUCT over the Planning savings rows by account owner (E70:E80).
+
+**Editing rules:**
+- Edit the workbook **as raw XML**, never by re-saving with openpyxl, to keep charts, form controls, the data model and extensions.
+- Set `fullCalcOnLoad="1"` and drop calcChain.xml.
+- Write cached values (`inject_values.py`) so phone viewers show numbers.
+- Verify with a LibreOffice recalculation.
+
+---
+
+## 6. How to release an update
+
+1. Edit `dev/index.src.html` (or `features.js`, `assistant.js` or `sync.js`).
+2. In index.src.html, raise `APP_VERSION` by 1, rewrite `WHATS_NEW` (shown once to each user and in About) and set `APP_RELEASED`.
+3. In sw.js, raise `VERSION` (for example `kibubu-20.0`). Without this, phones won't see the update.
+4. Run `python3 dev/tools/build.py`, which writes `dist/index.html` with the data injected. Without the tool, replace `/*APPDATA*/null` and `/*QUOTES*/null` in index.src.html with the contents of appdata.json and quotes.json.
+5. Upload the changed files to GitHub with **Add file → Upload files → Commit**.
+6. If **Code.gs** changed: paste it into Apps Script, Save, then **Deploy → Manage deployments → ✏️ → New version → Deploy**. The URL stays the same.
+7. If **manifest.webmanifest** or the icons changed (shortcuts, share target, colours): rebuild the APK on pwabuilder.com with **the same signing key** (from the first PWABuilder zip) and install it over the old one.
+8. On the phones, open Kibubu and tap **Update** on the banner.
+
+**Testing used during development:**
+- Playwright with headless Chrome against `python -m http.server`.
+- The Apps Script is faked with `page.route`.
+- WebAuthn uses a CDP virtual authenticator.
+- Background sync is triggered with CDP `ServiceWorker.dispatchSyncEvent`.
+- Sounds are rendered with OfflineAudioContext.
+- Workbooks are checked with a LibreOffice recalculation, plus openpyxl in read-only mode.
+
+---
+
+## 7. Decisions and constraints to respect
+- **Free only:** GitHub Pages, Google Sheets and Apps Script, PWABuilder, and the Gemini free tier. Henry rejected Azure and OneDrive because they cost money.
+- **config.js is public.** Keep `familyCode` empty unless Henry accepts that risk. Never put the Gemini key in the app: it stays in Script Properties.
+- **No copies of banknote or coin artwork,** only inspired designs.
+- **Information flows one way:** Kibubu → sheet → workbook. Rows typed in Excel never reach the app.
+- **Receipts stay on the phone** that took them, so the sheet stays light.
+- **The assistant never saves without the user's tap.**
+- **Clearing app data** restores everything from the sheet. Only unsynced offline entries can be lost.
+
+## 8. dev/ folder (tools)
+- `dev/index.src.html`: the app source before data injection.
+- `dev/appdata.json`, `dev/quotes.json`: the data injected at build time.
+- `dev/tools/build.py`: builds dist/. The paths inside point to the original workspace (`/home/claude/...`), so adjust them.
+- `dev/workbook-scripts/`: the Python tools that produced workbook versions 8–11 by editing the XML:
+  - `update_v8.py`, `update_v9.py`, `update_v10.py`, `make_v11.py`;
+  - `inject_values.py`, `xl.py`, `xmlcell.py`, `theme.py`;
+  - `build_breakdowns5.py`, `build_savings2.py`, `build_meal3.py`, `meal_insights.py`, `build_personal.py`, `build_charts2.py`.
+
+  They expect an unzipped workbook folder and also contain old absolute paths. Read them as a reference for which cells and formulas changed.
+
+## 9. Version history (short)
+1–4 (claude.ai artifact): PIN app, workbook download, offline outbox.
+5–6: standalone PWA, GitHub Pages and APK, then the free Google Sheet sync.
+6.1: background sync.
+8: budgets editable by Henry, photo frame, About, screen-off lock, photo opens Me.
+9: Log out.
+10: double entry, delete with reason.
+11: one owner per phone, synced PINs, developer access, read-only entries.
+12: fingerprint, themes, account highlight, savings bubble.
+13: SMS import, recurring entries, alerts, report, goals, debts, transfers, balance fix, receipts, filters, shortcuts, trends, meals, challenges.
+14–16: receipt camera, Kenyan money login screens (KES 1–1,000, including the 40), rotation.
+17: sounds.
+18: assistant (built-in plus Gemini).
+19: Settings grid, hide balances, screens that never scroll, built-in sync config, restore after a data clear.
+20: developer kit download (Henry only, PIN locked).
+
+Workbook: v8 (Things to figure out), v9 (gas and Sokoni fixes), v10 (Ref column), v11 live (Power Query).

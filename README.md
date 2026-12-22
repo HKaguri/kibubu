@@ -7,6 +7,18 @@ Every tool here is free and needs no card:
 
 Kibubu works with no internet. Entries are saved on the phone. When the phone is online, they sync to the family Google Sheet, so each phone gets the other's entries. **Me › Download workbook** then gives you the full consolidated Excel workbook (v10) with every entry from both phones in Budget Tracking, with Balance and Effective Date filled in.
 
+
+## New in Kibubu 20: developer kit (Henry only)
+
+**Settings › 🛠 Developer › Download developer kit.** It asks for Henry's PIN, then saves one zip containing:
+- **START HERE.txt**: what's inside and where each part goes.
+- **HANDOVER.md**: the full brief to the project (features, architecture, data formats, release steps) plus a ready-made opening prompt for ChatGPT, Gemini or any other AI.
+- **app/**: every file exactly as it is on GitHub Pages, including Code.gs.
+- **dev/**: the app source before data injection, the build tool and the Excel workbook scripts.
+- **backup/**: every entry (CSV) and the shared plans. PINs and photos are left out.
+
+The kit is packed from the live site, so after each update it already contains the new version. Download a fresh one after every update and keep it in your personal Google Drive. It shows your sync address, so don't share it.
+
 ## 1. Family Google Sheet and sync script (10 minutes)
 1. On a computer, open https://sheets.google.com with your Google account and create a blank sheet called **Kibubu Sync**.
 2. Go to **Extensions → Apps Script**. Delete what is there, paste in everything from **Code.gs** (in this folder), and click **Save**.

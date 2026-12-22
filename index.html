@@ -435,6 +435,8 @@ h2.sec button{font:600 14px "Instrument Sans",sans-serif;color:var(--red);min-he
     <p id="tpltxt" style="margin-bottom:8px">Workbook template: built-in v10.</p>
     <div class="btns"><label class="btn ghost" id="uplbl" for="upl">Upload updated workbook</label><input id="upl" type="file" accept=".xlsx" hidden><button class="btn ghost" id="revert" hidden>Use built-in v10</button><button class="btn ghost" id="csv">Export entries (CSV)</button></div>
     <p id="devmsg" role="status" style="margin:10px 0 0"></p>
+    <p style="margin:14px 0 8px">📦 <b>Developer kit:</b> one zip with every app file, the sync script, the workbook tools, a handover brief and a ready-made prompt for another AI. Download a fresh one after every update.</p>
+    <div class="btns"><button class="btn ghost" id="devkit">Download developer kit</button></div>
     <p id="phonetxt" style="margin:14px 0 8px"></p>
     <div class="btns"><button class="btn ghost" id="phonechg">Set up this phone for someone else</button></div>
   </div>
@@ -669,9 +671,9 @@ const QUOTES = [
  {"k":"Modern","t":"Small daily improvements over time lead to stunning results.","e":"","s":"Robin Sharma"}
 ]
 ;
-const APP_VERSION = 19;
-const APP_RELEASED = '21 December 2026';
-const WHATS_NEW = ['New Settings: tap your photo, then pick a tile: theme, login screen, sounds, fingerprint, PIN, hide balances and more', 'Hide balances with the 👁 button at the top', 'Logging an entry fits on one screen: no scrolling', 'The login screen fits your phone without scrolling', 'Family sync is built in: clearing the app or a new phone restores everything automatically', 'The savings bubble sits a little higher'];
+const APP_VERSION = 20;
+const APP_RELEASED = '22 December 2026';
+const WHATS_NEW = ['Behind the scenes: Henry can download a full backup of the app, its sync script and its tools (Settings › Developer › Download developer kit). It is locked to Henry\'s PIN', 'Everything from Kibubu 19 is still here: Settings grid, hide balances, screens that never scroll and built-in family sync'];
 const PEOPLE = { henry: { name: 'Henry', i: 'H', cls: '' }, essie: { name: 'Essie', i: 'E', cls: 'e' } };
 const DEFAULT_PIN = '2027';
 const $ = id => document.getElementById(id);
@@ -1419,6 +1421,60 @@ $('csv').onclick = async () => {
   try { await dlc.save({ filename: 'Kibubu entries ' + todayStr() + '.csv', data: rows.map(r => r.map(q).join(',')).join('\r\n') }); $('devmsg').textContent = 'CSV saved.'; }
   catch (err) { $('devmsg').textContent = err?.code === 'declined' ? 'Cancelled.' : 'Could not save the CSV.'; }
 };
+
+$('devkit').onclick = () => {
+  if (!S.owner) return;
+  if (!dlc || !window.JSZip) { $('devmsg').textContent = 'Downloads are not available in this view.'; return; }
+  dialog('<h3>Developer kit</h3><p>Enter <b>Henry\'s</b> PIN to download the kit.</p><input id="dk-p" type="password" inputmode="numeric" maxlength="4" placeholder="Henry\'s PIN" autocomplete="off"><div class="err" id="dk-e"></div><div class="btns"><button class="btn red" id="dk-go">Download</button><button class="btn ghost" id="dk-x">Cancel</button></div>', close => {
+    $('dk-x').onclick = close;
+    $('dk-p').onkeydown = e => { if (e.key === 'Enter') $('dk-go').click(); };
+    $('dk-go').onclick = async () => {
+      const pin = $('dk-p').value;
+      if (!/^\d{4}$/.test(pin) || !(await checkPin('henry', pin))) { $('dk-e').textContent = 'That is not Henry\'s PIN.'; $('dk-p').value = ''; return; }
+      close(); $('devmsg').textContent = 'Packing the developer kit…';
+      try { const n = await buildDevKit(); $('devmsg').textContent = 'Developer kit saved (' + n + ' files). Keep it somewhere safe: it holds your sync address.'; }
+      catch (err) { $('devmsg').textContent = err?.code === 'declined' ? 'Cancelled.' : 'Could not build the kit. Check your connection and try again.'; }
+    };
+  });
+};
+async function buildDevKit() {
+  const APPFILES = ['index.html', 'sync.js', 'features.js', 'assistant.js', 'xlsxfill.js', 'sw.js', 'config.js', 'manifest.webmanifest', 'Code.gs', 'README.md', 'HANDOVER.md', 'meals.json', 'workbook.json', 'jszip.min.js', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
+  const get = async f => { try { const r = await fetch(f + '?kit=' + Date.now(), { cache: 'no-store' }); if (r.ok) return r; } catch (e) {} try { return await caches.match(f, { ignoreSearch: true }) || null; } catch (e) { return null; } };
+  const zip = new JSZip(), root = zip.folder('Kibubu ' + APP_VERSION + ' developer kit'), app = root.folder('app'), missing = [];
+  let n = 0;
+  await Promise.all(APPFILES.map(async f => {
+    const r = await get(f); if (!r) { missing.push(f); return; }
+    app.file(f, await r.arrayBuffer()); n++;
+  }));
+  try {
+    const r = await get('devkit.zip'); if (!r) throw 0;
+    const dz = await JSZip.loadAsync(await r.arrayBuffer());
+    for (const f of Object.keys(dz.files)) { if (dz.files[f].dir) continue; root.file(f, await dz.files[f].async('uint8array')); n++; }
+  } catch (e) { missing.push('devkit.zip (dev tools)'); }
+  const ho = app.file('HANDOVER.md'); if (ho) root.file('HANDOVER.md', await ho.async('uint8array'));
+  let cs = {}; try { cs = window.KibubuGo.Cloud.state(); } catch (e) {}
+  const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const rows = [['Date', 'Type', 'Category', 'Amount', 'Details', 'Narration', 'Logged by', 'ID'], ...allTx().slice().sort((a, b) => a.d.localeCompare(b.d) || a.at - b.at).map(t => [t.d, t.type, t.cat, t.amt, t.note, t.story, PEOPLE[t.by]?.name, t.id])];
+  root.file('backup/entries ' + todayStr() + '.csv', rows.map(r => r.map(q).join(',')).join('\r\n'));
+  const keep = {}; Object.keys(S.set || {}).forEach(k => { if (!/^(profile|photo):/.test(k)) keep[k] = S.set[k]; });
+  root.file('backup/settings ' + todayStr() + '.json', JSON.stringify(keep, null, 1));
+  root.file('START HERE.txt', [
+    'KIBUBU ' + APP_VERSION + ' DEVELOPER KIT, made ' + new Date().toLocaleString('en-GB') + ' by Henry',
+    '',
+    '1. To continue with another AI: open HANDOVER.md, copy section 1 ("Opening prompt"), paste it into the AI, then attach HANDOVER.md and the files you want changed (most changes need dev/index.src.html or app/*.js).',
+    '2. app/ is exactly what is on GitHub Pages (https://hkaguri.github.io/kibubu/). Upload changed files there with Add file > Upload files.',
+    '3. app/Code.gs goes into the Kibubu Sync Google Sheet > Extensions > Apps Script, then Deploy > Manage deployments > edit > New version.',
+    '4. dev/ has the app source before data is injected, the build tool and the Excel workbook scripts.',
+    '5. backup/ has every entry and the shared plans (budgets, goals, debts, recurring). PINs and photos are left out.',
+    '',
+    'Sync address: ' + (cs.url || '(not set on this phone)'),
+    'Family code: not included for safety. It is in Apps Script > Project Settings > Script Properties > KEY.',
+    missing.length ? '\r\nNot included (could not be fetched): ' + missing.join(', ') : ''
+  ].join('\r\n'));
+  const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+  await dlc.save({ filename: 'Kibubu ' + APP_VERSION + ' developer kit ' + todayStr() + '.zip', data: blob });
+  return n + 3;
+}
 
 $('phonechg').onclick = () => dialog('<h3>Set up this phone again?</h3><p>Kibubu will ask whose phone this is. Entries stay safe.</p><div class="btns"><button class="btn red" id="pc-y">Yes</button><button class="btn ghost" id="pc-n">Cancel</button></div>', close => {
   $('pc-n').onclick = close;
