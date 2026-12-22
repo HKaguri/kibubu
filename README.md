@@ -57,7 +57,7 @@ A new tab, **Kibubu Settings**, appears in the sheet after the next sync. Leave 
 ## Kibubu 14–15
 - **Receipt camera:** on the + screen, tap **📷 Take receipt photo** to open the camera straight away, or **🖼 Gallery** to pick an existing photo. **📷 Retake** replaces it. Receipts stay on the phone that took them.
 - **Login screens:** in Me, go to **Login screen** and pick one. There's a screen for every Kenyan shilling, each in its own colours:
-  - Coins, with a ridged rim, the number and the Swahili name: **Moja (KES 1), Tano (KES 5), Kumi (KES 10), Ishirini (KES 20)**.
+  - Coins, with a ridged rim, the number and the Swahili name: **Moja (KES 1), Tano (KES 5), Kumi (KES 10), Ishirini (KES 20), Arobaini (KES 40)**.
   - Notes, with banknote-style fine-line rosettes, wavy lines and the big denomination: **Hamsini (KES 50), Mia (KES 100), Mia Mbili (KES 200), Mia Tano (KES 500), Elfu (KES 1,000)**.
   - Also **Akiba**, **Chama**, **Harambee** and the Kibubu classic.
 

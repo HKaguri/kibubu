@@ -608,7 +608,7 @@ const QUOTES = [
 ;
 const APP_VERSION = 15;
 const APP_RELEASED = '21 December 2026';
-const WHATS_NEW = ['Login screens for every Kenyan shilling, from 1 bob to KES 1,000: banknote-style fine-line rosettes for the notes and ridged rims for the coins. Pick yours in Me, under Login screen'];
+const WHATS_NEW = ['Login screens for every Kenyan shilling, from 1 bob to KES 1,000, including the 40 bob coin: banknote-style fine-line rosettes for the notes and ridged rims for the coins. Pick yours in Me, under Login screen'];
 const PEOPLE = { henry: { name: 'Henry', i: 'H', cls: '' }, essie: { name: 'Essie', i: 'E', cls: 'e' } };
 const DEFAULT_PIN = '2027';
 const $ = id => document.getElementById(id);
@@ -1396,7 +1396,7 @@ function coinArt(num, words, two) {
     '<text x="200" y="320" text-anchor="middle" fill="currentColor" stroke="none" font-size="20" font-weight="800" letter-spacing="4" font-family="Sofia Sans Condensed,sans-serif">' + words + '</text></svg>';
 }
 const ART2 = {
-  moja: () => coinArt('1', 'SHILINGI MOJA', false), tano: () => coinArt('5', 'SHILINGI TANO', false), kumi: () => coinArt('10', 'SHILINGI KUMI', true), ishirini: () => coinArt('20', 'SHILINGI ISHIRINI', true),
+  moja: () => coinArt('1', 'SHILINGI MOJA', false), tano: () => coinArt('5', 'SHILINGI TANO', false), kumi: () => coinArt('10', 'SHILINGI KUMI', true), ishirini: () => coinArt('20', 'SHILINGI ISHIRINI', true), arobaini: () => coinArt('40', 'SHILINGI AROBAINI', true),
   hamsini: () => noteArt('50', 'SHILINGI HAMSINI', 150, 41, 70), mia: () => noteArt('100', 'SHILINGI MIA MOJA', 150, 37, 85), miambili: () => noteArt('200', 'SHILINGI MIA MBILI', 150, 43, 60),
   miatano: () => noteArt('500', 'SHILINGI MIA TANO', 150, 33, 90), elfu: () => noteArt('1000', 'SHILINGI ELFU MOJA', 150, 47, 75)
 };
@@ -1406,6 +1406,7 @@ const LOCKS = [
   ['tano', 'Tano', '5 shilling coin', { bg: '#d4ab47', ink: '#211800', disc: '#a77c1f', on: '#1a1200', sub: '#3d2c00' }, 'tano', 'KES 5'],
   ['kumi', 'Kumi', '10 shilling coin', { bg: '#c4c9cf', ink: '#15171a', disc: '#b8913a', on: '#141000', sub: '#33373c' }, 'kumi', 'KES 10'],
   ['ishirini', 'Ishirini', '20 shilling coin', { bg: '#d7b55b', ink: '#231a00', disc: '#9aa0a8', on: '#111', sub: '#3b2c00' }, 'ishirini', 'KES 20'],
+  ['arobaini', 'Arobaini', '40 shilling coin', { bg: '#a9b0b8', ink: '#121518', disc: '#c39a3e', on: '#121000', sub: '#2c3136' }, 'arobaini', 'KES 40'],
   ['hamsini', 'Hamsini', 'KES 50 note', { bg: '#3a9a63', ink: '#06210f', disc: '#0d3b22', on: '#eafff1', sub: '#0b3a1d' }, 'hamsini', 'KES 50'],
   ['mia', 'Mia', 'KES 100 note', { bg: '#8a5cc4', ink: '#180826', disc: '#2a1146', on: '#f4ecff', sub: '#2a1146' }, 'mia', 'KES 100'],
   ['miambili', 'Mia Mbili', 'KES 200 note', { bg: '#3b82c4', ink: '#04182b', disc: '#0b2a49', on: '#e9f4ff', sub: '#0b2a49' }, 'miambili', 'KES 200'],
@@ -1419,7 +1420,7 @@ const lockSkin = () => { try { const v = localStorage.getItem('kibubu-lockskin')
 function applyLockSkin() {
   const L = lockSkin(), c = L[3], el = $('lock');
   el.style.setProperty('--lk-bg', c.bg); el.style.setProperty('--lk-ink', c.ink); el.style.setProperty('--lk-disc', c.disc); el.style.setProperty('--lk-on', c.on); el.style.setProperty('--lk-sub', c.sub);
-  $('lkart').innerHTML = L[4] ? (ART2[L[4]] ? ART2[L[4]]() : ART[L[4]]) : ''; $('lkart').className = 'lkart' + (ART2[L[4]] ? (/^(moja|tano|kumi|ishirini)$/.test(L[4]) ? ' coin' : ' note') : ''); $('lknum').textContent = L[5];
+  $('lkart').innerHTML = L[4] ? (ART2[L[4]] ? ART2[L[4]]() : ART[L[4]]) : ''; $('lkart').className = 'lkart' + (ART2[L[4]] ? (/^(moja|tano|kumi|ishirini|arobaini)$/.test(L[4]) ? ' coin' : ' note') : ''); $('lknum').textContent = L[5];
   if (!S.who) { const m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', c.bg); }
   if ($('lkpick')) $('lkpick').innerHTML = LOCKS.map(l => '<button data-lk="' + l[0] + '" aria-pressed="' + (l[0] === L[0]) + '"><i style="background:' + l[3].bg + '"><b style="background:' + l[3].disc + '"></b></i><span>' + esc(l[1]) + '<small>' + esc(l[2]) + '</small></span></button>').join('');
 }
