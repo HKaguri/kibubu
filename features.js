@@ -60,7 +60,7 @@
   .fx-ch{padding:10px 0;border-top:1px solid var(--line)}.fx-ch:first-of-type{border-top:0}.fx-ch small{color:var(--mute)}
   .fx-done{display:inline-block;background:#2e9e5b;color:#fff;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:800;margin-left:6px}
   .fx-fail{display:inline-block;background:var(--line);color:var(--mute);border-radius:999px;padding:1px 9px;font-size:12px;font-weight:800;margin-left:6px}
-  .fx-report .big{font:900 30px/1.1 "Sofia Sans Condensed",sans-serif}
+  .fx-report .big{font:900 30px/1.1 var(--fh)}
   .fx-pill{display:inline-block;font-size:11px;font-weight:800;border-radius:999px;padding:1px 8px;background:var(--line);color:var(--mute);margin-left:6px;vertical-align:middle}
   .tx .rc{margin-left:4px;font-size:13px}
   `;

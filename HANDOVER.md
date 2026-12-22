@@ -139,7 +139,8 @@ Phone (PWA / APK) ──POST JSON──► Google Apps Script web app (Code.gs) 
 | `budget:YYYY-MM` | `{Expenses:{cat:amt}, Income:{…}, Savings:{…}}`, Henry's changes |
 | `photo:henry`, `photo:essie` | JPEG data URL, at most about 45 KB |
 | `profile:henry`, `profile:essie` | PIN hash and salt, recovery question and answer hash |
-| `theme:<who>` | kibubu, midnight, savanna, ocean or bloom |
+| `theme:<who>` | kibubu, midnight, savanna, ocean or bloom (colour theme, Developer interface only) |
+| `ui:<who>` | big5, aristo, minimal, office, chill or developer |
 | `recurring` | `[{id,type,cat,amt,freq,start,acct,note,by,done:[dates],paused}]` |
 | `debts` | `[{id,name,dir:'owe'|'owed',total,due,payments:[{d,amt,by}],by}]` |
 | `goals` | `[{id,name,target,due:'YYYY-MM',acct,by}]` |
@@ -277,5 +278,11 @@ The file name is "CONSOLIDATED FAMILY BUDGET WORKBOOK". It started from a Budget
 18: assistant (built-in plus Gemini).
 19: Settings grid, hide balances, screens that never scroll, built-in sync config, restore after a data clear.
 20: developer kit download (Henry only, PIN locked).
+21: 6 interfaces (setting `ui:<who>`: big5, aristo, minimal, office, chill, developer).
+   - Code: CSS in `<style id="uicss">`, keyed on `html[data-ui]`.
+   - Logic: UIS, UI_TABS, UI_TITLES, uiGreet and applySkin in index.src.html.
+   - Fonts load from Google Fonts on demand.
+   - Shared styling variables: --fh, --fb, --hot, --dark, --dark-ink, --on-acc.
+   - The entry screen is a bottom sheet with a fixed keypad row height.
 
 Workbook: v8 (Things to figure out), v9 (gas and Sokoni fixes), v10 (Ref column), v11 live (Power Query).

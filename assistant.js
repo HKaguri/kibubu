@@ -26,7 +26,7 @@
   #aibtn{border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center}
   #aipanel{position:fixed;inset:0;z-index:55;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
   #aipanel header{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
-  #aipanel header b{font:900 26px/1 "Sofia Sans Condensed",sans-serif;flex:1}#aipanel header small{display:block;font-family:inherit;font-size:12px;font-weight:600;line-height:1.3;color:var(--mute);margin-top:4px;letter-spacing:0}
+  #aipanel header b{font:900 26px/1 var(--fh);flex:1}#aipanel header small{display:block;font-family:inherit;font-size:12px;font-weight:600;line-height:1.3;color:var(--mute);margin-top:4px;letter-spacing:0}
   #aipanel header button{border-radius:999px;padding:8px 14px;font-weight:700;background:var(--card)}
   #ailog{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
   .aim{max-width:88%;padding:11px 14px;border-radius:18px;font-size:15px;line-height:1.45;white-space:pre-wrap;word-wrap:break-word}
@@ -35,7 +35,7 @@
   .aim .src{display:block;font-size:11px;font-weight:800;color:var(--mute);margin-bottom:4px;text-transform:uppercase;letter-spacing:.05em}
   .aim ul{margin:4px 0;padding-left:18px}.aim li{margin:2px 0}
   .aicard{align-self:stretch;border:2px solid var(--red);border-radius:20px;padding:14px;background:color-mix(in srgb,var(--red) 8%,var(--bg))}
-  .aicard .amt{font:900 34px/1 "Sofia Sans Condensed",sans-serif;margin:4px 0 8px}
+  .aicard .amt{font:900 34px/1 var(--fh);margin:4px 0 8px}
   .aicard dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0 0 12px;font-size:14px}.aicard dt{color:var(--mute);font-weight:700}.aicard dd{margin:0;font-weight:600}
   .aicard .btns{display:flex;gap:8px;flex-wrap:wrap}.aicard .btns button{border-radius:999px;padding:10px 16px;font-weight:800}
   .aicard .y{background:var(--red);color:#fff}.aicard .n{background:var(--card)}

@@ -8,6 +8,18 @@ Every tool here is free and needs no card:
 Kibubu works with no internet. Entries are saved on the phone. When the phone is online, they sync to the family Google Sheet, so each phone gets the other's entries. **Me › Download workbook** then gives you the full consolidated Excel workbook (v10) with every entry from both phones in Budget Tracking, with Balance and Effective Date filled in.
 
 
+
+## New in Kibubu 21: 6 interfaces
+Tap your photo › **Interface**. Each person picks their own, and it follows them to any phone:
+- **Big Five**: acacia sunset, leopard spots and animal tabs.
+- **Aristocratic**: racing green and gold serif.
+- **Minimalist**: white and thin type.
+- **Office Pro**: navy dashboard and ledger.
+- **Laid back**: gradients and glass.
+- **Developer**: the classic look, plus its 5 colour themes.
+
+All the information is the same in every interface. The entry screen is also smaller now: it sits at the bottom with a compact number pad.
+
 ## New in Kibubu 20: developer kit (Henry only)
 
 **Settings › 🛠 Developer › Download developer kit.** It asks for Henry's PIN, then saves one zip containing:
