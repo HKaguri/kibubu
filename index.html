@@ -204,6 +204,7 @@ h2.sec button{font:600 14px "Instrument Sans",sans-serif;color:var(--red);min-he
     <div class="of" id="heroof"></div>
   </div>
   <p class="basenote" id="basenote" hidden></p>
+  <div id="ai-home"></div>
   <div id="fx-home"></div>
   <h2 class="sec" style="font-size:24px;margin-top:0">Quick add</h2>
   <div class="chips quick" id="quick" role="group" aria-label="Quick add"></div>
@@ -566,6 +567,7 @@ nav.tabs .fab svg{width:32px;height:32px;stroke-width:3}
 <script src="config.js"></script>
 <script src="sync.js"></script>
 <script src="features.js" defer></script>
+<script src="assistant.js" defer></script>
 <script src="xlsxfill.js"></script>
 <script>
 {
@@ -609,9 +611,9 @@ const QUOTES = [
  {"k":"Modern","t":"Small daily improvements over time lead to stunning results.","e":"","s":"Robin Sharma"}
 ]
 ;
-const APP_VERSION = 17;
+const APP_VERSION = 18;
 const APP_RELEASED = '21 December 2026';
-const WHATS_NEW = ['Sounds: a cha-ching when money comes in, a coin-out sound for expenses, a whoosh for transfers and a clink for savings. Turn them off or hear them in Me, under Sounds'];
+const WHATS_NEW = ['Meet the Kibubu assistant: tap ✨ (bottom left). Say or type things like "add income from Zeno to Yea account 80000 today, December 2026 salary" and it fills in the entry for you to confirm', 'Ask about your money: "how much did we spend on transport this month?", "balance of M-Pesa", "can we afford 5000 for gifts?"', 'Forecasts: where this month will end, categories heading over budget, unusual spending and when you\'ll reach your goals', 'Open-ended questions and advice come from Google Gemini once Henry switches it on'];
 const PEOPLE = { henry: { name: 'Henry', i: 'H', cls: '' }, essie: { name: 'Essie', i: 'E', cls: 'e' } };
 const DEFAULT_PIN = '2027';
 const $ = id => document.getElementById(id);

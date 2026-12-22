@@ -54,6 +54,28 @@ Version 8 shares Henry's budget changes and your photos between the phones. To d
 
 A new tab, **Kibubu Settings**, appears in the sheet after the next sync. Leave it as it is.
 
+## Kibubu 18: the assistant
+Tap **✨** (bottom left) or **Ask Kibubu** on Home. Both of you can use it. Entries are logged as whoever is signed in.
+- **Log by voice or text:** tap 🎙 and speak, or type, for example *"add income from Zeno to Yea account 80000 today and specify it being December 2026 salary"*, *"spent 500 on transport from M-Pesa"*, *"transfer 3000 from M-Pesa to M-Shwari"* or *"paid 2,500 KPLC yesterday from Essie's M-Pesa"*.
+  - Kibubu shows a card with the type, category, account, date and note. Nothing is saved until you tap **Log it**. **Change** opens the normal + screen.
+- **Ask questions:** "how are we doing this month?", "how much did I spend on transport this month?", "balance of M-Pesa", "can we afford 5000 for gifts?", "what did Essie log yesterday?", "biggest expenses this month".
+- **Forecasts:**
+  - **Month end:** this month's spending so far, your pace over the last 3 weeks, fixed bills at their plan, and recurring entries still due.
+  - **Warnings:** categories heading over budget and unusual weeks.
+  - **Goals:** when you'll reach each one.
+
+  **Kibubu thinks** on Home shows the top two.
+- **Smart answers (Gemini):** open-ended questions ("why is transport so high and how can we cut it?") and commands Kibubu can't work out go to Google Gemini through your Apps Script. The built-in features work offline and keep everything on the phone. Gemini needs internet. Voice also needs internet on Android.
+
+### Switching on Gemini (free, once, about 5 minutes)
+1. Go to https://aistudio.google.com/app/apikey, sign in with your Google account and click **Create API key**. Copy it. It's free and needs no card.
+2. Open the **Kibubu Sync** sheet → **Extensions → Apps Script**. Replace the code with the new **Code.gs** and **Save**.
+3. Click ⚙️ **Project Settings** (left) → **Script properties** → **Add script property**. Property: `GEMINI_KEY`, Value: your key. **Save**.
+4. Back in the editor, choose **testAI** in the function list and click **Run**. Approve the new permission ("connect to an external service"). The log should show a greeting.
+5. **Deploy → Manage deployments → ✏️ → Version: New version → Deploy.**
+
+**Privacy:** when you ask Gemini something, Kibubu sends a summary, not the whole sheet. That summary covers this month's and last month's budgets and totals, account balances, goals, debts, recurring entries, and the last 75 days of entries. Google's free tier may use this data to improve its models. If you'd rather not share it, skip these steps: the built-in assistant still works.
+
 ## Kibubu 17: sounds
 - **Income:** a cash-register "cha-ching". **Expense:** a coin-out "bloop". **Transfer:** a whoosh between accounts. **Savings:** a coin clink. Each comes with a short buzz.
 - The sounds also play when you log a recurring entry or a debt payment, or fix a balance.
