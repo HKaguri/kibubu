@@ -145,6 +145,7 @@ Phone (PWA / APK) ──POST JSON──► Google Apps Script web app (Code.gs) 
 | `theme:<who>` | kibubu, midnight, savanna, ocean or bloom (colour theme, Developer interface only) |
 | `mode:<who>` | signature, dark, white, grey, blue or creme (works with every interface) |
 | `notif:<who>` | {remind, partner} notification switches |
+| `shopbuys:YYYY-MM:<who>` | Shopping purchases that month by that person, for progress and last price |
 | `shop` | Shared shopping lists, used for the budget from `from` onward |
 | `ui:<who>` | big5, aristo, minimal, office, chill or developer |
 | `recurring` | `[{id,type,cat,amt,freq,start,acct,note,by,done:[dates],paused}]` |
@@ -296,6 +297,8 @@ The file name is "CONSOLIDATED FAMILY BUDGET WORKBOOK". It started from a Budget
 18: assistant (built-in plus Gemini).
 19: Settings grid, hide balances, screens that never scroll, built-in sync config, restore after a data clear.
 20: developer kit download (Henry only, PIN locked).
+28.3: field mode (`drawField`). Picks gain `cart` and `got`, and the carried cash is in localStorage `kibubu-shopcarry`. Budget left = planOf − agg − cart for each category. Finish logs `picks(true)` and keeps items not bought.
+28.2: partial and bulk buying. Picks are {q,p} in localStorage `kibubu-shoppick2`. Purchases are stored per month and per person in the setting `shopbuys:YYYY-MM:<who>` = {itemId:[{q,p,d,t}]} and merged for progress and the last price paid. The plan is unaffected.
 28.1: items have an owner `w` (henry/essie; defaults super→henry, others→essie). Picks are made across lists (localStorage `kibubu-shoptick-<list>`). The PDF is hand-written (Helvetica, WinAnsi, A4) in `makePdf`, and the log makes one entry per (category, owner).
 28: shop.js (window.KS).
    - Shared setting `shop` = {lists:{super,soko,essie,meds}, from:'YYYY-MM', note, by}.

@@ -17,6 +17,22 @@ Kibubu works with no internet. Entries are saved on the phone. When the phone is
 
 
 
+
+
+## New in Kibubu 28.3: shopping now
+1. Tick today's items, then tap **Start shopping**.
+2. At the top, enter the cash you're carrying (it starts at today's planned total).
+3. Tap the circle as each item goes into your basket. **Left** (your cash) and each **budget line left this month** go down straight away, e.g. 4 eggs take KES 60 off.
+4. Change **Got** if you bought fewer or more, and the price if it changed.
+5. **Finish** logs only what's in the basket. Anything you didn't get stays ticked for next time.
+
+## New in Kibubu 28.2: buying a little at a time, or in bulk
+- **Ticking an item** opens a **Today** box with − / + for the quantity and the **price you actually paid**.
+- **Partial buying:** e.g. buy 5 of the month's 30 eggs today and 2 tomorrow. Each item shows *Bought 7 of 30 in December · KES 107* with a progress bar, and the next time you tick it, the quantity left is filled in.
+- **Changing prices:** Kibubu remembers the **last price paid** and offers it next time. The list price and the **budget stay the same**.
+- **Bulk:** buying more than the month's amount is fine; it shows as extra stock.
+- The PDF and **Log** use today's quantities and prices. Purchases sync between both phones (settings `shopbuys:YYYY-MM:<who>`).
+
 ## New in Kibubu 28.1
 - **Whose budget:** every shopping item counts on **Henry's** or **Essie's** budget, with a sensible default per list. Change it in the item editor, and add new items for either of you.
 - **Today's shopping:** tick items from any list, including the other person's, then:

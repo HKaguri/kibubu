@@ -74,7 +74,7 @@
   .shit .nm b{display:block;font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .shit .nm small{color:var(--mute);font-size:12.5px;font-variant-numeric:tabular-nums}
   .shit .am{font-weight:700;font-variant-numeric:tabular-nums;font-size:15px;white-space:nowrap}
-  .shit.done .nm b{text-decoration:line-through;opacity:.55}
+  .shit.done .nm b{color:var(--red)}
   .shit.chg{background:color-mix(in srgb,var(--red) 7%,transparent);border-radius:10px}
   .shed{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px;margin:6px 0 10px;border-radius:14px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
   .shed label{display:grid;gap:4px;font-size:12px;color:var(--mute);font-weight:600}.shed label.w{grid-column:span 2}
@@ -86,6 +86,38 @@
   .shbar span{flex:1;font-size:13px;color:var(--mute);line-height:1.35}.shbar span b{color:var(--ink)}
   .shbar button{min-height:46px;padding:0 16px;border-radius:12px;font-weight:700}
   .shbar .pri{background:var(--red);color:var(--on-acc,#111)}.shbar .sec{box-shadow:inset 0 0 0 1px var(--line);color:var(--ink)}
+  .shprog{display:block;height:4px;border-radius:4px;background:var(--line);margin:6px 0 3px;overflow:hidden}.shprog i{display:block;height:100%;background:var(--red);border-radius:4px}
+  .shpt{display:block;font-size:12px;color:var(--mute)}
+  .shit.full .nm b{opacity:.6}
+  .shtoday{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-2px 0 8px 32px;padding:8px 10px;border-radius:12px;background:color-mix(in srgb,var(--red) 8%,var(--card));font-size:13px;color:var(--mute)}
+  .shtoday button{width:34px;height:34px;border-radius:50%;background:var(--bg);color:var(--ink);font-size:18px;font-weight:700;box-shadow:inset 0 0 0 1px var(--line)}
+  .shtoday input{width:58px;min-height:34px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:700 15px/1 var(--fb);text-align:center;padding:0 4px}
+  .shtoday b{margin-left:auto;color:var(--ink);font-size:14px}
+  .shtoday small{flex-basis:100%;font-size:12px;line-height:1.35}
+  #shopp.field .shtabs{display:none}
+  .fsum{position:sticky;top:0;z-index:2;background:var(--card);border-radius:18px;padding:14px;margin:4px 0 10px;box-shadow:0 8px 20px -12px rgba(0,0,0,.35),inset 0 0 0 1px var(--line)}
+  .ftop{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+  .ftop label{display:grid;gap:4px;font-size:12px;font-weight:600;color:var(--mute)}
+  .ftop label span{display:flex;align-items:center;gap:6px;color:var(--ink);font-weight:700}
+  .ftop input{width:110px;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:700 18px/1 var(--fb);padding:0 8px}
+  .fleft{text-align:right}.fleft small{display:block;font-size:12px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.08em}
+  .fleft b{font:700 clamp(28px,8vw,36px)/1 var(--fh);font-variant-numeric:tabular-nums;transition:color .2s}
+  .fleft.neg b{color:var(--neg,#c2362b)}
+  .fbar{height:6px;border-radius:6px;background:var(--line);margin:12px 0 8px;overflow:hidden}.fbar i{display:block;height:100%;background:var(--red);border-radius:6px;transition:width .35s cubic-bezier(.2,.8,.2,1)}
+  .fline{margin:2px 0;font-size:13px;color:var(--mute)}.fline b{color:var(--ink)}.fline s{opacity:.6}
+  .fld{display:flex;align-items:flex-start;gap:12px;padding:12px 2px;border-bottom:1px solid var(--line)}
+  .fcart{flex:none;width:34px;height:34px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--line);font:800 18px/1 var(--fb);color:var(--on-acc,#111);transition:transform .15s}
+  .fld.on .fcart{background:var(--red);box-shadow:none;animation:fpop .25s cubic-bezier(.2,.8,.2,1)}
+  @keyframes fpop{50%{transform:scale(1.18)}}
+  .fn{flex:1;min-width:0}.fn b{display:block;font-size:15.5px}.fn small{color:var(--mute);font-size:12.5px}
+  .fld.on .fn > b{text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--ink) 40%,transparent)}
+  .fgot{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;font-size:13px;color:var(--mute)}
+  .fgot button{width:32px;height:32px;border-radius:50%;background:var(--card);color:var(--ink);font-size:17px;font-weight:700;box-shadow:inset 0 0 0 1px var(--line)}
+  .fgot input{width:56px;min-height:32px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:700 15px/1 var(--fb);text-align:center}
+  .fam{font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap;padding-top:6px}
+  .fld:not(.on) .fam{color:var(--mute);font-weight:600}
+  .fhint{font-size:12.5px;color:var(--mute);line-height:1.45;margin:14px 0}
+  .shbar button:disabled{opacity:.45}
   .shchg{max-height:40vh;overflow:auto;margin:8px 0 12px;padding-left:18px;font-size:14px;line-height:1.5}
   `;
   document.head.appendChild(css);
@@ -117,33 +149,65 @@
   P.innerHTML = '<header><b>Shopping</b><button id="sh-x" aria-label="Close">✕</button></header><div class="shtabs" id="sh-tabs"></div><div class="shbody" id="sh-body"></div><div class="shbar" id="sh-bar"></div>';
   document.body.appendChild(P);
   let cur = 'super', draft = null, editing = null;
-  const tkKey = k => 'kibubu-shoptick-' + k;
-  const ticked = k => k ? LS.get(tkKey(k), []) : LISTS.flatMap(l => LS.get(tkKey(l[0]), []));
+  const tkKey = k => 'kibubu-shoptick-' + k, PK = 'kibubu-shoppick2';
+  function pickMap() {
+    let m = LS.get(PK, null); if (m) return m;
+    m = {}; LISTS.forEach(([k]) => { const ids = LS.get(tkKey(k), []); if (ids.length) { m[k] = {}; ids.forEach(id => m[k][id] = {}); } LS.set(tkKey(k), []); });
+    LS.set(PK, m); return m;
+  }
+  const ticked = k => k ? Object.keys(pickMap()[k] || {}) : LISTS.flatMap(([kk]) => Object.keys(pickMap()[kk] || {}));
+  function setPick(k, id, val) { const m = pickMap(); m[k] = m[k] || {}; if (val === null) delete m[k][id]; else m[k][id] = Object.assign(m[k][id] || {}, val); LS.set(PK, m); }
+  const clearPicks = () => LS.set(PK, {});
+  /* ---------- purchases this month: each phone writes its own key, both are merged ---------- */
+  const ymNow = () => K.todayStr().slice(0, 7);
+  function buys(ym) { const o = {}; ['henry', 'essie'].forEach(w => { const x = ((S().set || {})['shopbuys:' + (ym || ymNow()) + ':' + w] || {}).v || {}; Object.keys(x).forEach(id => (o[id] = o[id] || []).push(...x[id])); }); return o; }
+  const boughtQ = (b, id) => (b[id] || []).reduce((a, x) => a + n0(x.q), 0);
+  const boughtKes = (b, id) => (b[id] || []).reduce((a, x) => a + n0(x.q) * n0(x.p), 0);
+  const lastPaid = (id) => { let best = null; Object.keys(S().set || {}).filter(k => k.startsWith('shopbuys:')).forEach(k => (((S().set[k] || {}).v || {})[id] || []).forEach(x => { if (!best || x.t > best.t) best = x; })); return best ? n0(best.p) : null; };
+  function pickOf(k, it, b) {
+    const v = (pickMap()[k] || {})[it.id]; if (!v) return null;
+    const left = n0(it.q) - boughtQ(b, it.id), lp = lastPaid(it.id);
+    const q = v.q !== undefined ? n0(v.q) : (left > 0 ? left : 1);
+    return { q, p: v.p !== undefined ? n0(v.p) : (lp !== null ? lp : n0(it.p)), left, cart: !!v.cart, got: v.got !== undefined ? n0(v.got) : q };
+  }
+  async function recordBuys(pk, d) {
+    const ym = d.slice(0, 7), me = S().who, key = 'shopbuys:' + ym + ':' + me, mine = clone(((S().set || {})[key] || {}).v || {});
+    pk.forEach(x => (mine[x.it.id] = mine[x.it.id] || []).push({ q: x.q, p: x.p, d, t: Date.now() }));
+    await K.setSetting(key, mine);
+  }
   const dirty = () => draft && JSON.stringify(draft) !== JSON.stringify(saved().v.lists);
-  function open(k) { if (k) cur = k; draft = clone(saved().v.lists); editing = null; P.hidden = false; draw(); }
+  let field = false;
+  function open(k, inField) { if (k) cur = k; draft = clone(saved().v.lists); editing = null; field = !!inField && picks().length > 0; P.hidden = false; draw(); }
   function close() {
+    if (field) { field = false; draw(); return; }
     if (dirty()) { K.dialog('<h3>Leave without saving?</h3><p>Your changes to the shopping lists are not saved yet.</p><div class="btns"><button class="btn red" id="sl-s">Save changes</button><button class="btn ghost" id="sl-d">Discard</button></div>', c => { $('sl-s').onclick = () => { c(); confirmSave(); }; $('sl-d').onclick = () => { c(); draft = null; P.hidden = true; }; }); return; }
     draft = null; P.hidden = true;
   }
   $('sh-x').onclick = close;
   $('sh-tabs').addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (b) { cur = b.dataset.l; editing = null; draw(); } });
   function draw() {
-    const L = LISTS.find(x => x[0] === cur), items = draft[cur] || [], tk = new Set(ticked(cur)), s = saved();
+    P.classList.toggle('field', field); P.querySelector('header b').textContent = field ? 'Shopping now' : 'Shopping';
+    if (field) return drawField();
+    const L = LISTS.find(x => x[0] === cur), items = draft[cur] || [], tk = new Set(ticked(cur)), s = saved(), B = buys(), monthWord = new Date(ymNow() + '-01T12:00:00').toLocaleDateString('en-GB', { month: 'long' });
     $('sh-tabs').innerHTML = LISTS.map(l => '<button data-l="' + l[0] + '" aria-pressed="' + (l[0] === cur) + '"><b>' + esc(l[1]) + '</b><small>' + kes(listTotal(draft, l[0])) + (l[3] ? ' a month' : '') + '</small></button>').join('');
     const T = totals(draft), old = totals(s.v.lists);
     const chg = c => Math.round(T[c]) !== Math.round(old[c]) ? ' <small style="display:inline;color:var(--red)">(was ' + kes(old[c]) + ')</small>' : '';
     const fromTxt = s.v.from ? new Date(s.v.from + '-01T12:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : '';
     let h = '<div class="shsum">Monthly budget from these lists:<br>Supermarket Shopping <b>' + kes(T['Supermarket Shopping']) + '</b>' + chg('Supermarket Shopping') + '<br>Soko Shopping <b>' + kes(T['Soko Shopping']) + '</b>' + chg('Soko Shopping') + ' · Medication <b>' + kes(T.Medication) + '</b>' + chg('Medication')
+      + '<br>Bought so far in ' + monthWord + ': <b>' + kes(Object.keys(B).reduce((a, id) => a + boughtKes(B, id), 0)) + '</b> of <b>' + kes(T['Supermarket Shopping'] + T['Soko Shopping'] + T.Medication) + '</b> planned'
       + '<br>Henry\'s budget <b>' + kes(byPerson(draft).henry) + '</b> · Essie\'s budget <b>' + kes(byPerson(draft).essie) + '</b>'
-      + '<small>Supermarket = Henry\'s list + Essie\'s personal items. Used for the budget from ' + esc(fromTxt) + ' onward.' + (s.by ? ' Last changed by ' + esc((K.PEOPLE[s.by] || {}).name || s.by) + ', ' + new Date(s.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + '.' : '') + ' Tick what you are buying today, from any list and for either of you; ticks stay on this phone.</small></div>';
+      + '<small>Supermarket = Henry\'s list + Essie\'s personal items. Used for the budget from ' + esc(fromTxt) + ' onward.' + (s.by ? ' Last changed by ' + esc((K.PEOPLE[s.by] || {}).name || s.by) + ', ' + new Date(s.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + '.' : '') + ' Tick what you are buying today, from any list and for either of you. Buy a few at a time or in bulk: set today\'s quantity and the price you pay.</small></div>';
     const groups = cur === 'super' ? ['Essential', 'Non-essential'] : [null];
     const base = (saved().v.lists[cur] || []).reduce((m, it) => (m[it.id] = JSON.stringify(it), m), {});
     groups.forEach(g => {
       const rows = items.filter(it => !g || (it.g || 'Essential') === g);
       if (g) h += '<div class="shgrp"><span>' + g + '</span><span>' + kes(rows.reduce((a, it) => a + per(it, L[3]), 0)) + '</span></div>';
       rows.forEach(it => {
-        const m = L[3] ? Math.max(1, n0(it.m) || 1) : 1;
-        h += '<div class="shit' + (tk.has(it.id) ? ' done' : '') + (base[it.id] !== JSON.stringify(it) ? ' chg' : '') + '"><input type="checkbox" data-tk="' + it.id + '"' + (tk.has(it.id) ? ' checked' : '') + ' aria-label="Bought ' + esc(it.n) + '"><button class="nm" data-ed="' + it.id + '"><b>' + esc(it.n || 'New item') + '</b><small>' + n0(it.q) + ' × ' + kes(n0(it.p)) + (m > 1 ? ' · lasts ' + m + ' months' : '') + ' · ' + esc(pname(ownerOf(it, cur))) + '\'s budget</small></button><span class="am">' + kes(n0(it.q) * n0(it.p)) + '</span></div>';
+        const m = L[3] ? Math.max(1, n0(it.m) || 1) : 1, bq = boughtQ(B, it.id), pq = n0(it.q), lp = lastPaid(it.id), pk = pickOf(cur, it, B);
+        const prog = bq ? '<span class="shprog"><i style="width:' + Math.min(100, pq ? bq / pq * 100 : 100) + '%"></i></span><span class="shpt">' + (bq >= pq && pq ? '✓ ' : '') + 'Bought ' + bq + ' of ' + pq + ' in ' + monthWord + (bq > pq ? ' (' + (bq - pq) + ' extra in stock)' : '') + ' · ' + kes(boughtKes(B, it.id)) + '</span>' : '';
+        const lpTxt = lp !== null && lp !== n0(it.p) ? ' · last paid ' + kes(lp) : '';
+        h += '<div class="shit' + (bq >= pq && pq && !pk ? ' full' : '') + (base[it.id] !== JSON.stringify(it) ? ' chg' : '') + '"><input type="checkbox" data-tk="' + it.id + '"' + (tk.has(it.id) ? ' checked' : '') + ' aria-label="Bought ' + esc(it.n) + '"><button class="nm" data-ed="' + it.id + '"><b>' + esc(it.n || 'New item') + '</b><small>' + n0(it.q) + ' × ' + kes(n0(it.p)) + (m > 1 ? ' · lasts ' + m + ' months' : '') + ' · ' + esc(pname(ownerOf(it, cur))) + '\'s budget' + lpTxt + '</small>' + prog + '</button><span class="am">' + kes(n0(it.q) * n0(it.p)) + '</span></div>';
+        if (pk) h += '<div class="shtoday" data-tid="' + it.id + '"><span>Today</span><button data-dq="-1" aria-label="One less">−</button><input data-tq inputmode="decimal" value="' + pk.q + '" aria-label="Quantity today"><button data-dq="1" aria-label="One more">+</button><span>at KES</span><input data-tp inputmode="decimal" value="' + pk.p + '" aria-label="Price each today"><b>' + kes(pk.q * pk.p) + '</b>' + (pk.q > Math.max(0, pk.left) && pq ? '<small>' + (pk.left > 0 ? 'Buying in bulk: ' + (pk.q - pk.left) + ' more than the ' + pk.left + ' left this month' : 'Extra stock: this month\'s ' + pq + ' are already bought') + '. The budget stays the same.</small>' : pk.left > 0 && pk.q < pk.left ? '<small>' + (pk.left - pk.q) + ' left to buy later this month.</small>' : '') + '</div>';
         if (editing === it.id) h += '<div class="shed"><label class="w">Item<input data-f="n" value="' + esc(it.n || '') + '" placeholder="e.g. Sugar 1kg"></label><label>How many<input data-f="q" inputmode="decimal" value="' + n0(it.q) + '"></label><label>Price each (KES)<input data-f="p" inputmode="decimal" value="' + n0(it.p) + '"></label>'
           + (L[3] ? '<label>Lasts (months)<input data-f="m" inputmode="decimal" value="' + m + '"></label>' : '') + (cur === 'super' ? '<label>Group<select data-f="g"><option' + ((it.g || 'Essential') === 'Essential' ? ' selected' : '') + '>Essential</option><option' + (it.g === 'Non-essential' ? ' selected' : '') + '>Non-essential</option></select></label>' : '')
           + '<label' + (cur === 'super' || L[3] ? '' : ' class="w"') + '>Whose budget<select data-f="w"><option value="henry"' + (ownerOf(it, cur) === 'henry' ? ' selected' : '') + '>Henry</option><option value="essie"' + (ownerOf(it, cur) === 'essie' ? ' selected' : '') + '>Essie</option></select></label>'
@@ -155,13 +219,19 @@
     const pk = picks(), pkSum = pk.reduce((a, x) => a + x.cost, 0);
     $('sh-bar').innerHTML = dirty()
       ? '<span><b>Unsaved changes.</b> They change the budget once saved.</span><button class="sec" id="sh-dis">Discard</button><button class="pri" id="sh-save">Save</button>'
-      : pk.length ? '<span>Today: <b>' + pk.length + (pk.length === 1 ? ' item' : ' items') + '</b> · <b>' + kes(pkSum) + '</b><br><button class="linkish" id="sh-clr" style="min-height:auto;padding:0;font-size:12.5px">Clear ticks</button></span><button class="sec" id="sh-pdf">PDF</button><button class="pri" id="sh-log">Log</button>'
+      : pk.length ? '<span>Today: <b>' + pk.length + (pk.length === 1 ? ' item' : ' items') + '</b> · <b>' + kes(pkSum) + '</b><br><button class="linkish" id="sh-clr" style="min-height:auto;padding:0;font-size:12.5px">Clear ticks</button></span><button class="sec" id="sh-pdf">PDF</button><button class="pri" id="sh-go">Start shopping</button>'
       : '<span>Tick what you are buying today, from any list. Then download the list as a PDF or log the trip.</span>';
     bind();
   }
   function bind() {
     const body = $('sh-body'), L = LISTS.find(x => x[0] === cur);
-    body.querySelectorAll('[data-tk]').forEach(c => c.onchange = () => { const t = new Set(ticked(cur)); c.checked ? t.add(c.dataset.tk) : t.delete(c.dataset.tk); LS.set(tkKey(cur), [...t]); draw(); });
+    body.querySelectorAll('[data-tk]').forEach(c => c.onchange = () => { setPick(cur, c.dataset.tk, c.checked ? {} : null); draw(); });
+    body.querySelectorAll('.shtoday').forEach(box => {
+      const id = box.dataset.tid, qI = box.querySelector('[data-tq]'), pI = box.querySelector('[data-tp]');
+      box.querySelectorAll('[data-dq]').forEach(b => b.onclick = () => { setPick(cur, id, { q: Math.max(0.5, n0(qI.value) + +b.dataset.dq) }); draw(); });
+      qI.onchange = () => { setPick(cur, id, { q: Math.max(0, n0(qI.value)) }); draw(); };
+      pI.onchange = () => { setPick(cur, id, { p: Math.max(0, n0(pI.value)) }); draw(); };
+    });
     body.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => { editing = editing === b.dataset.ed ? null : b.dataset.ed; draw(); const f = body.querySelector('.shed input'); if (f && !draft[cur].find(x => x.id === editing).n) f.focus(); });
     body.querySelectorAll('.shed [data-f]').forEach(inp => {
       const upd = () => { const it = draft[cur].find(x => x.id === editing); if (!it) return; const f = inp.dataset.f; it[f] = f === 'n' || f === 'g' || f === 'w' ? inp.value : n0(inp.value); refreshLight(); };
@@ -172,35 +242,81 @@
     $('sh-add').onclick = () => { const it = { id: uid(), n: '', q: 1, p: 0, w: DEF_OWNER[cur] }; if (L[3]) it.m = 1; if (cur === 'super') it.g = 'Essential'; draft[cur].push(it); editing = it.id; draw(); const f = $('sh-body').querySelector('.shed input'); if (f) { f.focus(); f.scrollIntoView({ block: 'center' }); } };
     if ($('sh-dis')) $('sh-dis').onclick = () => { draft = clone(saved().v.lists); editing = null; draw(); };
     if ($('sh-save')) $('sh-save').onclick = confirmSave;
-    if ($('sh-clr')) $('sh-clr').onclick = () => { LISTS.forEach(l => LS.set(tkKey(l[0]), [])); draw(); };
+    if ($('sh-clr')) $('sh-clr').onclick = () => { clearPicks(); draw(); };
     if ($('sh-pdf')) $('sh-pdf').onclick = pdfDialog;
-    if ($('sh-log')) $('sh-log').onclick = logDialog;
+    if ($('sh-go')) $('sh-go').onclick = () => { field = true; draw(); $('sh-body').scrollTop = 0; };
   }
   /* ---------- today's picks (ticked items across all lists) ---------- */
-  function picks() {
+  function picks(onlyCart) {
     const src = draft || saved().v.lists, out = [];
-    LISTS.forEach(([k, name, cat]) => { const t = new Set(ticked(k)); (src[k] || []).forEach(it => { if (t.has(it.id)) out.push({ k, list: name, cat, it, w: ownerOf(it, k), cost: n0(it.q) * n0(it.p) }); }); });
+    const B = buys();
+    LISTS.forEach(([k, name, cat]) => (src[k] || []).forEach(it => {
+      const pk = pickOf(k, it, B); if (!pk || pk.q <= 0) return;
+      if (onlyCart) { if (pk.cart && pk.got > 0) out.push({ k, list: name, cat, it, w: ownerOf(it, k), q: pk.got, p: pk.p, left: pk.left, cost: pk.got * pk.p }); }
+      else out.push({ k, list: name, cat, it, w: ownerOf(it, k), q: pk.q, p: pk.p, left: pk.left, cart: pk.cart, got: pk.got, cost: pk.q * pk.p });
+    }));
     return out;
+  }
+  /* ---------- in the shop: tap items into the cart, balances go down as you buy ---------- */
+  function drawField() {
+    const pk = picks(), ym = ymNow(), cart = pk.filter(x => x.cart), inCart = cart.reduce((a, x) => a + x.got * x.p, 0), planned = pk.reduce((a, x) => a + x.cost, 0);
+    let carry = LS.get('kibubu-shopcarry', null); if (carry === null || carry === '') carry = Math.ceil(planned);
+    const left = n0(carry) - inCart, plan = K.planOf(ym, 'Expenses'), used = K.agg(ym, 'Expenses');
+    const cats = [...new Set(pk.map(x => x.cat))];
+    $('sh-tabs').innerHTML = '';
+    let h = '<div class="fsum"><div class="ftop"><label>Cash I\'m carrying<span>KES <input id="fd-carry" inputmode="decimal" value="' + Math.round(n0(carry)) + '"></span></label><div class="fleft' + (left < 0 ? ' neg' : '') + '"><small>' + (left < 0 ? 'Over by' : 'Left') + '</small><b>' + kes(Math.abs(left)) + '</b></div></div>'
+      + '<div class="fbar"><i style="width:' + Math.min(100, n0(carry) ? inCart / n0(carry) * 100 : 0) + '%"></i></div>'
+      + '<p class="fline">In cart <b>' + kes(inCart) + '</b> · ' + cart.length + ' of ' + pk.length + ' items · planned today ' + kes(planned) + '</p>'
+      + cats.map(c => { const l0 = n0(plan[c]) - n0(used[c]), cc = cart.filter(x => x.cat === c).reduce((a, x) => a + x.got * x.p, 0); return '<p class="fline">' + esc(c) + ' budget left this month: <b>' + kes(l0 - cc) + '</b>' + (cc ? ' <s>' + kes(l0) + '</s>' : '') + '</p>'; }).join('')
+      + '</div>';
+    LISTS.forEach(([k, name]) => {
+      const rows = pk.filter(x => x.k === k); if (!rows.length) return;
+      h += '<div class="shgrp"><span>' + esc(name) + '</span><span>' + kes(rows.filter(x => x.cart).reduce((a, x) => a + x.got * x.p, 0)) + ' in cart</span></div>';
+      rows.forEach(x => {
+        h += '<div class="fld' + (x.cart ? ' on' : '') + '" data-k="' + k + '" data-id="' + x.it.id + '"><button class="fcart" aria-pressed="' + x.cart + '" aria-label="' + (x.cart ? 'Take out of cart: ' : 'Put in cart: ') + esc(x.it.n) + '">' + (x.cart ? '✓' : '') + '</button>'
+          + '<div class="fn"><b>' + esc(x.it.n) + '</b><small>Need ' + x.q + ' at ' + kes(x.p) + (x.w !== S().who ? ' · for ' + esc(pname(x.w)) : '') + '</small>'
+          + (x.cart ? '<div class="fgot"><span>Got</span><button data-g="-1" aria-label="One less">−</button><input data-got inputmode="decimal" value="' + x.got + '" aria-label="How many you got"><button data-g="1" aria-label="One more">+</button><span>at</span><input data-fp inputmode="decimal" value="' + x.p + '" aria-label="Price each"></div>' : '') + '</div>'
+          + '<b class="fam">' + (x.cart ? kes(x.got * x.p) : kes(x.cost)) + '</b></div>';
+      });
+    });
+    h += '<p class="fhint">Tap the circle as each item goes into your basket. Change Got if you bought fewer or more, and the price if it changed. Items you do not get stay ticked for next time.</p>';
+    $('sh-body').innerHTML = h;
+    $('sh-bar').innerHTML = '<button class="sec" id="fd-back">Lists</button>' + (cart.length < pk.length ? '<button class="sec" id="fd-all">All in cart</button>' : '') + '<button class="pri" id="fd-fin"' + (cart.length ? '' : ' disabled') + '>Finish · ' + kes(inCart) + '</button>';
+    const body = $('sh-body');
+    body.querySelectorAll('.fld').forEach(r => {
+      const k = r.dataset.k, id = r.dataset.id;
+      r.querySelector('.fcart').onclick = () => { const v = (pickMap()[k] || {})[id] || {}; setPick(k, id, { cart: !v.cart }); try { if (!v.cart && navigator.vibrate) navigator.vibrate(15); } catch (e) {} draw(); };
+      r.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { const x = pk.find(y => y.it.id === id); setPick(k, id, { got: Math.max(0, x.got + +b.dataset.g) }); draw(); });
+      const g = r.querySelector('[data-got]'), fp = r.querySelector('[data-fp]');
+      if (g) g.onchange = () => { setPick(k, id, { got: Math.max(0, n0(g.value)) }); draw(); };
+      if (fp) fp.onchange = () => { setPick(k, id, { p: Math.max(0, n0(fp.value)) }); draw(); };
+    });
+    $('fd-carry').onchange = e => { LS.set('kibubu-shopcarry', n0(e.target.value)); draw(); };
+    $('fd-back').onclick = () => { field = false; draw(); };
+    if ($('fd-all')) $('fd-all').onclick = () => { pk.forEach(x => setPick(x.k, x.it.id, { cart: true })); draw(); };
+    $('fd-fin').onclick = () => logDialog(true);
   }
   function groupsOf(pk) {
     const g = {}; pk.forEach(x => { const key = x.cat + '|' + x.w; (g[key] = g[key] || { cat: x.cat, w: x.w, items: [], amt: 0 }).items.push(x); g[key].amt += x.cost; });
     return Object.values(g);
   }
-  function logDialog() {
-    const pk = picks(), G = groupsOf(pk), me = S().who, acc = K.ACCTS(), def = acc.find(a => a === 'M-Pesa ' + pname(me)) || acc.find(a => /m-?pesa/i.test(a)) || '';
+  function logDialog(onlyCart) {
+    const pk = picks(onlyCart), G = groupsOf(pk), me = S().who, acc = K.ACCTS(), def = acc.find(a => a === 'M-Pesa ' + pname(me)) || acc.find(a => /m-?pesa/i.test(a)) || '';
     if (!G.length) return;
     K.dialog('<h3>Log today\'s shopping</h3><p>' + (G.length === 1 ? 'One entry' : G.length + ' entries, one per budget line and person') + ', logged by you:</p><div class="fx-mql">' + G.map(g => '<div class="fx-al"><div class="x"><b>' + esc(g.cat) + ' · ' + kes(g.amt) + '</b><small>' + (g.w === me ? 'Your budget' : 'For ' + esc(pname(g.w)) + '\'s budget') + ' · ' + g.items.length + (g.items.length === 1 ? ' item' : ' items') + '</small></div></div>').join('') + '</div>'
       + '<label style="font-weight:600;font-size:14px">Paid from<select id="lg-a" class="dlg-in" style="font-size:16px"><option value="">No account</option>' + acc.map(a => '<option' + (a === def ? ' selected' : '') + '>' + esc(a) + '</option>').join('') + '</select></label>'
       + '<label style="font-weight:600;font-size:14px">Date<input id="lg-d" type="date" class="dlg-in" value="' + K.todayStr() + '"></label>'
-      + '<p style="font-size:13px;color:var(--mute)">Prices are from the list. Change any entry afterwards in History if you paid a different amount.</p><div class="btns"><button class="btn red" id="lg-y">Log ' + (G.length === 1 ? 'it' : 'all ' + G.length) + '</button><button class="btn ghost" id="lg-n">Cancel</button></div>', c => {
+      + '<p style="font-size:13px;color:var(--mute)">Uses the quantities and prices you entered. You can still change an entry later in History.</p><div class="btns"><button class="btn red" id="lg-y">Log ' + (G.length === 1 ? 'it' : 'all ' + G.length) + '</button><button class="btn ghost" id="lg-n">Cancel</button></div>', c => {
       $('lg-n').onclick = c;
       $('lg-y').onclick = async () => {
         const acct = $('lg-a').value, d = $('lg-d').value || K.todayStr();
         for (const g of G) {
-          const names = g.items.map(x => x.it.n), note = (g.w === me ? 'Shopping: ' : 'Shopping for ' + pname(g.w) + ': ') + names.slice(0, 4).join(', ') + (names.length > 4 ? ' +' + (names.length - 4) + ' more' : '');
+          const names = g.items.map(x => x.q + ' ' + x.it.n), note = (g.w === me ? 'Shopping: ' : 'Shopping for ' + pname(g.w) + ': ') + names.slice(0, 4).join(', ') + (names.length > 4 ? ' +' + (names.length - 4) + ' more' : '');
           await K.addEntry({ type: 'Expenses', cat: g.cat, amt: String(Math.round(g.amt)), d, acct, note });
         }
-        c(); LISTS.forEach(l => LS.set(tkKey(l[0]), []));
+        await recordBuys(pk, d);
+        c(); if (onlyCart) pk.forEach(x => setPick(x.k, x.it.id, null)); else clearPicks();
+        if (onlyCart) { LS.set('kibubu-shopcarry', null); field = false; }
         try { K.sfx && K.sfx(K.sfxFor ? K.sfxFor('Expenses') : 'expense'); } catch (e) {}
         K.toast('Logged ' + G.length + (G.length === 1 ? ' entry' : ' entries') + ' · ' + kes(G.reduce((a, g) => a + g.amt, 0))); draw();
       };
@@ -232,9 +348,9 @@
       rows.forEach(x => {
         need(20);
         ops.push('0.3 0.3 0.3 RG 0.8 w ' + col.box + ' ' + (y - 2) + ' 10 10 re S');
-        T(col.item, y, 10.5, fit(x.it.n, 10.5, col.qty - col.item - 40));
-        T(col.qty, y, 10.5, String(n0(x.it.q)), false, false, true);
-        T(col.price, y, 10.5, Math.round(n0(x.it.p)).toLocaleString('en-KE'), false, false, true);
+        T(col.item, y, 10.5, fit(x.it.n + (x.q > Math.max(0, x.left) && n0(x.it.q) ? '  (bulk)' : x.left > x.q ? '  (' + x.left + ' left this month)' : ''), 10.5, col.qty - col.item - 30));
+        T(col.qty, y, 10.5, String(x.q), false, false, true);
+        T(col.price, y, 10.5, Math.round(x.p).toLocaleString('en-KE'), false, false, true);
         T(col.total, y, 10.5, Math.round(x.cost).toLocaleString('en-KE'), true, false, true);
         T(col.who, y, 9.5, pname(x.w), false, true, true);
         ops.push('0.88 0.88 0.88 RG 0.5 w ' + M + ' ' + (y - 6) + ' m ' + (W - M) + ' ' + (y - 6) + ' l S');
@@ -247,7 +363,7 @@
     const bp = { henry: 0, essie: 0 }; pk.forEach(x => bp[x.w] += x.cost);
     T(M, y, 11, 'For Henry\'s budget: ' + kes(bp.henry) + '     For Essie\'s budget: ' + kes(bp.essie), false, true); y -= 22;
     T(M, y, 15, 'Total to carry: ' + kes(total), true); y -= 30;
-    T(M, y, 8.5, 'Prices are from the Kibubu shopping lists. Tick each box as you buy.', false, true);
+    T(M, y, 8.5, 'Quantities and prices are for today. Tick each box as you buy.', false, true);
     newPage();
     // assemble
     const objs = ['<< /Type /Catalog /Pages 2 0 R >>', null, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'];
@@ -318,6 +434,6 @@
     if (x.at > seenAt) { if (seenAt && x.by && x.by !== S().who) K.toast(((K.PEOPLE[x.by] || {}).name || 'Someone') + ' updated the shopping lists'); seenAt = x.at; LS.set('kibubu-shopseen', seenAt); if (!P.hidden && !dirty()) { draft = clone(saved().v.lists); draw(); } }
   }
 
-  window.KS = { _pdf: () => makePdf(picks()), open, planFor, covers, sync: () => { sync(); watch(); }, isOpen: () => !P.hidden, close, edgeOpen: () => !panel.hidden, closeEdge, _test: { totals, changes: () => changes() } };
+  window.KS = { openField: () => open(null, true), _pdf: () => makePdf(picks()), open, planFor, covers, sync: () => { sync(); watch(); }, isOpen: () => !P.hidden, close, edgeOpen: () => !panel.hidden, closeEdge, _test: { totals, changes: () => changes() } };
   sync(); setTimeout(() => K.render(), 0);
 })();
