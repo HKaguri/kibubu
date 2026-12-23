@@ -49,13 +49,13 @@
   #edgescrim[hidden]{display:none}
   #edgepanel{position:fixed;right:10px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:58;width:108px;padding:12px 8px;border-radius:24px;background:color-mix(in srgb,var(--card) 92%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 16px 40px rgba(0,0,0,.35),inset 0 0 0 1px var(--line);display:grid;gap:10px;transform-origin:right bottom;animation:edgein .22s cubic-bezier(.2,.8,.2,1)}
   #edgepanel[hidden]{display:none}
-  #edgetab.dot{width:22px;animation:edgeblink 1s ease-in-out infinite}
+  #edgetab.dot{width:24px;background:#5a0a0c;transition:none}
+  #edgetab.dot.lit{background:#ff2a2f;box-shadow:-4px 0 22px 4px rgba(255,42,47,.85)}
   #edgetab.dot::before{background:#fff;opacity:1}
   #edgetab.dot::after{content:attr(data-n);position:absolute;top:-10px;left:-12px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#e0262b;color:#fff;font:800 11px/20px var(--fb);text-align:center;box-shadow:0 0 0 2px var(--bg)}
   @keyframes edgeblink{0%,100%{background:#e0262b;box-shadow:-2px 0 0 0 rgba(224,38,43,.0),-4px 0 18px 2px rgba(224,38,43,.75)}50%{background:#7a0d10;box-shadow:-2px 0 0 0 rgba(224,38,43,0),-2px 0 6px 0 rgba(224,38,43,.25)}}
-  @media (prefers-reduced-motion:reduce){#edgetab.dot{animation-duration:2.4s}}
-  #edgepanel [data-e="mpesa"].alert .eic{box-shadow:inset 0 0 0 2px #e0262b;animation:edgeblink2 1s ease-in-out infinite}
-  @keyframes edgeblink2{50%{background:color-mix(in srgb,#e0262b 22%,var(--bg))}}
+  #edgepanel [data-e="mpesa"].alert .eic{box-shadow:inset 0 0 0 2px #e0262b}
+  #edgepanel.lit [data-e="mpesa"].alert .eic{background:#ff2a2f}
   @keyframes edgein{from{opacity:0;transform:translateX(30px) scale(.96)}to{opacity:1;transform:none}}
   #edgepanel button{display:grid;justify-items:center;gap:6px;padding:8px 4px;border-radius:16px;color:var(--ink);font-size:12px;font-weight:600;position:relative}
   #edgepanel button:active{background:var(--bg)}
@@ -189,15 +189,29 @@
     panel.innerHTML = '<button role="menuitem" data-e="shop"><span class="eic">' + (serious() ? SVG.shop : '🛒') + '</span>Shopping' + (n ? '<i class="ebadge">' + n + '</i>' : '') + '</button><button role="menuitem" data-e="calc"><span class="eic">' + (serious() ? SVG.calc : '🧮') + '</span>Calculator</button><button role="menuitem" data-e="mpesa"' + (m ? ' class="alert"' : '') + '><span class="eic">' + (serious() ? SVG.mpesa : '📩') + '</span>M-Pesa' + (m ? '<i class="ebadge">' + m + '</i>' : '') + '</button>';
   }
   const mqN = () => { try { return window.KF && KF.mqCount ? KF.mqCount() : 0; } catch (e) { return 0; } };
-  let lastM = 0;
-  function edgeBadge() { const m = mqN(); tabBtn.classList.toggle('dot', m > 0); tabBtn.dataset.n = m > 9 ? '9+' : String(m); if (m > lastM) { try { navigator.vibrate && navigator.vibrate([120, 80, 120]); } catch (e) {} } lastM = m; tabBtn.setAttribute('aria-label', 'Open shortcuts: shopping, calculator and M-Pesa' + (m ? ' (' + m + ' M-Pesa waiting)' : '')); if (!panel.hidden) drawPanel(); }
+  /* 29.1: blink like a car indicator (about 90 flashes a minute) and buzz 2.5 s for new M-Pesa messages */
+  let blinkT = null, buzzOwed = false, testUntil = 0;
+  const BUZZED = 'kibubu-mq-buzzed';
+  function setBlink(on) {
+    if (on && !blinkT) { let lit = false; blinkT = setInterval(() => { lit = !lit; tabBtn.classList.toggle('lit', lit); panel.classList.toggle('lit', lit); }, 333); }
+    if (!on && blinkT) { clearInterval(blinkT); blinkT = null; tabBtn.classList.remove('lit'); panel.classList.remove('lit'); }
+  }
+  function buzz() {
+    let ok = false; try { ok = !!(navigator.vibrate && navigator.vibrate(2500)); } catch (e) {}
+    buzzOwed = !ok; return ok;
+  }
+  addEventListener('pointerdown', () => { if (buzzOwed) buzz(); }, true);
+  function edgeBadge() { const m = Date.now() < testUntil ? Math.max(1, mqN()) : mqN(); tabBtn.classList.toggle('dot', m > 0); tabBtn.dataset.n = m > 9 ? '9+' : String(m); setBlink(m > 0 && !tabBtn.hidden);
+    const ids = (window.KibubuGo ? KibubuGo.Cloud.smsQueue() : []).map(x => x.id), seen = new Set(LS.get(BUZZED, []));
+    if (ids.some(id => !seen.has(id))) { buzz(); LS.set(BUZZED, ids.concat([...seen]).slice(0, 200)); } tabBtn.setAttribute('aria-label', 'Open shortcuts: shopping, calculator and M-Pesa' + (m ? ' (' + m + ' M-Pesa waiting)' : '')); if (!panel.hidden) drawPanel(); }
   const openEdge = () => { drawPanel(); panel.hidden = false; scrim.hidden = false; };
   const closeEdge = () => { panel.hidden = true; scrim.hidden = true; };
   tabBtn.onclick = openEdge; scrim.onclick = closeEdge;
   let sx = null; tabBtn.addEventListener('pointerdown', e => { sx = e.clientX; });
   addEventListener('pointerup', e => { if (sx !== null && sx - e.clientX > 20) openEdge(); sx = null; });
   panel.addEventListener('click', e => { const b = e.target.closest('[data-e]'); if (!b) return; closeEdge(); if (b.dataset.e === 'calc') window.KC && KC.open(); else if (b.dataset.e === 'mpesa') window.KF && KF.smsReview(); else open(); });
-  function sync() { tabBtn.hidden = !S().who || !$('lock').hidden; if (tabBtn.hidden) closeEdge(); else edgeBadge(); }
+  function sync() { tabBtn.hidden = !S().who || !$('lock').hidden; if (tabBtn.hidden) { closeEdge(); setBlink(false); } else edgeBadge(); }
+  setInterval(() => { if (!document.hidden && S().who) sync(); }, 4000);
 
   /* ------------------------------------------------------------------ shopping panel */
   const P = document.createElement('div'); P.id = 'shopp'; P.hidden = true; P.setAttribute('role', 'dialog'); P.setAttribute('aria-label', 'Shopping lists');
@@ -565,6 +579,6 @@
     if (x.at > seenAt) { if (seenAt && x.by && x.by !== S().who) K.toast(((K.PEOPLE[x.by] || {}).name || 'Someone') + ' updated the shopping lists'); seenAt = x.at; LS.set('kibubu-shopseen', seenAt); if (!P.hidden && !editing && !adding && !field) draw(); }
   }
 
-  window.KS = { edgeBadge, openField: () => open(null, true), _pdf: () => makePdf(picks()), open, planFor, covers, sync: () => { sync(); watch(); }, isOpen: () => !P.hidden, close, edgeOpen: () => !panel.hidden, closeEdge, _test: { totals, changes: () => changes() } };
+  window.KS = { edgeBadge, testAlert: () => { testUntil = Date.now() + 6000; edgeBadge(); buzz(); setTimeout(edgeBadge, 6100); }, openField: () => open(null, true), _pdf: () => makePdf(picks()), open, planFor, covers, sync: () => { sync(); watch(); }, isOpen: () => !P.hidden, close, edgeOpen: () => !panel.hidden, closeEdge, _test: { totals, changes: () => changes() } };
   sync(); setTimeout(() => K.render(), 0);
 })();

@@ -321,3 +321,8 @@ Google Apps Script's free limits are far above what two people logging spending 
 
 ## Kibubu 29.0
 - Side tab (`#edgetab.dot`) blinks red with the waiting count while M-Pesa messages are on hold; one short vibration when the count goes up. Stops when the queue is empty.
+
+## Kibubu 29.1
+- Side-tab M-Pesa alert is now driven by JavaScript (class `lit` toggled every 333 ms, about 90 flashes a minute) so it works even when the phone turns off animations. Checked every 4 s.
+- 2.5 s vibration per new message id (`kibubu-mq-buzzed`); if Chrome blocks it (no recent tap), it fires on the next tap. M-Pesa push notifications ask for a 2.5 s vibration and stay until tapped.
+- `KS.testAlert()` and a Test the alert button in the empty M-Pesa dialog.

@@ -1,5 +1,5 @@
 /* Kibubu offline shell. Change VERSION on every release so phones get the "new revamped update" banner. */
-const VERSION = 'kibubu-29.0';
+const VERSION = 'kibubu-29.1';
 const SHELL = ['./', 'index.html', 'sync.js', 'features.js', 'assistant.js', 'calc.js', 'shop.js', 'meals.json', 'hist.json', 'xlsxfill.js', 'workbook.json', 'jszip.min.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'config.js', 'badge-96.png', 'notif-reminder.jpg', 'notif-entry.jpg', 'notif-morning.jpg', 'notif-evening.jpg'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => { if (!self.registration.active) return self.skipWaiting(); }));
@@ -55,7 +55,7 @@ const KINDS = {
 function optsFor(it) {
   const k = KINDS[it.kind] ? it.kind : 'reminder';
   return { body: it.body || '', icon: 'icon-192.png', badge: 'badge-96.png', image: 'notif-' + (k === 'mpesa' ? 'entry' : k) + '.jpg', tag: 'kibubu-' + k + (k === 'entry' || k === 'mpesa' ? '-' + (it.ts || Date.now()) : ''), renotify: true,
-    timestamp: it.ts || Date.now(), vibrate: k === 'entry' ? [40, 60, 40] : [70, 50, 70], actions: KINDS[k].actions, data: { url: it.url || './', kind: k } };
+    timestamp: it.ts || Date.now(), vibrate: k === 'mpesa' ? [2500] : k === 'entry' ? [40, 60, 40] : [70, 50, 70], requireInteraction: k === 'mpesa', actions: KINDS[k].actions, data: { url: it.url || './', kind: k } };
 }
 async function showInbox() {
   let items = [];
