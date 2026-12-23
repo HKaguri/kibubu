@@ -255,6 +255,16 @@
         check();
         reg.addEventListener('updatefound', () => { const w = reg.installing; w && w.addEventListener('statechange', () => { if (w.state === 'installed') check(); }); });
         setInterval(() => reg.update().catch(() => {}), 3600e3);
+        reg.update().catch(() => {});
+        // 29.7 self-heal: if the offline copy of this page is older than the installed service worker, refetch and reload once
+        const ask = (msg) => new Promise(res => { const c = navigator.serviceWorker.controller; if (!c) return res(null); const ch = new MessageChannel(); ch.port1.onmessage = e => res(e.data); c.postMessage(msg, [ch.port2]); setTimeout(() => res(null), 8000); });
+        setTimeout(async () => {
+          try {
+            const v = await ask('version'); const swv = v ? parseFloat(String(v).replace('kibubu-', '')) : 0, pv = +window.KIBUBU_VERSION || 0;
+            const key = 'kibubu-heal-' + swv;
+            if (swv && pv && swv > pv && !sessionStorage.getItem(key)) { sessionStorage.setItem(key, '1'); if ((await ask('refresh')) === 'ok') location.reload(); }
+          } catch (e) {}
+        }, 2500);
         document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
       }).catch(() => {});
       let reloading = false;

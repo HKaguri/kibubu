@@ -388,3 +388,8 @@ Workbook: v8 (Things to figure out), v9 (gas and Sokoni fixes), v10 (Ref column)
 
 ## Kibubu 29.6
 - `KF.importDialog`: Import several (M-Pesa dialog). Paste many or load a file: SMS Backup & Restore XML (`<sms address body>`, keeps MPESA sender or Confirmed+Ksh bodies), JSON arrays, or plain text. Date filter `from`. Runs `intakeMany(text, {bulk:true, from})`; long lists show the first 15 per section.
+
+## Kibubu 29.7
+- Bug fixed: sw.js install used `cache.addAll(SHELL)`, which may take files from the browser HTTP cache (GitHub Pages sends max-age=600), so a new service worker could store the previous version's index.html/features.js and the app stayed old. Now every shell file is fetched with `cache: 'reload'`.
+- Self-heal in sync.js: the page asks the service worker its VERSION; if it is newer than APP_VERSION it asks the worker to refetch the shell and reloads once (guarded per session).
+- `Updates.init` also checks for an update right after registering.
