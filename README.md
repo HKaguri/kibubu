@@ -344,3 +344,6 @@ Google Apps Script's free limits are far above what two people logging spending 
 ## Kibubu 29.5
 - `KF.splitMpesa` cuts shared or pasted text at each `<10-char code> Confirmed`. `KF.intakeMany` parks every new message at once (one buzz), skips already approved and already parked, lists previously deleted with Park deleted ones too / Keep deleted. One message falls back to `intake`.
 - APK 29.4 (versionCode 3): share target JSON must be stored with escaped quotes (`\"`) in res/values/strings.xml or Android strips them and sharing silently fails.
+
+## Kibubu 29.6
+- `KF.importDialog`: Import several (M-Pesa dialog). Paste many or load a file: SMS Backup & Restore XML (`<sms address body>`, keeps MPESA sender or Confirmed+Ksh bodies), JSON arrays, or plain text. Date filter `from`. Runs `intakeMany(text, {bulk:true, from})`; long lists show the first 15 per section.

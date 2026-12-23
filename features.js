@@ -585,12 +585,13 @@
     if (idx.length < 2) return [t];
     return idx.map((i, k) => t.slice(i, k + 1 < idx.length ? idx[k + 1] : undefined).trim());
   }
-  function intakeMany(text) {
-    const parts = splitMpesa(text); if (parts.length < 2) return intake(text);
+  function intakeMany(text, opt) {
+    opt = opt || {}; const parts = splitMpesa(text); if (parts.length < 2 && !opt.bulk) return intake(text);
     const seen = new Set(), waiting = new Set(mqParsed().map(x => x.p.code).filter(Boolean)), dm = delMap();
-    const R = { parked: [], approved: [], parked0: [], deleted: [], unread: 0, repeat: 0 };
+    const R = { parked: [], approved: [], parked0: [], deleted: [], unread: 0, repeat: 0, old: 0 };
     parts.forEach(txt => {
       const p = parseMpesa(txt); if (!p) { R.unread++; return; }
+      if (opt.from && p.d && p.d < opt.from) { R.old++; return; }
       if (p.code && seen.has(p.code)) { R.repeat++; return; } if (p.code) seen.add(p.code);
       if (p.code && tx().some(t => (t.note || '').includes(p.code))) R.approved.push(p);
       else if (p.code && waiting.has(p.code)) R.parked0.push(p);
@@ -599,17 +600,46 @@
     });
     const park = list => { if (!list.length) return; const base = Date.now(); LS.set(MQL, mqLocal().concat(list.map((x, i) => ({ id: 'L' + (base + i).toString(36), text: x.txt, at: base, local: true })))); render(); try { window.KS && KS.edgeBadge(); } catch (e) {} };
     park(R.parked);
-    const li = (arr, f) => '<div class="fx-mql">' + arr.map(x => '<div class="fx-al"><div class="x"><b>' + esc(mqLine(f(x))) + '</b><small>' + esc(f(x).code || '') + ' · ' + esc(f(x).d) + '</small></div></div>').join('') + '</div>';
+    const li = (arr, f) => '<div class="fx-mql">' + arr.slice(0, 15).map(x => '<div class="fx-al"><div class="x"><b>' + esc(mqLine(f(x))) + '</b><small>' + esc(f(x).code || '') + ' · ' + esc(f(x).d) + '</small></div></div>').join('') + (arr.length > 15 ? '<p style="margin:6px 0 0;color:var(--mute);font-size:13px">+ ' + (arr.length - 15) + ' more</p>' : '') + '</div>';
     const sec = (title, arr, f) => arr.length ? '<p style="margin:10px 0 4px;font-weight:700">' + title + ' (' + arr.length + ')</p>' + li(arr, f) : '';
     const total = R.parked.length + R.approved.length + R.parked0.length + R.deleted.length;
     K.dialog('<h3>' + total + ' M-Pesa messages</h3><p>' + (R.parked.length ? '<b>' + R.parked.length + ' parked</b> in M-Pesa on hold for you to review. ' : 'Nothing new to park. ') + 'Nothing was logged yet.</p>'
       + sec('Parked now', R.parked, x => x.p) + sec('Already approved, skipped', R.approved, x => x) + sec('Already parked, skipped', R.parked0, x => x)
       + sec('Previously deleted', R.deleted, x => x.p)
-      + (R.unread || R.repeat ? '<p style="font-size:13px;color:var(--mute)">' + [R.unread ? R.unread + ' part' + (R.unread > 1 ? 's' : '') + ' did not look like M-Pesa' : '', R.repeat ? R.repeat + ' repeated in the share' : ''].filter(Boolean).join(' · ') + '.</p>' : '')
+      + (R.unread || R.repeat || R.old ? '<p style="font-size:13px;color:var(--mute)">' + [R.old ? R.old + ' older than ' + esc(opt.from) + ', left out' : '', R.unread ? R.unread + ' part' + (R.unread > 1 ? 's' : '') + ' did not look like M-Pesa' : '', R.repeat ? R.repeat + ' repeated' : ''].filter(Boolean).join(' · ') + '.</p>' : '')
       + '<div class="btns">' + (R.deleted.length ? '<button class="btn ghost" id="im-pd">Park deleted ones too</button><button class="btn ghost" id="im-kd">Keep deleted</button>' : '') + (R.parked.length ? '<button class="btn red" id="im-rv">Review now</button>' : '') + '<button class="btn ghost" id="im-ok">' + (R.parked.length ? 'Later' : 'OK') + '</button></div>', c => {
       $('im-ok').onclick = c; if ($('im-rv')) $('im-rv').onclick = () => { c(); smsReview(); };
       if ($('im-pd')) $('im-pd').onclick = () => { const m = Object.assign({}, delMap()); R.deleted.forEach(x => delete m[x.p.code]); K.setSetting(delKey(), m); park(R.deleted); c(); K.toast('Parked ' + R.deleted.length + ' previously deleted'); };
       if ($('im-kd')) $('im-kd').onclick = () => { c(); K.toast('Kept deleted'); };
+    });
+  }
+  /* 29.6: Import several M-Pesa messages from inside Kibubu: paste many, or load an SMS backup file */
+  function smsFromFile(name, txt) {
+    if (/\.xml$/i.test(name) || /^\s*<\?xml|<smses/i.test(txt)) {
+      try {
+        const doc = new DOMParser().parseFromString(txt, 'text/xml'), out = [];
+        doc.querySelectorAll('sms').forEach(n => { const a = (n.getAttribute('address') || '').toUpperCase(), b = n.getAttribute('body') || ''; if (/MPESA|M-PESA/.test(a) || /Confirmed/i.test(b) && /Ksh/i.test(b)) out.push(b); });
+        return out.join('\n\n');
+      } catch (e) { return txt; }
+    }
+    if (/\.json$/i.test(name)) { try { const j = JSON.parse(txt), arr = Array.isArray(j) ? j : (j.messages || j.sms || []); return arr.map(x => typeof x === 'string' ? x : (x.body || x.text || x.message || '')).join('\n\n'); } catch (e) { return txt; } }
+    return txt;
+  }
+  function importDialog() {
+    const ym = K.todayStr().slice(0, 7) + '-01';
+    K.dialog('<h3>Import M-Pesa messages</h3><p>Paste as many M-Pesa messages as you like, or load an SMS backup file. Kibubu picks out the M-Pesa ones and parks them in M-Pesa on hold for you to review. Nothing is logged until you approve.</p>'
+      + '<div class="fx-form"><textarea id="im-t" placeholder="Paste M-Pesa messages here (one after another is fine)" style="min-height:150px"></textarea>'
+      + '<div class="btns" style="margin:6px 0"><button class="btn ghost" id="im-paste">Paste</button><button class="btn ghost" id="im-file">Load a backup file</button><input type="file" id="im-f" accept=".xml,.txt,.csv,.json,text/*" hidden></div>'
+      + '<label style="font-weight:600;font-size:14px">Only messages from<input id="im-from" type="date" class="dlg-in" value="' + ym + '"></label>'
+      + '<p id="im-info" style="font-size:13px;color:var(--mute);margin:6px 0 0"></p><p class="err" id="im-e"></p></div>'
+      + '<div class="btns"><button class="btn red" id="im-go">Park them</button><button class="btn ghost" id="im-x">Cancel</button></div>', close => {
+      const info = () => { const n = splitMpesa($('im-t').value).filter(x => parseMpesa(x)).length; $('im-info').textContent = n ? n + ' M-Pesa message' + (n > 1 ? 's' : '') + ' found' : ''; };
+      $('im-t').addEventListener('input', info);
+      $('im-x').onclick = close;
+      $('im-paste').onclick = async () => { try { const t = await navigator.clipboard.readText(); $('im-t').value = ($('im-t').value ? $('im-t').value + '\n\n' : '') + t; info(); } catch (e) { $('im-e').textContent = 'Long-press the box and choose Paste.'; } };
+      $('im-file').onclick = () => $('im-f').click();
+      $('im-f').onchange = async () => { const f = $('im-f').files[0]; if (!f) return; try { const t = smsFromFile(f.name, await f.text()); $('im-t').value = ($('im-t').value ? $('im-t').value + '\n\n' : '') + t; info(); $('im-e').textContent = ''; } catch (e) { $('im-e').textContent = 'Could not read that file.'; } };
+      $('im-go').onclick = () => { const t = $('im-t').value; if (!splitMpesa(t).some(x => parseMpesa(x))) { $('im-e').textContent = 'No M-Pesa messages found. They should mention Ksh and Confirmed.'; return; } const from = $('im-from').value || ''; close(); intakeMany(t, { bulk: true, from }); };
     });
   }
   const whenTxt = ms => new Date(ms).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -646,9 +676,9 @@
   }
   function smsReview() {
     const L = mqParsed();
-    if (!L.length) { K.dialog('<h3>M-Pesa on hold</h3><p>No M-Pesa messages waiting. When your phone forwards an M-Pesa SMS, it waits here until you approve or delete it. Nothing is logged without you.</p><div class="btns"><button class="btn red" id="mq-set">Set up forwarding</button><button class="btn ghost" id="mq-t">Test the alert</button><button class="btn ghost" id="mq-c">Close</button></div>', c => { $('mq-c').onclick = c; $('mq-t').onclick = () => { c(); window.KS && KS.testAlert && KS.testAlert(); K.toast('Test: the side tab blinks and the phone buzzes for 2.5 seconds'); }; $('mq-set').onclick = () => { c(); K.go('me'); setTimeout(() => K.openSet('mpesa'), 80); }; }); render(); return; }
-    K.dialog('<h3>M-Pesa on hold</h3><p>' + L.length + (L.length === 1 ? ' message is' : ' messages are') + ' waiting. Nothing is logged until you approve. Approve opens it ready-filled so you can check the category and account, then save. Delete removes it from the queue.</p><div class="fx-mql">' + L.map((x, i) => '<div class="fx-al"><div class="x"><b>' + esc(mqLine(x.p)) + '</b><small>' + esc(x.p.d) + (x.p.fee ? ' · fee KES ' + fmt(x.p.fee) : '') + (x.m.local ? ' · parked by you' : '') + '</small></div><div class="go"><button data-ml="' + i + '">Approve</button><button data-ms="' + i + '" class="g">Delete</button></div></div>').join('') + '</div><div class="btns"><button class="btn ghost" id="mq-x">Later</button>' + (L.length > 1 ? '<button class="btn ghost" id="mq-all">Delete all</button>' : '') + '</div>', close => {
-      $('mq-x').onclick = close;
+    if (!L.length) { K.dialog('<h3>M-Pesa on hold</h3><p>No M-Pesa messages waiting. When your phone forwards an M-Pesa SMS, it waits here until you approve or delete it. Nothing is logged without you.</p><div class="btns"><button class="btn red" id="mq-imp">Import several</button><button class="btn ghost" id="mq-set">Set up forwarding</button><button class="btn ghost" id="mq-t">Test the alert</button><button class="btn ghost" id="mq-c">Close</button></div>', c => { $('mq-c').onclick = c; $('mq-imp').onclick = () => { c(); importDialog(); }; $('mq-t').onclick = () => { c(); window.KS && KS.testAlert && KS.testAlert(); K.toast('Test: the side tab blinks and the phone buzzes for 2.5 seconds'); }; $('mq-set').onclick = () => { c(); K.go('me'); setTimeout(() => K.openSet('mpesa'), 80); }; }); render(); return; }
+    K.dialog('<h3>M-Pesa on hold</h3><p>' + L.length + (L.length === 1 ? ' message is' : ' messages are') + ' waiting. Nothing is logged until you approve. Approve opens it ready-filled so you can check the category and account, then save. Delete removes it from the queue.</p><div class="fx-mql">' + L.map((x, i) => '<div class="fx-al"><div class="x"><b>' + esc(mqLine(x.p)) + '</b><small>' + esc(x.p.d) + (x.p.fee ? ' · fee KES ' + fmt(x.p.fee) : '') + (x.m.local ? ' · parked by you' : '') + '</small></div><div class="go"><button data-ml="' + i + '">Approve</button><button data-ms="' + i + '" class="g">Delete</button></div></div>').join('') + '</div><div class="btns"><button class="btn ghost" id="mq-x">Later</button><button class="btn ghost" id="mq-imp">Import several</button>' + (L.length > 1 ? '<button class="btn ghost" id="mq-all">Delete all</button>' : '') + '</div>', close => {
+      $('mq-x').onclick = close; $('mq-imp').onclick = () => { close(); importDialog(); };
       if ($('mq-all')) $('mq-all').onclick = () => { close(); K.dialog('<h3>Delete all ' + L.length + '?</h3><p>They will not be logged. The SMS stays on your phone.</p><div class="btns"><button class="btn red" id="mq-ay">Yes, delete all</button><button class="btn ghost" id="mq-an">No</button></div>', c2 => { $('mq-an').onclick = () => { c2(); smsReview(); }; $('mq-ay').onclick = () => { rememberDeleted(L); L.forEach(x => markMq(x.m.id, 'skipped')); c2(); render(); K.toast('Deleted ' + L.length + ' messages'); }; }); };
       document.querySelectorAll('[data-ml]').forEach(b => b.onclick = () => { const x = L[+b.dataset.ml]; close(); applySms(x.p, x.m.id); });
       document.querySelectorAll('[data-ms]').forEach(b => b.onclick = () => { const x = L[+b.dataset.ms]; rememberDeleted([x]); markMq(x.m.id, 'skipped'); close(); render(); K.toast('Deleted: ' + mqLine(x.p)); if (mqParsed().length) setTimeout(smsReview, 250); });
@@ -696,6 +726,6 @@
     render();
   }
 
-  window.KF = { intake, intakeMany, splitMpesa, mqIds: () => { try { return mqParsed().map(x => x.m.id); } catch (e) { return []; } }, mqCount: () => { try { return mqParsed().length; } catch (e) { return 0; } }, histPeriod: () => { const ym = S().month, d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 1); return HF.per === 'month' ? d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : HF.per === 'year' ? 'All of ' + ym.slice(0, 4) : HF.per === 'all' ? 'All time' : (HF.from || '…') + ' to ' + (HF.to || '…'); }, smsReview, sheetOpened() { sheetFor = null; drawSheetExtras(); }, render, histMatch, afterSave, onUnlock, parseMpesa, reconcile, reportText, _test: { occurrences, dueRecurring, chState, goalState, HF } };
+  window.KF = { importDialog, intake, intakeMany, splitMpesa, mqIds: () => { try { return mqParsed().map(x => x.m.id); } catch (e) { return []; } }, mqCount: () => { try { return mqParsed().length; } catch (e) { return 0; } }, histPeriod: () => { const ym = S().month, d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 1); return HF.per === 'month' ? d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : HF.per === 'year' ? 'All of ' + ym.slice(0, 4) : HF.per === 'all' ? 'All time' : (HF.from || '…') + ' to ' + (HF.to || '…'); }, smsReview, sheetOpened() { sheetFor = null; drawSheetExtras(); }, render, histMatch, afterSave, onUnlock, parseMpesa, reconcile, reportText, _test: { occurrences, dueRecurring, chState, goalState, HF } };
   if (S().who) render();
 })();
