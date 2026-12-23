@@ -339,3 +339,9 @@ Workbook: v8 (Things to figure out), v9 (gas and Sokoni fixes), v10 (Ref column)
 - Every budget change is confirmed on its own: change name / quantity / price, move owner, add, remove. New items must name whose budget (Henry or Essie). The other person is notified through the existing `shop` setting (notifyShop_).
 - Field mode: each list has its own Pay button (Pay Sokoni, Pay Supermarket...) plus Pay all. Every item paid becomes its own tracker line (note: `Item × qty @ price`).
 - No change to Code.gs.
+
+## Kibubu 28.5
+- The account side of a double entry now carries the expense note: `Paid: <category> · <note>` (linkRow in index.src.html). Older entries keep their old note until edited.
+
+## Kibubu 28.6
+- Search bar in the Shopping panel (`#sh-q`, suggestions `#sh-sug`) across all four lists. Shop mode: picking ticks the item for today. Budget items mode: picking opens the editor. Last suggestion adds the typed text as a new budgeted item (still goes through the Are you sure check).

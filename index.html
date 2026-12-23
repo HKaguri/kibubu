@@ -1022,9 +1022,9 @@ const QUOTES = [
  {"k":"Modern","t":"Small daily improvements over time lead to stunning results.","e":"","s":"Robin Sharma"}
 ]
 ;
-const APP_VERSION = 28.4;
+const APP_VERSION = 28.6;
 const APP_RELEASED = '22 December 2026';
-const WHATS_NEW = ['Shopping has two clear parts: Shop (tick, buy and pay) and Budget items (what is budgeted, marked in red)', 'Every change to a budgeted item asks first: Are you sure you want to change the name, the quantity, the price, or add it to the budget? New items show whose budget they go on, and the other person is notified', 'Pay each list on its own: Sokoni, Supermarket, Essie\'s items or Medication. Every item bought becomes its own line in the tracker'];
+const WHATS_NEW = ['Search bar at the top of Shopping: start typing and matching items from every list appear', 'Tap a suggestion to tick it for today, or in Budget items to open it for editing', 'Nothing matches? Add what you typed as a new budgeted item in one tap', 'Account movements name the item bought, e.g. "Paid: Soko Shopping · Tomatoes × 4 @ 100"'];
 const PEOPLE = { henry: { name: 'Henry', i: 'H', cls: '' }, essie: { name: 'Essie', i: 'E', cls: 'e' } };
 const DEFAULT_PIN = '2027';
 const $ = id => document.getElementById(id);
@@ -1666,7 +1666,7 @@ $('kp').addEventListener('click', e => {
 function linkedData(main, D) {
   if (!D.acct) return null;
   const sign = D.type === 'Expenses' ? -1 : D.type === 'Income' ? 1 : (main.amt < 0 ? 1 : -1);
-  return { d: main.d, type: 'Savings', cat: D.acct, amt: sign * Math.abs(main.amt), note: linkNote(D.type, main.cat, main.amt < 0 ? -1 : 1), story: '', by: main.by, at: (main.at || Date.now()) + 1 };
+  return { d: main.d, type: 'Savings', cat: D.acct, amt: sign * Math.abs(main.amt), note: linkNote(D.type, main.cat, main.amt < 0 ? -1 : 1) + (String(main.note || '').trim() ? ' · ' + String(main.note).trim() : ''), story: '', by: main.by, at: (main.at || Date.now()) + 1 };
 }
 async function writeTx(id, data) { outbox = outbox.filter(x => x.id !== id); saveOutbox(); await db.doc('tx/' + id).set(data); }
 async function removeTx(id, reason) { outbox = outbox.filter(x => x.id !== id); saveOutbox(); try { window.KibubuGo && KibubuGo.Cloud.setDeleteReason(id, reason); } catch (e) {} await db.doc('tx/' + id).delete(); }

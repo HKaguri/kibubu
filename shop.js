@@ -142,6 +142,26 @@
   .shed .row .pri2{background:var(--red);color:var(--on-acc,#111);box-shadow:none}
   .shit .nm{cursor:pointer}
   .fgrp{align-items:center}.fpay{min-height:34px;padding:0 12px;border-radius:999px;background:var(--red);color:var(--on-acc,#111);font:700 12.5px/1 var(--fb);letter-spacing:0;text-transform:none}
+  .shsearch{position:relative;margin:6px 16px 2px;display:flex;align-items:center;gap:8px;height:46px;padding:0 6px 0 14px;border-radius:14px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);flex:none}
+  .shsearch:focus-within{box-shadow:inset 0 0 0 2px var(--ink)}
+  .shsearch svg{width:18px;height:18px;flex:none;fill:none;stroke:var(--mute);stroke-width:2;stroke-linecap:round}
+  .shsearch input{flex:1;min-width:0;border:0;background:none;color:var(--ink);font:500 16px/1 var(--fb);outline:none;height:100%}
+  .shsearch input::placeholder{color:var(--mute)}
+  #sh-qx{width:34px;height:34px;border-radius:50%;color:var(--mute);font-size:14px;visibility:hidden}
+  .shsearch:has(input:not(:placeholder-shown)) #sh-qx{visibility:visible}
+  .shsug{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:5;max-height:min(60vh,430px);overflow-y:auto;border-radius:16px;background:var(--card);box-shadow:0 18px 40px rgba(0,0,0,.22),inset 0 0 0 1px var(--line);padding:6px}
+  .shsug .sg{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px;border-radius:12px;color:var(--ink);min-height:52px}
+  .shsug .sg.sel,.shsug .sg:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}
+  .shsug .sg .x{flex:1;min-width:0}.shsug .sg b{display:block;font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .shsug .sg small{color:var(--mute);font-size:12.5px}
+  .shsug mark{background:color-mix(in srgb,var(--red) 28%,transparent);color:inherit;border-radius:3px;padding:0 1px}
+  .shsug .st{flex:none;font-size:12px;font-weight:700;padding:6px 10px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--line)}
+  .shsug .st.on{background:var(--ink);color:var(--bg);box-shadow:none}
+  .shsug .sg.add b{color:var(--red)}
+  #shopp.field .shsearch{display:none}
+  .shit.hit,.pli.hit{animation:shhit 1.6s ease}
+  @keyframes shhit{0%,40%{background:color-mix(in srgb,var(--red) 22%,transparent)}100%{background:transparent}}
+  .seg4{grid-template-columns:1fr 1fr}.seg4 button{min-height:40px;font-size:13.5px}
   .shchg{max-height:40vh;overflow:auto;margin:8px 0 12px;padding-left:18px;font-size:14px;line-height:1.5}
   `;
   document.head.appendChild(css);
@@ -170,7 +190,7 @@
 
   /* ------------------------------------------------------------------ shopping panel */
   const P = document.createElement('div'); P.id = 'shopp'; P.hidden = true; P.setAttribute('role', 'dialog'); P.setAttribute('aria-label', 'Shopping lists');
-  P.innerHTML = '<header><b>Shopping</b><button id="sh-x" aria-label="Close">✕</button></header><div class="shtabs" id="sh-tabs"></div><div class="shbody" id="sh-body"></div><div class="shbar" id="sh-bar"></div>';
+  P.innerHTML = '<header><b>Shopping</b><button id="sh-x" aria-label="Close">✕</button></header><div class="shsearch" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="sh-q" type="text" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Search items in all lists" aria-label="Search shopping items" aria-controls="sh-sug"><button id="sh-qx" aria-label="Clear search">✕</button><div class="shsug" id="sh-sug" role="listbox" hidden></div></div><div class="shtabs" id="sh-tabs"></div><div class="shbody" id="sh-body"></div><div class="shbar" id="sh-bar"></div>';
   document.body.appendChild(P);
   let cur = 'super', draft = null, editing = null;
   const tkKey = k => 'kibubu-shoptick-' + k, PK = 'kibubu-shoppick2';
@@ -255,7 +275,7 @@
   }
   function editorHtml(it, L, isNew) {
     const m = L[3] ? Math.max(1, n0(it.m) || 1) : 1, w = ownerOf(it, cur);
-    return '<div class="shed' + (isNew ? ' new' : '') + '">' + (isNew ? '<p class="edh">New budgeted item in ' + esc(L[1]) + '</p>' : '')
+    return '<div class="shed' + (isNew ? ' new' : '') + '">' + (isNew ? '<p class="edh">New budgeted item in ' + esc(L[1]) + '</p><div class="whosel"><span>Which list?</span><div class="seg2 seg4">' + LISTS.map(l => '<button data-nl="' + l[0] + '" aria-pressed="' + (l[0] === cur) + '">' + esc(l[1]) + '</button>').join('') + '</div></div>' : '')
       + '<div class="whosel"><span>Whose budget does it go on?</span><div class="seg2"><button data-who="henry" aria-pressed="' + (w === 'henry') + '">Henry</button><button data-who="essie" aria-pressed="' + (w === 'essie') + '">Essie</button></div></div>'
       + '<label class="w">Item<input data-f="n" value="' + esc(it.n || '') + '" placeholder="e.g. Sugar 1kg"></label><label>How many a month<input data-f="q" inputmode="decimal" value="' + n0(it.q) + '"></label><label>Price each (KES)<input data-f="p" inputmode="decimal" value="' + (n0(it.p) || '') + '"></label>'
       + (L[3] ? '<label>Lasts (months)<input data-f="m" inputmode="decimal" value="' + m + '"></label>' : '') + (cur === 'super' ? '<label>Group<select data-f="g"><option' + ((it.g || 'Essential') === 'Essential' ? ' selected' : '') + '>Essential</option><option' + (it.g === 'Non-essential' ? ' selected' : '') + '>Non-essential</option></select></label>' : '')
@@ -280,6 +300,7 @@
     });
     body.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => { editing = editing === b.dataset.ed ? null : b.dataset.ed; adding = null; draw(); const e = $('sh-body').querySelector('.shed'); if (e) e.scrollIntoView({ block: 'nearest' }); });
     body.querySelectorAll('[data-who]').forEach(b => b.onclick = () => { b.parentNode.querySelectorAll('[data-who]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
+    body.querySelectorAll('[data-nl]').forEach(btn => btn.onclick = () => { const v = readEditor(adding), wasDef = v.w === DEF_OWNER[cur]; cur = btn.dataset.nl; const L2 = LISTS.find(x => x[0] === cur); adding = { id: v.id, n: v.n, q: v.q, p: v.p, w: wasDef ? DEF_OWNER[cur] : v.w }; if (L2[3]) adding.m = v.m || 1; if (cur === 'super') adding.g = v.g || 'Essential'; draw(); const e = $('sh-body').querySelector('.shed.new'); if (e) e.scrollIntoView({ block: 'center' }); });
     body.querySelectorAll('[data-cancel]').forEach(b => b.onclick = () => { editing = null; adding = null; draw(); });
     body.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const it = draft[cur].find(x => x.id === b.dataset.del); confirmChange('remove', it, null); });
     body.querySelectorAll('[data-commit]').forEach(b => b.onclick = () => {
@@ -291,6 +312,52 @@
     if ($('sh-pdf')) $('sh-pdf').onclick = pdfDialog;
     if ($('sh-go')) $('sh-go').onclick = () => { field = true; draw(); $('sh-body').scrollTop = 0; };
   }
+  /* ---------- 28.6: search across all lists, suggestions as you type ---------- */
+  const normS = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  function searchItems(q) {
+    const words = normS(q).split(' ').filter(Boolean); if (!words.length) return [];
+    const out = [], lists = saved().v.lists;
+    LISTS.forEach(([k, name]) => (lists[k] || []).forEach(it => {
+      const n = normS(it.n), toks = n.split(' ');
+      if (!words.every(w => n.includes(w))) return;
+      let score = 0; words.forEach(w => { score += n.startsWith(w) ? 3 : toks.some(t => t.startsWith(w)) ? 2 : 1; });
+      out.push({ k, name, it, score: score + (k === cur ? 0.5 : 0) });
+    }));
+    return out.sort((a, b) => b.score - a.score || a.it.n.localeCompare(b.it.n)).slice(0, 8);
+  }
+  const hl = (txt, q) => { let h = esc(txt); normS(q).split(' ').filter(Boolean).sort((a, b) => b.length - a.length).forEach(w => { h = h.replace(new RegExp('(' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')(?![^<]*>)', 'ig'), '<mark>$1</mark>'); }); return h; };
+  let sugSel = -1, sugRes = [];
+  function drawSug() {
+    const q = $('sh-q').value, box = $('sh-sug');
+    if (!q.trim()) { box.hidden = true; sugRes = []; return; }
+    sugRes = searchItems(q); const B = buys(), tk = {}; LISTS.forEach(([k]) => tk[k] = new Set(ticked(k)));
+    let h = sugRes.map((r, i) => { const bq = boughtQ(B, r.it.id), w = ownerOf(r.it, r.k), on = tk[r.k].has(r.it.id);
+      return '<button class="sg' + (i === sugSel ? ' sel' : '') + '" data-sg="' + i + '" role="option"><span class="x"><b>' + hl(r.it.n, q) + '</b><small>' + esc(r.name) + ' · ' + n0(r.it.q) + ' × ' + kes(n0(r.it.p)) + ' · ' + esc(pname(w)) + (bq ? ' · bought ' + bq + ' of ' + n0(r.it.q) : '') + '</small></span><span class="st' + (on ? ' on' : '') + '">' + (mode === 'plan' ? 'Edit' : on ? 'Ticked' : 'Tick') + '</span></button>'; }).join('');
+    if (q.trim().length >= 2) h += '<button class="sg add' + (sugSel === sugRes.length ? ' sel' : '') + '" data-sg="add"><span class="x"><b>+ Add “' + esc(q.trim()) + '” to the budget</b><small>' + (sugRes.length ? 'Not the one you want? ' : 'No item matches. ') + 'You choose the list and whose budget next</small></span></button>';
+    box.innerHTML = h; box.hidden = !h;
+    box.querySelectorAll('[data-sg]').forEach(b => b.onmousedown = e => { e.preventDefault(); pickSug(b.dataset.sg); });
+  }
+  function pickSug(i) {
+    const q = $('sh-q').value.trim(); $('sh-q').value = ''; $('sh-sug').hidden = true; sugSel = -1; $('sh-q').blur();
+    if (i === 'add') { mode = 'plan'; editing = null; adding = { id: uid(), n: q.replace(/^\w/, c => c.toUpperCase()), q: 1, p: 0, w: DEF_OWNER[cur] }; const L = LISTS.find(x => x[0] === cur); if (L[3]) adding.m = 1; if (cur === 'super') adding.g = 'Essential'; draw(); const f = $('sh-body').querySelector('.shed [data-f="p"]'); if (f) { f.scrollIntoView({ block: 'center' }); f.focus(); } return; }
+    const r = sugRes[+i]; if (!r) return; cur = r.k; adding = null;
+    if (mode === 'plan') editing = r.it.id;
+    else if (!ticked(r.k).includes(r.it.id)) { setPick(r.k, r.it.id, {}); K.toast(r.it.n + ' ticked for today'); }
+    draw();
+    const tkb = $('sh-body').querySelector('[data-tk="' + r.it.id + '"]'), row = mode === 'plan' ? $('sh-body').querySelector('.pli[data-ed="' + r.it.id + '"]') : tkb && tkb.closest('.shit');
+    if (row) { row.scrollIntoView({ block: 'center' }); row.classList.add('hit'); setTimeout(() => row.classList.remove('hit'), 1600); }
+    const tb = $('sh-tabs').querySelector('[aria-pressed="true"]'); if (tb) tb.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  }
+  $('sh-q').addEventListener('input', () => { sugSel = -1; drawSug(); });
+  $('sh-q').addEventListener('focus', drawSug);
+  $('sh-q').addEventListener('blur', () => setTimeout(() => { $('sh-sug').hidden = true; }, 150));
+  $('sh-q').addEventListener('keydown', e => {
+    const n = $('sh-sug').querySelectorAll('[data-sg]').length;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sugSel = n ? (sugSel + (e.key === 'ArrowDown' ? 1 : n - 1 + (sugSel < 0 ? 1 : 0))) % n : -1; drawSug(); }
+    else if (e.key === 'Enter') { e.preventDefault(); const b = $('sh-sug').querySelectorAll('[data-sg]')[sugSel < 0 ? 0 : sugSel]; if (b) pickSug(b.dataset.sg); }
+    else if (e.key === 'Escape') { $('sh-q').value = ''; drawSug(); $('sh-q').blur(); }
+  });
+  $('sh-qx').onclick = () => { $('sh-q').value = ''; drawSug(); $('sh-q').focus(); };
   /* ---------- today's picks (ticked items across all lists) ---------- */
   function picks(onlyCart) {
     const src = draft || saved().v.lists, out = [];
