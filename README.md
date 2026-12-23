@@ -15,6 +15,23 @@ Kibubu works with no internet. Entries are saved on the phone. When the phone is
 
 
 
+
+
+## New in Kibubu 28.1
+- **Whose budget:** every shopping item counts on **Henry's** or **Essie's** budget, with a sensible default per list. Change it in the item editor, and add new items for either of you.
+- **Today's shopping:** tick items from any list, including the other person's, then:
+  - **PDF**: download a printable list with tick boxes, grouped by list, with totals per person (or share it to WhatsApp);
+  - **Log**: create one entry per budget line and person, e.g. "Shopping for Essie: …", paid from the account you choose.
+
+## New in Kibubu 28: shopping lists and the side tab
+- **Side tab** (bottom right, above History): tap it or swipe it left for **Shopping** and the **Calculator**.
+- **Shopping lists:** Supermarket (Henry's), Sokoni, Essie's personal items and Medication, taken from the workbook.
+  - Either of you can add, change or remove items.
+  - **Save** asks "Are you sure?" and shows the budget change, then the other person gets a notification.
+- **Budget:** from the month a list is first saved, its totals become the monthly budget for **Supermarket Shopping** (Henry's list + Essie's personal), **Soko Shopping** and **Medication**. These lines show "from list" on the Budget tab.
+- **Shopping trips:** tick items as you shop, then **Log as expense** logs the trip in one go. Ticks stay on that phone.
+- **Apps Script:** paste the new Code.gs and deploy a **New version**; this is what sends the shopping notification.
+
 ## New in Kibubu 27
 - **Back button and back swipe:**
   - They close whatever is open (a dialog, the entry screen, a settings panel, the calculator), then return to your previous tab.

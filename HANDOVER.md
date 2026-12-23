@@ -100,6 +100,7 @@ Phone (PWA / APK) ──POST JSON──► Google Apps Script web app (Code.gs) 
 | index.html | The whole app UI and core logic. Generated from `dev/index.src.html` by `dev/tools/build.py`, which injects `appdata.json` and `quotes.json`. |
 | sync.js | Local database (LocalDB, same API style as Firestore), outbox sync with the Apps Script, settings sync, background-sync payload, update banner (service worker), dictation, downloads. |
 | features.js | Kibubu 13+ features: SMS import, recurring entries, alerts, report, goals, debts, balance fix, receipts, History filters, trends, meals, challenges, shortcuts and share target. |
+| shop.js | Shopping lists, the edge drawer (Shopping and Calculator) and list totals that feed the budget (window.KS). |
 | calc.js | Calculators: the basic calculator plus the growth, retirement, simple interest, loan and goal planners (window.KC). |
 | assistant.js | The ✨ assistant: command parser, built-in questions, forecasts, Gemini calls. |
 | xlsxfill.js | Fills the workbook template: Tracking rows, cached Balance and Effective Date, table and range growth, Budget Planning changes. |
@@ -144,6 +145,7 @@ Phone (PWA / APK) ──POST JSON──► Google Apps Script web app (Code.gs) 
 | `theme:<who>` | kibubu, midnight, savanna, ocean or bloom (colour theme, Developer interface only) |
 | `mode:<who>` | signature, dark, white, grey, blue or creme (works with every interface) |
 | `notif:<who>` | {remind, partner} notification switches |
+| `shop` | Shared shopping lists, used for the budget from `from` onward |
 | `ui:<who>` | big5, aristo, minimal, office, chill or developer |
 | `recurring` | `[{id,type,cat,amt,freq,start,acct,note,by,done:[dates],paused}]` |
 | `debts` | `[{id,name,dir:'owe'|'owed',total,due,payments:[{d,amt,by}],by}]` |
@@ -294,6 +296,12 @@ The file name is "CONSOLIDATED FAMILY BUDGET WORKBOOK". It started from a Budget
 18: assistant (built-in plus Gemini).
 19: Settings grid, hide balances, screens that never scroll, built-in sync config, restore after a data clear.
 20: developer kit download (Henry only, PIN locked).
+28.1: items have an owner `w` (henry/essie; defaults super→henry, others→essie). Picks are made across lists (localStorage `kibubu-shoptick-<list>`). The PDF is hand-written (Helvetica, WinAnsi, A4) in `makePdf`, and the log makes one entry per (category, owner).
+28: shop.js (window.KS).
+   - Shared setting `shop` = {lists:{super,soko,essie,meds}, from:'YYYY-MM', note, by}.
+   - From `from` onward, `planOf()` replaces Supermarket, Soko and Medication with the list totals; items with `m` (months it lasts) count per month.
+   - The edge drawer is `#edgetab`/`#edgepanel`.
+   - Code.gs `notifyShop_` pushes to the partner; night changes queue in `QS_<WHO>`.
 27: back navigation (history.pushState trap and `stepBack()`, with `tabTrail`) and History from allTx plus the workbook rows in hist.json (`loadWB`, rows `t.wb`, read-only), filtered to the header month by default (HF.per 'month').
 26: calc.js (window.KC).
    - Basic calculator: a parser with no eval; `a ± b%` works as on a phone.

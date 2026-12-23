@@ -978,6 +978,7 @@ header.top #hidebal,header.top #aibtn{width:38px;height:38px;font-size:18px;flex
 <script src="features.js" defer></script>
 <script src="assistant.js" defer></script>
 <script src="calc.js" defer></script>
+<script src="shop.js" defer></script>
 <script src="xlsxfill.js"></script>
 <script>
 {
@@ -1021,9 +1022,9 @@ const QUOTES = [
  {"k":"Modern","t":"Small daily improvements over time lead to stunning results.","e":"","s":"Robin Sharma"}
 ]
 ;
-const APP_VERSION = 27;
+const APP_VERSION = 28.1;
 const APP_RELEASED = '22 December 2026';
-const WHATS_NEW = ['The back button and back swipe now step back inside Kibubu: they close what is open, then return to your previous tab. On Home, Kibubu asks before logging you out', 'History shows every entry for the month chosen at the top, including the older ones from the workbook before Kibubu (marked W). Use the filter to see the whole year or all time'];
+const WHATS_NEW = ['Shopping: every item now says whose budget it counts on, Henry\'s or Essie\'s, and you can change it or add new items for either of you', 'Tick today\'s items from any list, even the other person\'s, then download them as a PDF shopping list or share it on WhatsApp', 'Log logs the trip as one entry per budget line and person, for example Supermarket for Essie and Soko for Henry'];
 const PEOPLE = { henry: { name: 'Henry', i: 'H', cls: '' }, essie: { name: 'Essie', i: 'E', cls: 'e' } };
 const DEFAULT_PIN = '2027';
 const $ = id => document.getElementById(id);
@@ -1199,7 +1200,7 @@ function unlock(w, isDefault) {
 }
 function lockApp(keep) {
   try { nextLock(); } catch (e) {}
-  $('nudge').hidden = true; $('svbub').hidden = true; $('svpanel').hidden = true; S.devAs = false; drawPeople(false);
+  $('nudge').hidden = true; $('svbub').hidden = true; $('svpanel').hidden = true; if ($('edgetab')) { $('edgetab').hidden = true; window.KS && KS.closeEdge(); } S.devAs = false; drawPeople(false);
   if (!keep && phoneOwner()) keep = phoneOwner();
   S.who = null; pick = keep || null; entry = ''; drawDots(); closeSheet(); try { $('dlg').hidden = true; } catch (e) {} applySkin(); drawBioLock();
   document.querySelectorAll('#people .who').forEach(x => x.setAttribute('aria-pressed', String(!!keep && x.dataset.who === keep)));
@@ -1302,7 +1303,7 @@ function agg(ym, type) {           // workbook history + Kibubu entries, by cate
 }
 const baseCount = ym => (APP.base && APP.base[ym]) ? true : false;
 const budOv = ym => { const x = (S.set || {})['budget:' + ym]; return (x && x.v && typeof x.v === 'object') ? x.v : {}; };
-const planOf = (ym, type) => ({ ...((APP.plan[ym] || {})[type] || {}), ...(budOv(ym)[type] || {}) });
+const planOf = (ym, type) => ({ ...((APP.plan[ym] || {})[type] || {}), ...(budOv(ym)[type] || {}), ...(type === 'Expenses' && window.KS ? KS.planFor(ym) : {}) });
 function setSetting(key, v) { return db.doc('settings/' + key).set({ v, at: Date.now(), by: S.who }); }
 function allPlanChanges() { const o = {}; Object.keys(S.set || {}).forEach(k => { if (k.startsWith('budget:')) { const v = S.set[k].v; if (v && Object.keys(v).some(T => Object.keys(v[T] || {}).length)) o[k.slice(7)] = v; } }); return o; }
 const sum = (arr, f) => arr.reduce((a, x) => a + (f ? f(x) : x), 0);
@@ -1326,6 +1327,7 @@ function render() {
   try { drawHide(); } catch (e) {}
   drawPhotos(); applySkin(); try { drawBubble(); } catch (e) {}
   setTimeout(() => { try { window.KF && S.who && KF.render(); } catch (e) { console.error(e); } }, 0);
+  try { window.KS && KS.sync(); } catch (e) {}
   if (!S.who) return;
   armBack();
   const me = PEOPLE[S.who];
@@ -1378,7 +1380,7 @@ function render() {
     if (!rows.some(r => r.n === S.budOpen)) S.budOpen = null;
     $('budlist').innerHTML = rows.length ? rows.map((r, i) => {
       const pc = r.p ? r.a / r.p * 100 : (r.a ? 100 : 0), over = T === 'Expenses' && r.a > r.p;
-      const adj = (budOv(S.month)[T] || {})[r.n] !== undefined, open = S.budOpen === r.n;
+      const fromList = T === 'Expenses' && window.KS && KS.covers(S.month, r.n), adj = !fromList && (budOv(S.month)[T] || {})[r.n] !== undefined, open = S.budOpen === r.n;
       const pcs = r.p ? Math.round(pc) + '%' : '—';
       let det = '';
       if (open) {
@@ -1389,9 +1391,9 @@ function render() {
         cells.push(['Entries in Kibubu', String(ent.length)]);
         det = '<div class="bdet"><div class="bdi"><div class="bring' + (over ? ' over' : '') + '" style="--pp:' + Math.min(100, Math.max(0, pc)) + '"><b class="bpc">' + pcs + '</b><small>' + (T === 'Expenses' ? 'used' : T === 'Income' ? 'received' : 'saved') + '</small></div><dl class="bgrid">' + cells.map(c => '<div><dt>' + c[0] + '</dt><dd>' + c[1] + '</dd></div>').join('') + '</dl></div>'
           + (ent.length ? '<div class="blast">' + ent.slice(0, 3).map(t => '<div><span>' + esc(new Date(t.d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })) + ' · ' + esc(t.note || (PEOPLE[t.by] || {}).name || '') + '</span><b>' + fmt(Math.abs(t.amt)) + '</b></div>').join('') + '</div>' : '')
-          + (S.owner ? '<button class="btn ghost bchg" data-bedit="' + esc(r.n) + '">Change this budget</button>' : '') + '</div>';
+          + (fromList ? '<button class="btn ghost bchg" data-bedit="' + esc(r.n) + '">Edit the shopping list</button>' : S.owner ? '<button class="btn ghost bchg" data-bedit="' + esc(r.n) + '">Change this budget</button>' : '') + '</div>';
       }
-      return '<div class="bud' + (over ? ' over' : '') + (open ? ' open' : '') + (anim ? ' anim' : '') + '" style="--w:' + Math.max(0, Math.min(100, pc)) + '%;--i:' + Math.min(i, 14) + '" role="button" tabindex="0" aria-expanded="' + open + '" data-bopen="' + esc(r.n) + '"><div class="h"><span class="bn">' + esc(r.n) + (adj ? '<span class="tag">adjusted</span>' : '') + '</span><span>' + fmt(r.a) + (r.p ? ' / ' + fmt(r.p) : ' · not planned') + '</span><i class="bpill' + (over ? ' over' : '') + '"' + (open ? '' : ' data-n="' + (r.p ? Math.round(pc) : '') + '"') + '>' + (open ? '' : pcs) + '</i></div><div class="track"><u></u></div>' + det + '</div>';
+      return '<div class="bud' + (over ? ' over' : '') + (open ? ' open' : '') + (anim ? ' anim' : '') + '" style="--w:' + Math.max(0, Math.min(100, pc)) + '%;--i:' + Math.min(i, 14) + '" role="button" tabindex="0" aria-expanded="' + open + '" data-bopen="' + esc(r.n) + '"><div class="h"><span class="bn">' + esc(r.n) + (adj ? '<span class="tag">adjusted</span>' : fromList ? '<span class="tag">from list</span>' : '') + '</span><span>' + fmt(r.a) + (r.p ? ' / ' + fmt(r.p) : ' · not planned') + '</span><i class="bpill' + (over ? ' over' : '') + '"' + (open ? '' : ' data-n="' + (r.p ? Math.round(pc) : '') + '"') + '>' + (open ? '' : pcs) + '</i></div><div class="track"><u></u></div>' + det + '</div>';
     }).join('') : '<div class="empty">No plan or entries for this month.</div>';
     $('budlist').innerHTML += S.owner ? '<p class="budhint">Tap any line for its details and to change its budget.</p><button class="btn ghost" id="budadd">+ Budget another category</button>' : '<p class="budhint">Tap any line for its details. Only Henry can change the budget.</p>';
     if (anim) countUp($('budlist'));
@@ -1535,7 +1537,7 @@ $('svper').addEventListener('click', e => { const c = e.target.closest('.chip');
 $('budtype').addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; S.budType = c.dataset.t; render(); });
 $('budlist').addEventListener('click', e => {
   if (e.target.closest('#budadd')) return S.owner && editBudget(null);
-  const ed = e.target.closest('[data-bedit]'); if (ed) { e.stopPropagation(); return S.owner && editBudget(ed.dataset.bedit); }
+  const ed = e.target.closest('[data-bedit]'); if (ed) { e.stopPropagation(); return editBudget(ed.dataset.bedit); }
   const b = e.target.closest('[data-bopen]'); if (!b || e.target.closest('.bdet')) return;
   const name = b.dataset.bopen, go = () => { S.budOpen = S.budOpen === name ? null : name; render(); };
   const el = b.querySelector('.bpill'); if (el) el.style.viewTransitionName = 'budpc';
@@ -1552,6 +1554,7 @@ function countUp(root) {
 }
 $('budlist').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset.bopen) { e.preventDefault(); e.target.click(); } });
 function editBudget(cat) {
+  if (cat && window.KS && KS.covers(S.month, cat)) { dialog('<h3>' + esc(cat) + '</h3><p>This budget comes from the shopping lists, so it follows the items in them. Either of you can change the lists.</p><div class="btns"><button class="btn red" id="bl-o">Open shopping lists</button><button class="btn ghost" id="bl-x">Close</button></div>', c => { $('bl-x').onclick = c; $('bl-o').onclick = () => { c(); KS.open(cat === 'Soko Shopping' ? 'soko' : cat === 'Medication' ? 'meds' : 'super'); }; }); return; }
   if (!S.owner) return;
   const T = S.budType, ym = S.month, y = ym.slice(0, 4), mo = +ym.slice(5);
   const wbPlan = ((APP.plan[ym] || {})[T] || {}), cur = cat ? (planOf(ym, T)[cat] || 0) : '';
@@ -1829,7 +1832,7 @@ $('devkit').onclick = () => {
   });
 };
 async function buildDevKit() {
-  const APPFILES = ['index.html', 'sync.js', 'features.js', 'assistant.js', 'xlsxfill.js', 'calc.js', 'hist.json', 'sw.js', 'config.js', 'manifest.webmanifest', 'Code.gs', 'README.md', 'HANDOVER.md', 'meals.json', 'workbook.json', 'jszip.min.js', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'badge-96.png', 'notif-reminder.jpg', 'notif-entry.jpg', 'notif-morning.jpg', 'notif-evening.jpg'];
+  const APPFILES = ['index.html', 'sync.js', 'features.js', 'assistant.js', 'xlsxfill.js', 'calc.js', 'shop.js', 'hist.json', 'sw.js', 'config.js', 'manifest.webmanifest', 'Code.gs', 'README.md', 'HANDOVER.md', 'meals.json', 'workbook.json', 'jszip.min.js', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'badge-96.png', 'notif-reminder.jpg', 'notif-entry.jpg', 'notif-morning.jpg', 'notif-evening.jpg'];
   const get = async f => { try { const r = await fetch(f + '?kit=' + Date.now(), { cache: 'no-store' }); if (r.ok) return r; } catch (e) {} try { return await caches.match(f, { ignoreSearch: true }) || null; } catch (e) { return null; } };
   const zip = new JSZip(), root = zip.folder('Kibubu ' + APP_VERSION + ' developer kit'), app = root.folder('app'), missing = [];
   let n = 0;
@@ -2372,6 +2375,9 @@ async function loadWB() {
 const tabTrail = [];
 function armBack() { try { if (!(history.state && history.state.kb)) history.pushState({ kb: 1 }, ''); } catch (e) {} }
 function stepBack() {
+  if (window.KS && KS.edgeOpen()) { KS.closeEdge(); return; }
+  if (!$('dlg').hidden) { $('dlg').hidden = true; $('dlgbox').innerHTML = ''; return; }
+  if (window.KS && KS.isOpen()) { KS.close(); return; }
   if (!$('dlg').hidden) { $('dlg').hidden = true; $('dlgbox').innerHTML = ''; return; }
   if ($('calcp') && !$('calcp').hidden) { $('calcp').hidden = true; return; }
   if ($('aipanel') && !$('aipanel').hidden) { const x = $('aipanel').querySelector('[aria-label="Close"],#aiclose,.aix'); if (x) x.click(); else $('aipanel').hidden = true; return; }
