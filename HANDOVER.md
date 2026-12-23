@@ -348,3 +348,7 @@ Workbook: v8 (Things to figure out), v9 (gas and Sokoni fixes), v10 (Ref column)
 
 ## Kibubu 28.7
 - Shopping payments are logged grouped again: one Expenses entry per (category, budget owner) with every item in the note (`Item × q @ p, ...`), plus the linked account row `Paid: <cat> · <items>`. Per-item purchase progress (shopbuys) is unchanged.
+
+## Kibubu 28.8
+- Entry sheet search (`#es-q`, `#es-sug`, `ES` in index.src.html): categories of every type, accounts (sets Paid from), transfers, and up to 4 matching past entries (fills type, category, details, account, keeps your amount).
+- Background blur: `.scrim` uses backdrop-filter; `html.sheeting` hides the piggy bubble and shopping edge tab and blurs the tab bar while the sheet is open.

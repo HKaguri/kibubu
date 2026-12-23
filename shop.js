@@ -318,8 +318,8 @@
     const words = normS(q).split(' ').filter(Boolean); if (!words.length) return [];
     const out = [], lists = saved().v.lists;
     LISTS.forEach(([k, name]) => (lists[k] || []).forEach(it => {
-      const n = normS(it.n), toks = n.split(' ');
-      if (!words.every(w => n.includes(w))) return;
+      const n = normS(it.n), nc = n.replace(/ /g, ''), toks = n.split(' ');
+      if (!words.every(w => n.includes(w) || nc.includes(w))) return;
       let score = 0; words.forEach(w => { score += n.startsWith(w) ? 3 : toks.some(t => t.startsWith(w)) ? 2 : 1; });
       out.push({ k, name, it, score: score + (k === cur ? 0.5 : 0) });
     }));

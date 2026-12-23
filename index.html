@@ -495,6 +495,30 @@ nav.tabs .fab svg{width:32px;height:32px;stroke-width:3}
 <style>
 .scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:30;opacity:0;transition:opacity .2s}
 .scrim.on{opacity:1}
+.scrim{background:color-mix(in srgb,var(--bg) 35%,rgba(0,0,0,.5));-webkit-backdrop-filter:blur(14px) saturate(.7);backdrop-filter:blur(14px) saturate(.7)}
+html.sheeting #svbub,html.sheeting #svpanel,html.sheeting #edgetab,html.sheeting #edgepanel{visibility:hidden}
+html.sheeting nav.tabs{filter:blur(6px);pointer-events:none}
+html.sheeting main,html.sheeting header.top{pointer-events:none}
+/* 28.8 search on the entry sheet */
+.esearch{position:relative;flex:none;display:flex;align-items:center;gap:8px;height:42px;padding:0 4px 0 12px;border-radius:14px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
+.esearch:focus-within{box-shadow:inset 0 0 0 2px var(--ink)}
+.esearch svg{width:17px;height:17px;flex:none;fill:none;stroke:var(--mute);stroke-width:2;stroke-linecap:round}
+.esearch input{flex:1;min-width:0;border:0;background:none;color:var(--ink);font:500 16px/1 var(--fb);outline:none;height:100%;padding:0}
+.esearch input::placeholder{color:var(--mute)}
+#es-x{width:34px;height:34px;border-radius:50%;color:var(--mute);font-size:14px;visibility:hidden}
+.esearch:has(input:not(:placeholder-shown)) #es-x{visibility:visible}
+.esug{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:5;max-height:min(52vh,420px);overflow-y:auto;border-radius:16px;background:var(--elev,var(--card));box-shadow:0 18px 44px rgba(0,0,0,.28),inset 0 0 0 1px var(--line);padding:6px}
+.esug .eh{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);padding:8px 10px 4px}
+.esug button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:9px 10px;border-radius:12px;color:var(--ink);min-height:48px}
+.esug button.sel,.esug button:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.esug .x{flex:1;min-width:0}.esug b{display:block;font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.esug small{display:block;color:var(--mute);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.esug mark{background:color-mix(in srgb,var(--red) 28%,transparent);color:inherit;border-radius:3px;padding:0 1px}
+.esug .tg{flex:none;font-size:11.5px;font-weight:700;padding:4px 9px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--line)}
+.esug .tg.Expenses{color:var(--neg,#c2362b)}.esug .tg.Income{color:var(--pos,#1a7f4b)}
+.esug .none{padding:12px 10px;color:var(--mute);font-size:14px}
+#acctbox.nudge{animation:enudge 1.4s ease}
+@keyframes enudge{0%,45%{background:color-mix(in srgb,var(--red) 16%,transparent);border-radius:14px}100%{background:transparent}}
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:31;background:var(--bg);border-radius:30px 30px 0 0;max-width:760px;margin:0 auto;max-height:94vh;overflow:auto;padding:10px 18px calc(18px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .28s cubic-bezier(.2,.9,.3,1.1)}
 .sheet.on{transform:none}
 .grab{width:44px;height:5px;border-radius:9px;background:var(--line);margin:0 auto 10px}
@@ -603,6 +627,7 @@ header.top #hidebal,header.top #aibtn{width:38px;height:38px;font-size:18px;flex
 </style>
 <div class="scrim" id="scrim" hidden></div>
 <section class="sheet" id="sheet" hidden aria-label="New entry" role="dialog">
+  <div class="esearch" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="es-q" type="text" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Search: fuel, salary, M-Pesa, KPLC…" aria-label="Search categories, accounts and past entries" aria-controls="es-sug"><button id="es-x" aria-label="Clear search">✕</button><div class="esug" id="es-sug" role="listbox" hidden></div></div>
   <div class="shtop"><div class="seg" id="ttype" role="group" aria-label="Entry type">
     <button data-t="Expenses" aria-pressed="true">Expense</button>
     <button data-t="Income" aria-pressed="false">Income</button>
@@ -1022,9 +1047,9 @@ const QUOTES = [
  {"k":"Modern","t":"Small daily improvements over time lead to stunning results.","e":"","s":"Robin Sharma"}
 ]
 ;
-const APP_VERSION = 28.7;
+const APP_VERSION = 28.8;
 const APP_RELEASED = '22 December 2026';
-const WHATS_NEW = ['Shopping payments are grouped: one tracker entry per budget line and person, listing every item, e.g. Soko Shopping 70: Ginger × 1 @ 40, Skuma Wiki × 1 @ 30', 'Double entry still works: the account side says Paid: Soko Shopping · Ginger × 1 @ 40, Skuma Wiki × 1 @ 30', 'Search bar at the top of Shopping with suggestions as you type'];
+const WHATS_NEW = ['Search on the + screen: type fuel, salary, KPLC or an account and pick from the suggestions. It sets Expense, Income, Savings or Transfer for you, then you choose the paying account', 'Used before: pick a past entry to reuse its category, details and account', 'The screen behind a new entry is now blurred so the entry stands out', 'Shopping payments are grouped per budget line, with every item named'];
 const PEOPLE = { henry: { name: 'Henry', i: 'H', cls: '' }, essie: { name: 'Essie', i: 'E', cls: 'e' } };
 const DEFAULT_PIN = '2027';
 const $ = id => document.getElementById(id);
@@ -1630,20 +1655,85 @@ function openSheet(t) {
     const lk = linkOf(t.id);
     S.editId = t.id; S.draft = { type: t.type, amt: String(Math.abs(t.amt)), cat: t.cat, d: t.d, note: t.note || '', story: t.story || '', sign: t.amt < 0 ? -1 : 1, acct: lk ? lk.cat : '' };
   } else if (!S.editId) { if (!S.draft.amt) S.draft.d = S.draft.d || todayStr(); if (S.draft.acct === undefined) S.draft.acct = lastAcct(S.draft.type); }
-  $('scrim').hidden = false; $('sheet').hidden = false;
+  $('scrim').hidden = false; $('sheet').hidden = false; document.documentElement.classList.add('sheeting');
   requestAnimationFrame(() => { $('scrim').classList.add('on'); $('sheet').classList.add('on'); });
   drawSheet(); snap();
 }
 function closeSheet() {
   try { dict && dict.active() && dict.stop(); } catch (e) {}
   $('storybox').hidden = true;
-  $('scrim').classList.remove('on'); $('sheet').classList.remove('on');
+  $('scrim').classList.remove('on'); $('sheet').classList.remove('on'); document.documentElement.classList.remove('sheeting'); try { $('es-q').value = ''; $('es-sug').hidden = true; } catch (e) {}
   setTimeout(() => { $('scrim').hidden = true; $('sheet').hidden = true; }, 260);
   if (S.editId) { S.editId = null; S.draft = { type: 'Expenses', amt: '', cat: '', d: todayStr(), note: '', story: '', sign: 1 }; }
   snap();
 }
 $('addbtn').onclick = () => { if (S.editId) { S.editId = null; S.draft = { type: 'Expenses', amt: '', cat: '', d: todayStr(), note: '', story: '', sign: 1 }; } openSheet(); };
 $('scrim').onclick = closeSheet; $('cancel').onclick = closeSheet;
+/* ---------- 28.8: search on the entry sheet (categories of every type, accounts, past entries) ---------- */
+const ES = (() => {
+  const nrm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  const TL = { Expenses: 'Expense', Income: 'Income', Savings: 'Savings', Transfer: 'Transfer' };
+  const score = (hay, words) => { const n = nrm(hay), nc = n.replace(/ /g, ''), toks = n.split(' '); if (!words.every(w => n.includes(w) || nc.includes(w))) return 0; return words.reduce((a, w) => a + (n.startsWith(w) ? 3 : toks.some(t => t.startsWith(w)) ? 2 : 1), 0); };
+  const hl = (txt, q) => { let h = esc(txt); nrm(q).split(' ').filter(Boolean).sort((a, b) => b.length - a.length).forEach(w => { h = h.replace(new RegExp('(' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')(?![^<]*>)', 'ig'), '<mark>$1</mark>'); }); return h; };
+  let res = [], sel = -1;
+  function find(q) {
+    const words = nrm(q).split(' ').filter(Boolean); if (!words.length) return [];
+    const out = [];
+    const accSet = new Set(ACCTS());
+    ['Expenses', 'Income', 'Savings'].forEach(T => (APP.cats[T] || []).forEach(c => { const sc = score(c, words); if (sc) out.push({ g: T === 'Savings' && accSet.has(c) ? 'Savings & transfers' : 'Categories', type: T, cat: c, sc: sc + (T === S.draft.type ? .5 : 0) + Math.min(1, (recentCats(T)[c] || 0) / 5) }); }));
+    const acc = ACCTS();
+    acc.forEach(a => { const sc = score(a, words); if (sc) { out.push({ g: 'Accounts', acct: a, sc }); out.push({ g: 'Savings & transfers', type: 'Transfer', cat: a, sc: sc - .2 }); } });
+    const seen = new Set(), past = [];
+    allTx().filter(t => !isLinked(t) && !t.wb).sort((a, b) => (b.at || 0) - (a.at || 0)).forEach(t => {
+      const sc = score((t.note || '') + ' ' + (t.story || '') + ' ' + t.cat, words); if (!sc) return;
+      const lk = linkOf(t.id), key = t.type + '|' + t.cat + '|' + nrm(t.note) + '|' + (lk ? lk.cat : '');
+      if (seen.has(key) || past.length >= 4) return; seen.add(key);
+      past.push({ g: 'Used before', type: t.type, cat: t.cat, note: t.note || '', acct: lk ? lk.cat : '', amt: Math.abs(t.amt), sign: t.amt < 0 ? -1 : 1, d: t.d, sc });
+    });
+    const by = g => out.filter(x => x.g === g).sort((a, b) => b.sc - a.sc || String(a.cat || a.acct).localeCompare(String(b.cat || b.acct)));
+    return by('Categories').slice(0, 6).concat(past, by('Accounts').slice(0, 3), by('Savings & transfers').slice(0, 4));
+  }
+  function draw() {
+    const q = $('es-q').value, box = $('es-sug');
+    if (!q.trim()) { box.hidden = true; res = []; return; }
+    res = find(q); let h = '', last = '';
+    res.forEach((r, i) => {
+      if (r.g !== last) { h += '<div class="eh">' + r.g + '</div>'; last = r.g; }
+      const tg = r.g === 'Accounts' ? '<span class="tg">Account</span>' : '<span class="tg ' + r.type + '">' + TL[r.type] + '</span>';
+      const sub = r.g === 'Categories' ? 'Then choose the amount and ' + (r.type === 'Income' ? 'the account it came into' : r.type === 'Expenses' ? 'the account it was paid from' : 'the account') : r.g === 'Accounts' ? 'Use as the ' + (S.draft.type === 'Income' ? 'receiving' : 'paying') + ' account for this ' + TL[S.draft.type].toLowerCase() : r.type === 'Transfer' ? 'Move money into ' + r.cat + ' from another account' : r.g === 'Savings & transfers' ? 'Put money in or take it out of ' + r.cat : esc(r.cat) + (r.acct ? ' · ' + (r.type === 'Income' ? 'into ' : 'from ') + esc(r.acct) : '') + ' · last KES ' + fmt(r.amt);
+      const title = r.g === 'Used before' ? hl(r.note || r.cat, q) : r.g === 'Accounts' ? hl(r.acct, q) : r.type === 'Transfer' ? 'Transfer to ' + hl(r.cat, q) : r.g === 'Savings & transfers' ? 'Savings: ' + hl(r.cat, q) : hl(r.cat, q);
+      h += '<button data-es="' + i + '" class="' + (i === sel ? 'sel' : '') + '" role="option"><span class="x"><b>' + title + '</b><small>' + sub + '</small></span>' + tg + '</button>';
+    });
+    if (!res.length) h = '<div class="none">Nothing matches “' + esc(q.trim()) + '”. Try another word, or pick from the chips below.</div>';
+    box.innerHTML = h; box.hidden = false;
+    box.querySelectorAll('[data-es]').forEach(b => b.onmousedown = e => { e.preventDefault(); pick(+b.dataset.es); });
+  }
+  function pick(i) {
+    const r = res[i]; if (!r) return; const D = S.draft;
+    $('es-q').value = ''; $('es-sug').hidden = true; sel = -1; $('es-q').blur();
+    if (r.g === 'Accounts') { D.acct = r.acct; if ((D.type === 'Savings' || D.type === 'Transfer') && D.cat === r.acct) D.cat = ''; }
+    else {
+      if (D.type !== r.type) { D.type = r.type; D.sign = 1; if (!S.editId) D.acct = lastAcct(r.type === 'Transfer' ? 'Savings' : r.type); }
+      D.cat = r.cat;
+      if (r.g === 'Used before') { if (r.note && !D.note) D.note = r.note; if (r.acct) D.acct = r.acct; D.sign = r.sign; }
+      if ((D.type === 'Savings' || D.type === 'Transfer') && D.acct === D.cat) D.acct = '';
+    }
+    drawSheet(); snap();
+    const ch = $('cats').querySelector('.chip[aria-pressed="true"]'); if (ch) ch.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const ab = $('acctbox'); ab.classList.remove('nudge'); void ab.offsetWidth; ab.classList.add('nudge');
+    toast(r.g === 'Accounts' ? 'Account: ' + r.acct : (TL[D.type] + ': ' + D.cat + (D.acct ? ' · ' + (D.type === 'Income' ? 'into ' : 'from ') + D.acct : '') + (+D.amt > 0 ? '' : '. Now type the amount')));
+  }
+  $('es-q').addEventListener('input', () => { sel = -1; draw(); });
+  $('es-q').addEventListener('focus', draw);
+  $('es-q').addEventListener('blur', () => setTimeout(() => { $('es-sug').hidden = true; }, 150));
+  $('es-q').addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = res.length; if (n) { sel = e.key === 'ArrowDown' ? (sel + 1) % n : (sel <= 0 ? n - 1 : sel - 1); draw(); } }
+    else if (e.key === 'Enter') { e.preventDefault(); if (res.length) pick(sel < 0 ? 0 : sel); }
+    else if (e.key === 'Escape') { e.stopPropagation(); $('es-q').value = ''; draw(); $('es-q').blur(); }
+  });
+  $('es-x').onclick = () => { $('es-q').value = ''; draw(); $('es-q').focus(); };
+  return { find, draw };
+})();
 $('ttype').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (S.draft.type !== b.dataset.t) { S.draft.type = b.dataset.t; S.draft.cat = ''; S.draft.sign = 1; if (!S.editId || b.dataset.t === 'Transfer') S.draft.acct = lastAcct(b.dataset.t === 'Transfer' ? 'Savings' : b.dataset.t); } drawSheet(); snap(); });
 $('flow').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; S.draft.sign = +b.dataset.s; drawSheet(); snap(); });
 $('cats').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; S.draft.cat = b.dataset.c; if ((S.draft.type === 'Savings' || S.draft.type === 'Transfer') && S.draft.acct === S.draft.cat) S.draft.acct = ''; drawSheet(); snap(); });
