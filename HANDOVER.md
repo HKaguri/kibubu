@@ -345,3 +345,6 @@ Workbook: v8 (Things to figure out), v9 (gas and Sokoni fixes), v10 (Ref column)
 
 ## Kibubu 28.6
 - Search bar in the Shopping panel (`#sh-q`, suggestions `#sh-sug`) across all four lists. Shop mode: picking ticks the item for today. Budget items mode: picking opens the editor. Last suggestion adds the typed text as a new budgeted item (still goes through the Are you sure check).
+
+## Kibubu 28.7
+- Shopping payments are logged grouped again: one Expenses entry per (category, budget owner) with every item in the note (`Item × q @ p, ...`), plus the linked account row `Paid: <cat> · <items>`. Per-item purchase progress (shopbuys) is unchanged.

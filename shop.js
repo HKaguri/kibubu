@@ -392,7 +392,7 @@
           + '<b class="fam">' + (x.cart ? kes(x.got * x.p) : kes(x.cost)) + '</b></div>';
       });
     });
-    h += '<p class="fhint">Tap the circle as each item goes into your basket. Change Got if you bought fewer or more, and the price if it changed. Pay each list on its own (Sokoni at the market, Supermarket at the till) or Pay all at once. Each item becomes its own line in the tracker. Items you do not get stay ticked for next time.</p>';
+    h += '<p class="fhint">Tap the circle as each item goes into your basket. Change Got if you bought fewer or more, and the price if it changed. Pay each list on its own (Sokoni at the market, Supermarket at the till) or Pay all at once. Items on the same budget line are logged together as one entry. Items you do not get stay ticked for next time.</p>';
     $('sh-body').innerHTML = h;
     $('sh-bar').innerHTML = '<button class="sec" id="fd-back">Lists</button>' + (cart.length < pk.length ? '<button class="sec" id="fd-all">All in cart</button>' : '') + '<button class="pri" id="fd-fin"' + (cart.length ? '' : ' disabled') + '>Pay all · ' + kes(inCart) + '</button>';
     const body = $('sh-body');
@@ -418,22 +418,22 @@
     const pk = picks(onlyCart).filter(x => !listKey || x.k === listKey), G = groupsOf(pk), me = S().who, acc = K.ACCTS(), def = acc.find(a => a === 'M-Pesa ' + pname(me)) || acc.find(a => /m-?pesa/i.test(a)) || '';
     if (!pk.length) return;
     const ln = listKey ? LISTS.find(x => x[0] === listKey)[1] : 'today\'s shopping', tot = pk.reduce((a, x) => a + x.cost, 0);
-    K.dialog('<h3>Pay for ' + esc(ln) + ' · ' + kes(tot) + '</h3><p>' + pk.length + (pk.length === 1 ? ' line' : ' lines') + ' in the tracker, one per item, logged by you:</p><div class="fx-mql">' + pk.map(x => '<div class="fx-al"><div class="x"><b>' + esc(x.it.n) + ' · ' + kes(x.cost) + '</b><small>' + x.q + ' × ' + kes(x.p) + ' · ' + esc(x.cat) + ' · ' + (x.w === me ? 'your budget' : 'for ' + esc(pname(x.w)) + '\'s budget') + '</small></div></div>').join('') + '</div>'
+    K.dialog('<h3>Pay for ' + esc(ln) + ' · ' + kes(tot) + '</h3><p>' + pk.length + (pk.length === 1 ? ' item' : ' items') + ' in ' + G.length + (G.length === 1 ? ' tracker entry' : ' tracker entries') + ' (one per budget line and person), logged by you:</p><div class="fx-mql">' + G.map(g => '<div class="fx-al"><div class="x"><b>' + esc(g.cat) + ' · ' + kes(g.amt) + '</b><small>' + (g.w === me ? 'Your budget' : 'For ' + esc(pname(g.w)) + '\'s budget') + ': ' + g.items.map(x => esc(x.it.n) + ' × ' + x.q + ' @ ' + kes(x.p)).join(', ') + '</small></div></div>').join('') + '</div>'
       + '<label style="font-weight:600;font-size:14px">Paid from<select id="lg-a" class="dlg-in" style="font-size:16px"><option value="">No account</option>' + acc.map(a => '<option' + (a === def ? ' selected' : '') + '>' + esc(a) + '</option>').join('') + '</select></label>'
       + '<label style="font-weight:600;font-size:14px">Date<input id="lg-d" type="date" class="dlg-in" value="' + K.todayStr() + '"></label>'
       + '<p style="font-size:13px;color:var(--mute)">Uses the quantities and prices you entered. You can still change an entry later in History.</p><div class="btns"><button class="btn red" id="lg-y">Pay and log ' + kes(tot) + '</button><button class="btn ghost" id="lg-n">Cancel</button></div>', c => {
       $('lg-n').onclick = c;
       $('lg-y').onclick = async () => {
         const acct = $('lg-a').value, d = $('lg-d').value || K.todayStr();
-        for (const x of pk) {
-          const note = x.it.n + ' × ' + x.q + ' @ ' + Math.round(x.p * 100) / 100 + (x.w !== me ? ' (for ' + pname(x.w) + '\'s budget)' : '');
-          await K.addEntry({ type: 'Expenses', cat: x.cat, amt: String(Math.round(x.cost * 100) / 100), d, acct, note });
+        for (const g of G) {   // 28.7: one entry per budget line and person, listing every item
+          const note = g.items.map(x => x.it.n + ' × ' + x.q + ' @ ' + Math.round(x.p * 100) / 100).join(', ') + (g.w !== me ? ' (for ' + pname(g.w) + '\'s budget)' : '');
+          await K.addEntry({ type: 'Expenses', cat: g.cat, amt: String(Math.round(g.amt * 100) / 100), d, acct, note });
         }
         await recordBuys(pk, d);
         c(); if (onlyCart) pk.forEach(x => setPick(x.k, x.it.id, null)); else clearPicks();
         if (onlyCart && !picks(true).length) { if (!picks().length) { LS.set('kibubu-shopcarry', null); field = false; } }
         try { K.sfx && K.sfx(K.sfxFor ? K.sfxFor('Expenses') : 'expense'); } catch (e) {}
-        K.toast('Paid ' + kes(tot) + ' for ' + ln + ' · ' + pk.length + (pk.length === 1 ? ' line' : ' lines') + ' in the tracker'); if (field && !picks().length) field = false; draw();
+        K.toast('Paid ' + kes(tot) + ' for ' + ln + ' · ' + G.length + (G.length === 1 ? ' entry' : ' entries') + ' in the tracker'); if (field && !picks().length) field = false; draw();
       };
     });
   }
