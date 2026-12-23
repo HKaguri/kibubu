@@ -367,3 +367,13 @@ Workbook: v8 (Things to figure out), v9 (gas and Sokoni fixes), v10 (Ref column)
 - Side-tab M-Pesa alert is now driven by JavaScript (class `lit` toggled every 333 ms, about 90 flashes a minute) so it works even when the phone turns off animations. Checked every 4 s.
 - 2.5 s vibration per new message id (`kibubu-mq-buzzed`); if Chrome blocks it (no recent tap), it fires on the next tap. M-Pesa push notifications ask for a 2.5 s vibration and stay until tapped.
 - `KS.testAlert()` and a Test the alert button in the empty M-Pesa dialog.
+
+## Kibubu 29.2
+- Share target (manifest `share_target`, GET `?text=`) handled in `KF.onUnlock`: parses the shared M-Pesa SMS and opens a filled entry, offline too. If the M-Pesa code is already logged it shows Already logged instead.
+- Blink/buzz now counts only parsed, not-yet-logged messages (`KF.mqIds`), so a forwarded copy of something already logged by sharing never alerts.
+- The share option appears in Android's Share menu for the installed app; a PWABuilder APK picks it up from the manifest when it is (re)built.
+
+## Kibubu 29.3
+- `KF.intake(text)`: one path for shared and pasted M-Pesa SMS. Order: already approved (code in an entry) → already parked (code in the queue) → previously deleted (code in setting `mqdel:<who>`, Approve or Delete) → Approve now / Park for later.
+- Parked items live on the phone in localStorage `kibubu-mq-local` (ids start with L) and join the forwarded queue (`mq()`), so they blink and buzz. `markMq` marks either kind.
+- Deleting from M-Pesa on hold records the code in `mqdel:<who>`; a forwarded copy of a deleted code is skipped quietly. Duplicate codes in the queue collapse to one.

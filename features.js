@@ -112,8 +112,7 @@
       $('sx-go').onclick = () => {
         const p = parseMpesa($('sx-t').value);
         if (!p) { $('sx-e').textContent = 'That doesn\'t look like an M-Pesa message. It should mention Ksh and an amount.'; return; }
-        if (p.code && tx().some(t => (t.note || '').includes(p.code))) { $('sx-e').textContent = 'Already logged: an entry with M-Pesa code ' + p.code + ' exists.'; return; }
-        close(); applySms(p);
+        close(); intake($('sx-t').value);
       };
     });
   }
@@ -540,7 +539,7 @@
     if (D && D.receipt) await rcPut(id, D.receipt); else if (D && D.receiptRemoved) await rcDel(id);
     if (D && D.smsParty && D.cat) { const L = LS.get('kibubu-smscat', {}); L[D.smsParty] = { type: D.type === 'Income' ? 'Income' : 'Expenses', cat: D.cat, acct: D.acct || '' }; LS.set('kibubu-smscat', L); }
     if (D && D.cat && D.note && !D.smsParty && (D.type === 'Expenses' || D.type === 'Income')) { const k = noteKey(D.note); if (k) { const N = LS.get('kibubu-notecat', {}); N[D.type + '|' + k] = { cat: D.cat, acct: D.acct || '' }; LS.set('kibubu-notecat', N); } }
-    if (D && D.smsId && window.KibubuGo) { KibubuGo.Cloud.smsMark(D.smsId, 'logged'); if (KibubuGo.Cloud.smsQueue().length) setTimeout(() => smsReview(), 900); }
+    if (D && D.smsId) { markMq(D.smsId, 'logged'); if (mqParsed().length) setTimeout(() => smsReview(), 900); }
     if (D && D.smsFee > 0 && !S().editId) {
       const feeCat = catsOf('Expenses').find(c => /transaction charges/i.test(c)) || catsOf('Expenses').find(c => /charge|fee/i.test(c)) || 'Transaction Charges';
       await K.addEntry({ type: 'Expenses', cat: feeCat, amt: String(D.smsFee), d: D.d, acct: D.acct || mpesaAcct(), note: 'M-Pesa fee' + (D.note ? ' · ' + D.note : '') });
@@ -558,13 +557,50 @@
   });
 
   /* ---------- automatic M-Pesa: messages forwarded by MacroDroid wait here for a quick check ---------- */
-  const mq = () => (window.KibubuGo ? KibubuGo.Cloud.smsQueue() : []);
+  const MQL = 'kibubu-mq-local';
+  const mqLocal = () => LS.get(MQL, []);
+  const mq = () => mqLocal().concat(window.KibubuGo ? KibubuGo.Cloud.smsQueue() : []);
+  function markMq(id, status) {
+    if (String(id).startsWith('L')) { LS.set(MQL, mqLocal().filter(x => x.id !== id)); try { window.KS && KS.edgeBadge(); } catch (e) {} }
+    else if (window.KibubuGo) KibubuGo.Cloud.smsMark(id, status);
+  }
+  /* 29.3: remember what was deleted (per person, synced), so a later copy is caught */
+  const delKey = () => 'mqdel:' + S().who;
+  const delMap = () => ((S().set || {})[delKey()] || {}).v || {};
+  function rememberDeleted(list) {
+    const m = Object.assign({}, delMap()); let n = 0;
+    list.forEach(x => { if (x.p && x.p.code) { m[x.p.code] = { at: Date.now(), line: mqLine(x.p) }; n++; } });
+    if (!n) return; const keys = Object.keys(m).sort((a, b) => m[b].at - m[a].at).slice(0, 300), out = {}; keys.forEach(k => out[k] = m[k]);
+    K.setSetting(delKey(), out);
+  }
+  function parkLocal(text, p) {
+    LS.set(MQL, mqLocal().concat([{ id: 'L' + Date.now().toString(36), text, at: Date.now(), local: true }]));
+    render(); try { window.KS && KS.edgeBadge(); } catch (e) {}
+    K.toast('Parked: ' + mqLine(p) + '. It waits in M-Pesa on hold.');
+  }
+  const whenTxt = ms => new Date(ms).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  /* one front door for an M-Pesa SMS you share or paste */
+  function intake(text) {
+    const p = parseMpesa(text); if (!p) return smsDialog(text);
+    const code = p.code, line = esc(mqLine(p)) + (code ? '<br><small style="color:var(--mute)">M-Pesa ' + esc(code) + ' · ' + esc(p.d) + '</small>' : '');
+    const done = code && tx().find(t => (t.note || '').includes(code));
+    if (done) return K.dialog('<h3>Already approved</h3><p>' + line + '</p><p>This transaction is already in Kibubu: ' + esc(done.cat) + ', KES ' + fmt(Math.abs(done.amt)) + ', ' + esc(done.d) + ', logged by ' + esc((K.PEOPLE[done.by] || {}).name || '') + '. Nothing was added.</p><div class="btns"><button class="btn ghost" id="in-ok">OK</button></div>', c => { $('in-ok').onclick = c; });
+    const parked = code && mqParsed().find(x => x.p.code === code);
+    if (parked) return K.dialog('<h3>Already parked</h3><p>' + line + '</p><p>This transaction is already waiting in M-Pesa on hold' + (parked.m.at ? ' since ' + esc(whenTxt(parked.m.at)) : '') + '. Nothing was added.</p><div class="btns"><button class="btn red" id="in-rv">Review now</button><button class="btn ghost" id="in-ok">OK</button></div>', c => { $('in-ok').onclick = c; $('in-rv').onclick = () => { c(); smsReview(); }; });
+    const del = code && delMap()[code];
+    if (del) return K.dialog('<h3>Previously deleted</h3><p>' + line + '</p><p>You deleted this transaction from M-Pesa on hold on ' + esc(whenTxt(del.at)) + '. Approve it now, or keep it deleted?</p><div class="btns"><button class="btn red" id="in-ap">Approve</button><button class="btn ghost" id="in-dl">Delete</button></div>', c => { $('in-ap').onclick = () => { c(); const m = Object.assign({}, delMap()); delete m[code]; K.setSetting(delKey(), m); applySms(p); }; $('in-dl').onclick = () => { c(); K.toast('Kept deleted. Nothing was added.'); }; });
+    K.dialog('<h3>M-Pesa message</h3><p>' + line + '</p><p>Approve it now, or park it to review later? Parked messages wait in M-Pesa on hold, and the side tab blinks until you deal with them.</p><div class="btns"><button class="btn red" id="in-ap">Approve now</button><button class="btn ghost" id="in-pk">Park for later</button><button class="btn ghost" id="in-x">Cancel</button></div>', c => { $('in-x').onclick = c; $('in-ap').onclick = () => { c(); applySms(p); }; $('in-pk').onclick = () => { c(); parkLocal(text, p); }; });
+  }
   function mqParsed() {
     const out = [];
+    const seen = new Set(), dm = delMap();
     mq().forEach(m => {
       const p = parseMpesa(m.text);
-      if (!p) { KibubuGo.Cloud.smsMark(m.id, 'skipped'); return; }
-      if (p.code && tx().some(t => (t.note || '').includes(p.code))) { KibubuGo.Cloud.smsMark(m.id, 'duplicate'); return; }
+      if (!p) { markMq(m.id, 'skipped'); return; }
+      if (p.code && tx().some(t => (t.note || '').includes(p.code))) { markMq(m.id, 'duplicate'); return; }
+      if (p.code && seen.has(p.code)) { markMq(m.id, 'duplicate'); return; }
+      if (p.code && !m.local && dm[p.code]) { markMq(m.id, 'skipped'); return; }   // a forwarded copy of something you already deleted
+      if (p.code) seen.add(p.code);
       out.push({ m, p });
     });
     return out;
@@ -577,11 +613,11 @@
   function smsReview() {
     const L = mqParsed();
     if (!L.length) { K.dialog('<h3>M-Pesa on hold</h3><p>No M-Pesa messages waiting. When your phone forwards an M-Pesa SMS, it waits here until you approve or delete it. Nothing is logged without you.</p><div class="btns"><button class="btn red" id="mq-set">Set up forwarding</button><button class="btn ghost" id="mq-t">Test the alert</button><button class="btn ghost" id="mq-c">Close</button></div>', c => { $('mq-c').onclick = c; $('mq-t').onclick = () => { c(); window.KS && KS.testAlert && KS.testAlert(); K.toast('Test: the side tab blinks and the phone buzzes for 2.5 seconds'); }; $('mq-set').onclick = () => { c(); K.go('me'); setTimeout(() => K.openSet('mpesa'), 80); }; }); render(); return; }
-    K.dialog('<h3>M-Pesa on hold</h3><p>' + L.length + (L.length === 1 ? ' message is' : ' messages are') + ' waiting. Nothing is logged until you approve. Approve opens it ready-filled so you can check the category and account, then save. Delete removes it from the queue.</p><div class="fx-mql">' + L.map((x, i) => '<div class="fx-al"><div class="x"><b>' + esc(mqLine(x.p)) + '</b><small>' + esc(x.p.d) + (x.p.fee ? ' · fee KES ' + fmt(x.p.fee) : '') + '</small></div><div class="go"><button data-ml="' + i + '">Approve</button><button data-ms="' + i + '" class="g">Delete</button></div></div>').join('') + '</div><div class="btns"><button class="btn ghost" id="mq-x">Later</button>' + (L.length > 1 ? '<button class="btn ghost" id="mq-all">Delete all</button>' : '') + '</div>', close => {
+    K.dialog('<h3>M-Pesa on hold</h3><p>' + L.length + (L.length === 1 ? ' message is' : ' messages are') + ' waiting. Nothing is logged until you approve. Approve opens it ready-filled so you can check the category and account, then save. Delete removes it from the queue.</p><div class="fx-mql">' + L.map((x, i) => '<div class="fx-al"><div class="x"><b>' + esc(mqLine(x.p)) + '</b><small>' + esc(x.p.d) + (x.p.fee ? ' · fee KES ' + fmt(x.p.fee) : '') + (x.m.local ? ' · parked by you' : '') + '</small></div><div class="go"><button data-ml="' + i + '">Approve</button><button data-ms="' + i + '" class="g">Delete</button></div></div>').join('') + '</div><div class="btns"><button class="btn ghost" id="mq-x">Later</button>' + (L.length > 1 ? '<button class="btn ghost" id="mq-all">Delete all</button>' : '') + '</div>', close => {
       $('mq-x').onclick = close;
-      if ($('mq-all')) $('mq-all').onclick = () => { close(); K.dialog('<h3>Delete all ' + L.length + '?</h3><p>They will not be logged. The SMS stays on your phone.</p><div class="btns"><button class="btn red" id="mq-ay">Yes, delete all</button><button class="btn ghost" id="mq-an">No</button></div>', c2 => { $('mq-an').onclick = () => { c2(); smsReview(); }; $('mq-ay').onclick = () => { L.forEach(x => KibubuGo.Cloud.smsMark(x.m.id, 'skipped')); c2(); render(); K.toast('Deleted ' + L.length + ' messages'); }; }); };
+      if ($('mq-all')) $('mq-all').onclick = () => { close(); K.dialog('<h3>Delete all ' + L.length + '?</h3><p>They will not be logged. The SMS stays on your phone.</p><div class="btns"><button class="btn red" id="mq-ay">Yes, delete all</button><button class="btn ghost" id="mq-an">No</button></div>', c2 => { $('mq-an').onclick = () => { c2(); smsReview(); }; $('mq-ay').onclick = () => { rememberDeleted(L); L.forEach(x => markMq(x.m.id, 'skipped')); c2(); render(); K.toast('Deleted ' + L.length + ' messages'); }; }); };
       document.querySelectorAll('[data-ml]').forEach(b => b.onclick = () => { const x = L[+b.dataset.ml]; close(); applySms(x.p, x.m.id); });
-      document.querySelectorAll('[data-ms]').forEach(b => b.onclick = () => { const x = L[+b.dataset.ms]; KibubuGo.Cloud.smsMark(x.m.id, 'skipped'); close(); render(); K.toast('Deleted: ' + mqLine(x.p)); if (mqParsed().length) setTimeout(smsReview, 250); });
+      document.querySelectorAll('[data-ms]').forEach(b => b.onclick = () => { const x = L[+b.dataset.ms]; rememberDeleted([x]); markMq(x.m.id, 'skipped'); close(); render(); K.toast('Deleted: ' + mqLine(x.p)); if (mqParsed().length) setTimeout(smsReview, 250); });
     });
   }
   document.addEventListener('click', e => { if (e.target.closest('[data-mq="go"]')) smsReview(); });
@@ -592,7 +628,7 @@
   function onUnlock() {
     const q = new URLSearchParams(location.search); let used = false;
     const shared = q.get('text') || q.get('title');
-    if (shared) { used = true; const p = parseMpesa(shared); if (p) applySms(p); else smsDialog(shared); }
+    if (shared) { used = true; intake(shared); }
     const add = q.get('add');
     if (add && ['Expenses', 'Income', 'Savings', 'Transfer'].includes(add)) { used = true; K.openNew({ type: add }); }
     if (q.get('sms') !== null) { used = true; K.openNew({}); setTimeout(() => smsDialog(''), 250); }
@@ -604,6 +640,6 @@
     render();
   }
 
-  window.KF = { mqCount: () => { try { return mqParsed().length; } catch (e) { return 0; } }, histPeriod: () => { const ym = S().month, d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 1); return HF.per === 'month' ? d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : HF.per === 'year' ? 'All of ' + ym.slice(0, 4) : HF.per === 'all' ? 'All time' : (HF.from || '…') + ' to ' + (HF.to || '…'); }, smsReview, sheetOpened() { sheetFor = null; drawSheetExtras(); }, render, histMatch, afterSave, onUnlock, parseMpesa, reconcile, reportText, _test: { occurrences, dueRecurring, chState, goalState, HF } };
+  window.KF = { intake, mqIds: () => { try { return mqParsed().map(x => x.m.id); } catch (e) { return []; } }, mqCount: () => { try { return mqParsed().length; } catch (e) { return 0; } }, histPeriod: () => { const ym = S().month, d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 1); return HF.per === 'month' ? d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : HF.per === 'year' ? 'All of ' + ym.slice(0, 4) : HF.per === 'all' ? 'All time' : (HF.from || '…') + ' to ' + (HF.to || '…'); }, smsReview, sheetOpened() { sheetFor = null; drawSheetExtras(); }, render, histMatch, afterSave, onUnlock, parseMpesa, reconcile, reportText, _test: { occurrences, dueRecurring, chState, goalState, HF } };
   if (S().who) render();
 })();
