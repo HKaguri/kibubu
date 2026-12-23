@@ -315,3 +315,9 @@ Google Apps Script's free limits are far above what two people logging spending 
 ## Kibubu 28.9
 - Side tab now has Shopping, Calculator and M-Pesa. M-Pesa opens the on-hold queue (`KF.smsReview`) with Approve / Delete per message and Delete all (confirmed). Badge count from `KF.mqCount`; the side tab shows a red dot when messages wait.
 - A web app cannot read SMS itself (Android does not allow it); messages still arrive through an SMS forwarder (MacroDroid or similar) posting to `?op=sms&t=TOKEN`.
+
+## Kibubu 28.9b (Code.gs only)
+- `?op=sms&t=TOKEN` now also accepts JSON bodies (`text`, `message`, `body` or `msg` field) so free forwarders like SMS to URL Forwarder work with their default template. Plain-text posts (MacroDroid) still work.
+
+## Kibubu 29.0
+- Side tab (`#edgetab.dot`) blinks red with the waiting count while M-Pesa messages are on hold; one short vibration when the count goes up. Stops when the queue is empty.

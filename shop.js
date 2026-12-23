@@ -49,7 +49,13 @@
   #edgescrim[hidden]{display:none}
   #edgepanel{position:fixed;right:10px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:58;width:108px;padding:12px 8px;border-radius:24px;background:color-mix(in srgb,var(--card) 92%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 16px 40px rgba(0,0,0,.35),inset 0 0 0 1px var(--line);display:grid;gap:10px;transform-origin:right bottom;animation:edgein .22s cubic-bezier(.2,.8,.2,1)}
   #edgepanel[hidden]{display:none}
-  #edgetab.dot::after{content:'';position:absolute;top:-4px;left:-4px;width:12px;height:12px;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px var(--bg)}
+  #edgetab.dot{width:22px;animation:edgeblink 1s ease-in-out infinite}
+  #edgetab.dot::before{background:#fff;opacity:1}
+  #edgetab.dot::after{content:attr(data-n);position:absolute;top:-10px;left:-12px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#e0262b;color:#fff;font:800 11px/20px var(--fb);text-align:center;box-shadow:0 0 0 2px var(--bg)}
+  @keyframes edgeblink{0%,100%{background:#e0262b;box-shadow:-2px 0 0 0 rgba(224,38,43,.0),-4px 0 18px 2px rgba(224,38,43,.75)}50%{background:#7a0d10;box-shadow:-2px 0 0 0 rgba(224,38,43,0),-2px 0 6px 0 rgba(224,38,43,.25)}}
+  @media (prefers-reduced-motion:reduce){#edgetab.dot{animation-duration:2.4s}}
+  #edgepanel [data-e="mpesa"].alert .eic{box-shadow:inset 0 0 0 2px #e0262b;animation:edgeblink2 1s ease-in-out infinite}
+  @keyframes edgeblink2{50%{background:color-mix(in srgb,#e0262b 22%,var(--bg))}}
   @keyframes edgein{from{opacity:0;transform:translateX(30px) scale(.96)}to{opacity:1;transform:none}}
   #edgepanel button{display:grid;justify-items:center;gap:6px;padding:8px 4px;border-radius:16px;color:var(--ink);font-size:12px;font-weight:600;position:relative}
   #edgepanel button:active{background:var(--bg)}
@@ -180,10 +186,11 @@
   const serious = () => document.documentElement.hasAttribute('data-ui');
   function drawPanel() {
     const n = ticked().length, m = mqN();
-    panel.innerHTML = '<button role="menuitem" data-e="shop"><span class="eic">' + (serious() ? SVG.shop : '🛒') + '</span>Shopping' + (n ? '<i class="ebadge">' + n + '</i>' : '') + '</button><button role="menuitem" data-e="calc"><span class="eic">' + (serious() ? SVG.calc : '🧮') + '</span>Calculator</button><button role="menuitem" data-e="mpesa"><span class="eic">' + (serious() ? SVG.mpesa : '📩') + '</span>M-Pesa' + (m ? '<i class="ebadge">' + m + '</i>' : '') + '</button>';
+    panel.innerHTML = '<button role="menuitem" data-e="shop"><span class="eic">' + (serious() ? SVG.shop : '🛒') + '</span>Shopping' + (n ? '<i class="ebadge">' + n + '</i>' : '') + '</button><button role="menuitem" data-e="calc"><span class="eic">' + (serious() ? SVG.calc : '🧮') + '</span>Calculator</button><button role="menuitem" data-e="mpesa"' + (m ? ' class="alert"' : '') + '><span class="eic">' + (serious() ? SVG.mpesa : '📩') + '</span>M-Pesa' + (m ? '<i class="ebadge">' + m + '</i>' : '') + '</button>';
   }
   const mqN = () => { try { return window.KF && KF.mqCount ? KF.mqCount() : 0; } catch (e) { return 0; } };
-  function edgeBadge() { const m = mqN(); tabBtn.classList.toggle('dot', m > 0); tabBtn.setAttribute('aria-label', 'Open shortcuts: shopping, calculator and M-Pesa' + (m ? ' (' + m + ' M-Pesa waiting)' : '')); if (!panel.hidden) drawPanel(); }
+  let lastM = 0;
+  function edgeBadge() { const m = mqN(); tabBtn.classList.toggle('dot', m > 0); tabBtn.dataset.n = m > 9 ? '9+' : String(m); if (m > lastM) { try { navigator.vibrate && navigator.vibrate([120, 80, 120]); } catch (e) {} } lastM = m; tabBtn.setAttribute('aria-label', 'Open shortcuts: shopping, calculator and M-Pesa' + (m ? ' (' + m + ' M-Pesa waiting)' : '')); if (!panel.hidden) drawPanel(); }
   const openEdge = () => { drawPanel(); panel.hidden = false; scrim.hidden = false; };
   const closeEdge = () => { panel.hidden = true; scrim.hidden = true; };
   tabBtn.onclick = openEdge; scrim.onclick = closeEdge;
