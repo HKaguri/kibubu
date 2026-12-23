@@ -485,9 +485,9 @@
   /* =====================================================================
      10. HISTORY FILTERS
      ===================================================================== */
-  const HF = { acct: '', per: 'all', from: '', to: '', min: '', max: '' };
+  const HF = { acct: '', per: 'month', from: '', to: '', min: '', max: '' };
   function hfHtml() {
-    return '<div class="fx-hf"><div class="r"><select id="hf-a" aria-label="Account">' + opt('', HF.acct, 'Any account') + K.ACCTS().map(a => opt(a, HF.acct)).join('') + '</select><select id="hf-p" aria-label="Period">' + [['all', 'Any time'], ['month', 'This month'], ['last', 'Last month'], ['year', 'This year'], ['custom', 'Pick dates…']].map(([k, v]) => opt(k, HF.per, v)).join('') + '</select></div>' +
+    return '<div class="fx-hf"><div class="r"><select id="hf-a" aria-label="Account">' + opt('', HF.acct, 'Any account') + K.ACCTS().map(a => opt(a, HF.acct)).join('') + '</select><select id="hf-p" aria-label="Period">' + [['month', 'Month at the top'], ['year', 'That whole year'], ['all', 'All time'], ['custom', 'Pick dates…']].map(([k, v]) => opt(k, HF.per, v)).join('') + '</select></div>' +
       (HF.per === 'custom' ? '<div class="r"><input id="hf-f" type="date" value="' + HF.from + '" aria-label="From"><input id="hf-t" type="date" value="' + HF.to + '" aria-label="To"></div>' : '') +
       '<div class="r"><input id="hf-min" type="number" inputmode="decimal" placeholder="Min KES" value="' + HF.min + '"><input id="hf-max" type="number" inputmode="decimal" placeholder="Max KES" value="' + HF.max + '"></div></div>';
   }
@@ -499,9 +499,8 @@
   let hfDrawn = '';
   function histMatch(t) {
     if (HF.acct && t.cat !== HF.acct && ((K.linkOf(t.id) || {}).cat !== HF.acct)) return false;
-    const ym = ymOf(today());
+    const ym = S().month;
     if (HF.per === 'month' && ymOf(t.d) !== ym) return false;
-    if (HF.per === 'last' && ymOf(t.d) !== prevYm(ym)) return false;
     if (HF.per === 'year' && t.d.slice(0, 4) !== ym.slice(0, 4)) return false;
     if (HF.per === 'custom' && ((HF.from && t.d < HF.from) || (HF.to && t.d > HF.to))) return false;
     const a = Math.abs(t.amt);
@@ -604,6 +603,6 @@
     render();
   }
 
-  window.KF = { smsReview, sheetOpened() { sheetFor = null; drawSheetExtras(); }, render, histMatch, afterSave, onUnlock, parseMpesa, reconcile, reportText, _test: { occurrences, dueRecurring, chState, goalState, HF } };
+  window.KF = { histPeriod: () => { const ym = S().month, d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 1); return HF.per === 'month' ? d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : HF.per === 'year' ? 'All of ' + ym.slice(0, 4) : HF.per === 'all' ? 'All time' : (HF.from || '…') + ' to ' + (HF.to || '…'); }, smsReview, sheetOpened() { sheetFor = null; drawSheetExtras(); }, render, histMatch, afterSave, onUnlock, parseMpesa, reconcile, reportText, _test: { occurrences, dueRecurring, chState, goalState, HF } };
   if (S().who) render();
 })();

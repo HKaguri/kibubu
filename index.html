@@ -322,6 +322,7 @@ h2.sec button{font:600 14px var(--fb);color:var(--red);min-height:44px}
 </style>
 <section class="view" id="v-history" hidden>
   <h1 id="histh1" style="font-size:46px;margin:4px 0 12px">Every shilling</h1>
+    <p class="hsum" id="hsum"></p>
   <input id="hsearch" type="search" placeholder="Search notes or categories" aria-label="Search entries">
   <div class="chips" id="htype" role="group" aria-label="Filter by type">
     <button class="chip" data-t="All" aria-pressed="true">All</button>
@@ -951,6 +952,8 @@ header.top #hidebal,header.top #aibtn{width:38px;height:38px;font-size:18px;flex
 .hrow{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
 .hrow i{font-style:normal;width:20px;flex:none;text-align:center}.hrow b{font-weight:600}.hrow span{flex:1;min-width:0}.hrow small{display:block;color:var(--mute);font-size:12px;margin-top:1px}
 .fx-mql{display:grid;gap:4px;margin:8px 0 12px;max-height:50vh;overflow:auto}
+.hsum{margin:-4px 0 12px;color:var(--mute);font-size:14px;line-height:1.5}.hsum b{color:var(--ink)}.hsum small{font-size:12px}
+.wbav{background:var(--card)!important;color:var(--mute)!important;font-weight:700!important;box-shadow:inset 0 0 0 1px var(--line)}
 /* ---------- picker ---------- */
 .tabem{display:none}
 .uis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0 16px}
@@ -1018,9 +1021,9 @@ const QUOTES = [
  {"k":"Modern","t":"Small daily improvements over time lead to stunning results.","e":"","s":"Robin Sharma"}
 ]
 ;
-const APP_VERSION = 26;
+const APP_VERSION = 27;
 const APP_RELEASED = '22 December 2026';
-const WHATS_NEW = ['Calculators: a handy everyday calculator, plus Compound growth, Retirement, Simple interest, Loan and Savings goal planners. Compare up to 3 scenarios on one chart. Find it in Plan tools › Calculator', 'Use my Kibubu numbers fills a plan with what you have actually saved', 'Log this amount sends a calculator answer straight into a new entry'];
+const WHATS_NEW = ['The back button and back swipe now step back inside Kibubu: they close what is open, then return to your previous tab. On Home, Kibubu asks before logging you out', 'History shows every entry for the month chosen at the top, including the older ones from the workbook before Kibubu (marked W). Use the filter to see the whole year or all time'];
 const PEOPLE = { henry: { name: 'Henry', i: 'H', cls: '' }, essie: { name: 'Essie', i: 'E', cls: 'e' } };
 const DEFAULT_PIN = '2027';
 const $ = id => document.getElementById(id);
@@ -1272,7 +1275,8 @@ async function resetPin(w) {
 }
 
 /* ---------- navigation ---------- */
-function go(tab) {
+function go(tab, fromBack) {
+  if (!fromBack && S.tab && S.tab !== tab) { tabTrail.push(S.tab); if (tabTrail.length > 30) tabTrail.shift(); }
   try { if ($('v-me').classList.contains('setopen')) closeSet(); } catch (e) {}
   if (tab === 'budget' && S.tab !== 'budget') S.budKey = null;
   S.tab = tab;
@@ -1311,6 +1315,7 @@ function streak() {
 
 /* ---------- render ---------- */
 function txRow(t) {
+  if (t.wb) { const c2 = t.type === 'Income' ? 'in' : t.type === 'Savings' ? 'sv' : ''; return '<button class="tx wbrow" data-id="' + t.id + '"><span class="av wbav" aria-label="Workbook">W</span><span class="t"><b>' + esc(t.cat) + '</b><span>' + esc([t.type === 'Savings' ? (t.amt < 0 ? 'Took out of savings' : 'Saved') : null, t.note, 'From the workbook'].filter(Boolean).join(' · ')) + '</span></span><span class="a ' + c2 + '">' + (t.type === 'Income' ? '+' : t.type === 'Savings' ? (t.amt < 0 ? '−' : '') : '−') + fmt(t.amt) + '</span></button>'; }
   const cls = t.type === 'Income' ? 'in' : t.type === 'Savings' ? 'sv' : '';
   const sign = t.type === 'Income' ? '+' : t.type === 'Savings' ? (t.amt < 0 ? '−' : '') : '−';
   const lk = linkOf(t.id), acc = lk ? (t.type === 'Expenses' ? 'from ' : t.type === 'Income' ? 'into ' : t.amt < 0 ? 'into ' : 'from ') + lk.cat : null;
@@ -1322,6 +1327,7 @@ function render() {
   drawPhotos(); applySkin(); try { drawBubble(); } catch (e) {}
   setTimeout(() => { try { window.KF && S.who && KF.render(); } catch (e) { console.error(e); } }, 0);
   if (!S.who) return;
+  armBack();
   const me = PEOPLE[S.who];
   $('meav').className = 'av sm ' + me.cls; $('meav').innerHTML = avInner(S.who);
   const h = new Date().getHours();
@@ -1393,13 +1399,16 @@ function render() {
   }
   if (S.tab === 'history') {
     const q = S.q.trim().toLowerCase();
-    const L = M.filter(t => !(isLinked(t) && mainOf(t))).filter(t => (S.hType === 'All' || t.type === S.hType) && (!S.hWho || t.by === S.hWho) && (!q || (t.cat + ' ' + (t.note || '') + ' ' + (t.story || '') + ' ' + Math.abs(t.amt) + ' ' + ((linkOf(t.id) || {}).cat || '')).toLowerCase().includes(q)) && (!window.KF || KF.histMatch(t)))
+    if (!WB) loadWB();
+    const L = allTx().concat(WB || []).filter(t => t.d && !(isLinked(t) && mainOf(t))).filter(t => (S.hType === 'All' || t.type === S.hType) && (!S.hWho || t.by === S.hWho) && (!q || (t.cat + ' ' + (t.note || '') + ' ' + (t.story || '') + ' ' + Math.abs(t.amt) + ' ' + ((linkOf(t.id) || {}).cat || '')).toLowerCase().includes(q)) && (!window.KF || KF.histMatch(t)))
       .sort((a, b) => b.d.localeCompare(a.d) || b.at - a.at);
     const groups = {}; L.forEach(t => (groups[t.d] = groups[t.d] || []).push(t));
     $('hist').innerHTML = L.length ? Object.keys(groups).map(d => {
       const dd = new Date(d + 'T12:00:00'), out = sum(groups[d].filter(t => t.type === 'Expenses'), t => t.amt);
       return '<div class="day"><span>' + dd.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }) + '</span><span>' + (out ? '−' + fmt(out) : '') + '</span></div><div class="list">' + groups[d].map(txRow).join('') + '</div>';
-    }).join('') : '<div class="empty">No Kibubu entries match.' + (baseCount(S.month) ? ' This month\'s older entries live in workbook v7.' : '') + '</div>';
+    }).join('') : '<div class="empty">' + (WB ? 'No entries match.' : 'Loading…') + '</div>';
+    const inc = sum(L.filter(t => t.type === 'Income'), t => t.amt), out = sum(L.filter(t => t.type === 'Expenses'), t => t.amt), per = window.KF ? KF.histPeriod() : '';
+    $('hsum').innerHTML = esc(per) + ' · ' + L.length + (L.length === 1 ? ' entry' : ' entries') + (out ? ' · spent <b>' + fmt(out) + '</b>' : '') + (inc ? ' · received <b>' + fmt(inc) + '</b>' : '') + (L.some(t => t.wb) ? '<br><small>Includes entries from the workbook, before Kibubu (marked W).</small>' : '');
     document.querySelectorAll('#htype .chip').forEach(c => c.setAttribute('aria-pressed', String(c.dataset.t ? c.dataset.t === S.hType : c.dataset.w === S.hWho)));
   }
   if (S.tab === 'savings') renderSavings();
@@ -1572,7 +1581,7 @@ function editBudget(cat) {
 }
 $('htype').addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; if (c.dataset.t) S.hType = c.dataset.t; else S.hWho = S.hWho === c.dataset.w ? null : c.dataset.w; render(); });
 $('hsearch').addEventListener('input', e => { S.q = e.target.value; render(); });
-document.addEventListener('click', e => { const r = e.target.closest('.tx'); if (r) openSheet(allTx().find(t => t.id === r.dataset.id)); });
+document.addEventListener('click', e => { const r = e.target.closest('.tx'); if (!r) return; if (r.classList.contains('wbrow')) return toast('From the workbook, before Kibubu. Change it in Excel.'); const t = allTx().find(x => x.id === r.dataset.id); if (t) openSheet(t); });
 
 /* ---------- add / edit sheet ---------- */
 const kpKeys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0', '⌫'];
@@ -1820,7 +1829,7 @@ $('devkit').onclick = () => {
   });
 };
 async function buildDevKit() {
-  const APPFILES = ['index.html', 'sync.js', 'features.js', 'assistant.js', 'xlsxfill.js', 'calc.js', 'sw.js', 'config.js', 'manifest.webmanifest', 'Code.gs', 'README.md', 'HANDOVER.md', 'meals.json', 'workbook.json', 'jszip.min.js', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'badge-96.png', 'notif-reminder.jpg', 'notif-entry.jpg', 'notif-morning.jpg', 'notif-evening.jpg'];
+  const APPFILES = ['index.html', 'sync.js', 'features.js', 'assistant.js', 'xlsxfill.js', 'calc.js', 'hist.json', 'sw.js', 'config.js', 'manifest.webmanifest', 'Code.gs', 'README.md', 'HANDOVER.md', 'meals.json', 'workbook.json', 'jszip.min.js', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'badge-96.png', 'notif-reminder.jpg', 'notif-entry.jpg', 'notif-morning.jpg', 'notif-evening.jpg'];
   const get = async f => { try { const r = await fetch(f + '?kit=' + Date.now(), { cache: 'no-store' }); if (r.ok) return r; } catch (e) {} try { return await caches.match(f, { ignoreSearch: true }) || null; } catch (e) { return null; } };
   const zip = new JSZip(), root = zip.folder('Kibubu ' + APP_VERSION + ' developer kit'), app = root.folder('app'), missing = [];
   let n = 0;
@@ -1860,7 +1869,7 @@ async function buildDevKit() {
 
 $('phonechg').onclick = () => dialog('<h3>Set up this phone again?</h3><p>Kibubu will ask whose phone this is. Entries stay safe.</p><div class="btns"><button class="btn red" id="pc-y">Yes</button><button class="btn ghost" id="pc-n">Cancel</button></div>', close => {
   $('pc-n').onclick = close;
-  $('pc-y').onclick = () => { try { localStorage.removeItem('kibubu-phone'); } catch (e) {} try { KibubuGo.Cloud.resetDevice(); } catch (e) {} close(); lockApp(); go('home'); startScreens(); };
+  $('pc-y').onclick = () => { try { localStorage.removeItem('kibubu-phone'); } catch (e) {} try { KibubuGo.Cloud.resetDevice(); } catch (e) {} close(); lockApp(); tabTrail.length = 0; go('home', true); startScreens(); };
 });
 
 /* ---------- sounds (made in the app, no files) ---------- */
@@ -2349,6 +2358,36 @@ $('tphones').addEventListener('click', async e => {
   });
 });
 
+
+/* ---------- workbook history rows (before Kibubu), shown read-only in History ---------- */
+let WB = null, wbLoading = false;
+async function loadWB() {
+  if (WB || wbLoading) return; wbLoading = true;
+  try { const a = await (await fetch('hist.json')).json(); WB = a.map((x, i) => ({ id: 'wb' + i, d: x[0], type: x[1], cat: x[2], amt: +x[3], note: x[4] || '', by: '', at: 0, wb: true })); }
+  catch (e) { WB = []; }
+  wbLoading = false; if (S.tab === 'history') render();
+}
+
+/* ---------- Android back button / back swipe: step back inside Kibubu instead of closing ---------- */
+const tabTrail = [];
+function armBack() { try { if (!(history.state && history.state.kb)) history.pushState({ kb: 1 }, ''); } catch (e) {} }
+function stepBack() {
+  if (!$('dlg').hidden) { $('dlg').hidden = true; $('dlgbox').innerHTML = ''; return; }
+  if ($('calcp') && !$('calcp').hidden) { $('calcp').hidden = true; return; }
+  if ($('aipanel') && !$('aipanel').hidden) { const x = $('aipanel').querySelector('[aria-label="Close"],#aiclose,.aix'); if (x) x.click(); else $('aipanel').hidden = true; return; }
+  if (!$('sheet').hidden) { closeSheet(); return; }
+  if (!$('svpanel').hidden) { $('svpanel').hidden = true; try { drawBubble(); } catch (e) {} return; }
+  if ($('v-me').classList.contains('setopen')) { closeSet(); return; }
+  while (tabTrail.length && tabTrail[tabTrail.length - 1] === S.tab) tabTrail.pop();
+  if (tabTrail.length) { go(tabTrail.pop(), true); return; }
+  if (S.tab !== 'home') { go('home', true); return; }
+  $('logout').click();
+}
+addEventListener('popstate', () => {
+  if (!S.who || !$('lock').hidden || !$('verify').hidden) return;      // on the lock screen the next back closes Kibubu as normal
+  stepBack(); armBack();
+});
+
 /* ---------- hide balances ---------- */
 const hideKey = () => 'kibubu-hide-' + (S.who || '');
 function hideBal() { try { return localStorage.getItem(hideKey()) === '1'; } catch (e) { return false; } }
@@ -2360,7 +2399,7 @@ $('hidebal').onclick = toggleHide;
 
 /* ---------- log out ---------- */
 $('logout').onclick = () => {
-  dialog('<h3>Log out?</h3><p>Kibubu goes back to the lock screen. Your entries stay safe and keep syncing.</p><div class="btns"><button class="btn red" id="lo-y">Log out</button><button class="btn ghost" id="lo-n">Cancel</button></div>', close => {
+  dialog('<h3>Are you sure you want to log out?</h3><p>Kibubu goes back to the lock screen. Your entries stay safe and keep syncing.</p><div class="btns"><button class="btn red" id="lo-y">Log out</button><button class="btn ghost" id="lo-n">Cancel</button></div>', close => {
     $('lo-n').onclick = close;
     $('lo-y').onclick = () => { close(); S.prevTab = null; S.prevSheet = false; lockApp(); go('home'); lockMsg(phoneOwner() ? 'Logged out. Hi ' + PEOPLE[phoneOwner()].name + ', enter your PIN.' : 'Logged out. Choose your name, then enter your PIN.'); };
   });

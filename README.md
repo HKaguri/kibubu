@@ -14,6 +14,18 @@ Kibubu works with no internet. Entries are saved on the phone. When the phone is
 
 
 
+
+## New in Kibubu 27
+- **Back button and back swipe:**
+  - They close whatever is open (a dialog, the entry screen, a settings panel, the calculator), then return to your previous tab.
+  - On Home, Kibubu asks "Are you sure you want to log out?".
+  - On the lock screen, back closes the app as usual.
+- **History by month:**
+  - History shows every entry for the month chosen at the top, with totals.
+  - Older entries from the workbook, before Kibubu, are included read-only and marked **W**.
+  - The filter can switch to the whole year or all time.
+  - The workbook rows come from `hist.json`. Rebuild it from Budget Tracking rows 9–1680 if those rows ever change.
+
 ## New in Kibubu 26: calculators
 Go to Plan tools › **Calculator**. It has two parts:
 - **Calculator:** an everyday calculator that handles percentages (e.g. 1,500 × 12% or 200 − 25%). **Log this amount** puts the answer into a new entry.

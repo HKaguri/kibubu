@@ -104,6 +104,7 @@ Phone (PWA / APK) ──POST JSON──► Google Apps Script web app (Code.gs) 
 | assistant.js | The ✨ assistant: command parser, built-in questions, forecasts, Gemini calls. |
 | xlsxfill.js | Fills the workbook template: Tracking rows, cached Balance and Effective Date, table and range growth, Budget Planning changes. |
 | workbook.json | The v10 workbook template as base64 or XML parts. |
+| hist.json | The workbook's Budget Tracking rows before Kibubu (rows 9–1680) as [date, type, category, amount, details]. Shown read-only in History. |
 | meals.json | Meal plan for January 2027, taken from the workbook's Meal Plan tab. |
 | config.js | Built-in settings: `syncUrl` (Apps Script /exec URL) and `familyCode` (empty means each phone asks once). |
 | sw.js | Service worker: offline cache, update banner, background sync and periodic sync. |
@@ -293,6 +294,7 @@ The file name is "CONSOLIDATED FAMILY BUDGET WORKBOOK". It started from a Budget
 18: assistant (built-in plus Gemini).
 19: Settings grid, hide balances, screens that never scroll, built-in sync config, restore after a data clear.
 20: developer kit download (Henry only, PIN locked).
+27: back navigation (history.pushState trap and `stepBack()`, with `tabTrail`) and History from allTx plus the workbook rows in hist.json (`loadWB`, rows `t.wb`, read-only), filtered to the header month by default (HF.per 'month').
 26: calc.js (window.KC).
    - Basic calculator: a parser with no eval; `a ± b%` works as on a phone.
    - Models: grow, simple, retire (growing annuity in real terms, with binary search for the saving needed), loan (reducing or flat, with true yearly cost), goal.
