@@ -333,3 +333,9 @@ The file name is "CONSOLIDATED FAMILY BUDGET WORKBOOK". It started from a Budget
    - The entry screen is a bottom sheet with a fixed keypad row height.
 
 Workbook: v8 (Things to figure out), v9 (gas and Sokoni fixes), v10 (Ref column), v11 live (Power Query).
+
+## Kibubu 28.4
+- Shopping is split into **Shop** (tick, buy, pay) and **Budget items** (the budgeted list, marked BUDGETED in red).
+- Every budget change is confirmed on its own: change name / quantity / price, move owner, add, remove. New items must name whose budget (Henry or Essie). The other person is notified through the existing `shop` setting (notifyShop_).
+- Field mode: each list has its own Pay button (Pay Sokoni, Pay Supermarket...) plus Pay all. Every item paid becomes its own tracker line (note: `Item × qty @ price`).
+- No change to Code.gs.

@@ -1022,9 +1022,9 @@ const QUOTES = [
  {"k":"Modern","t":"Small daily improvements over time lead to stunning results.","e":"","s":"Robin Sharma"}
 ]
 ;
-const APP_VERSION = 28.3;
+const APP_VERSION = 28.4;
 const APP_RELEASED = '22 December 2026';
-const WHATS_NEW = ['Shopping now: tick today\'s items, tap Start shopping, then tap each item as it goes into your basket. Cash left and each budget line go down as you buy', 'Bought fewer or more than planned? Change Got, and the price if it changed. What you did not get stays ticked for next time', 'Finish logs only what is in your basket'];
+const WHATS_NEW = ['Shopping has two clear parts: Shop (tick, buy and pay) and Budget items (what is budgeted, marked in red)', 'Every change to a budgeted item asks first: Are you sure you want to change the name, the quantity, the price, or add it to the budget? New items show whose budget they go on, and the other person is notified', 'Pay each list on its own: Sokoni, Supermarket, Essie\'s items or Medication. Every item bought becomes its own line in the tracker'];
 const PEOPLE = { henry: { name: 'Henry', i: 'H', cls: '' }, essie: { name: 'Essie', i: 'E', cls: 'e' } };
 const DEFAULT_PIN = '2027';
 const $ = id => document.getElementById(id);
@@ -1554,7 +1554,7 @@ function countUp(root) {
 }
 $('budlist').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset.bopen) { e.preventDefault(); e.target.click(); } });
 function editBudget(cat) {
-  if (cat && window.KS && KS.covers(S.month, cat)) { dialog('<h3>' + esc(cat) + '</h3><p>This budget comes from the shopping lists, so it follows the items in them. Either of you can change the lists.</p><div class="btns"><button class="btn red" id="bl-o">Open shopping lists</button><button class="btn ghost" id="bl-x">Close</button></div>', c => { $('bl-x').onclick = c; $('bl-o').onclick = () => { c(); KS.open(cat === 'Soko Shopping' ? 'soko' : cat === 'Medication' ? 'meds' : 'super'); }; }); return; }
+  if (cat && window.KS && KS.covers(S.month, cat)) { dialog('<h3>' + esc(cat) + '</h3><p>This budget is made of the budgeted shopping items. Change it under Shopping › Budget items; each change asks you first and notifies the other person.</p><div class="btns"><button class="btn red" id="bl-o">Open budget items</button><button class="btn ghost" id="bl-x">Close</button></div>', c => { $('bl-x').onclick = c; $('bl-o').onclick = () => { c(); KS.open(cat === 'Soko Shopping' ? 'soko' : cat === 'Medication' ? 'meds' : 'super', false, 'plan'); }; }); return; }
   if (!S.owner) return;
   const T = S.budType, ym = S.month, y = ym.slice(0, 4), mo = +ym.slice(5);
   const wbPlan = ((APP.plan[ym] || {})[T] || {}), cur = cat ? (planOf(ym, T)[cat] || 0) : '';

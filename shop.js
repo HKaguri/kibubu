@@ -118,6 +118,30 @@
   .fld:not(.on) .fam{color:var(--mute);font-weight:600}
   .fhint{font-size:12.5px;color:var(--mute);line-height:1.45;margin:14px 0}
   .shbar button:disabled{opacity:.45}
+  .shmode{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:2px 0 12px}
+  .shmode button{display:grid;text-align:left;padding:10px 14px;border-radius:16px;background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+  .shmode button b{font-size:15px}.shmode button small{font-size:12px;color:var(--mute)}
+  .shmode button[aria-pressed=true]{background:var(--ink);color:var(--bg);box-shadow:none}.shmode button[aria-pressed=true] small{color:var(--bg);opacity:.75}
+  .planbanner{border-radius:18px;padding:14px;margin-bottom:12px;background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--red) 10%,var(--card)) 0 14px,color-mix(in srgb,var(--red) 5%,var(--card)) 14px 28px);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--red) 45%,transparent);font-size:13.5px;line-height:1.45}
+  .planbanner > b{display:inline-block;font-size:11px;letter-spacing:.14em;background:var(--red);color:var(--on-acc,#111);padding:3px 8px;border-radius:6px;margin-bottom:6px}
+  .planbanner > span{display:block;color:var(--ink)}.planbanner small{display:block;color:var(--mute);margin-top:6px;font-size:12px}
+  .planfig{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;color:var(--mute);font-size:13px}.planfig b{color:var(--ink)}
+  #shopp.plan .shtabs button[aria-pressed=true]{background:var(--red);color:var(--on-acc,#111)}
+  #shopp.plan .shtabs button[aria-pressed=true] small{color:inherit;opacity:.8}
+  .pli{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:12px 12px 12px 6px;margin:6px 0;border-radius:14px;background:var(--card);color:var(--ink);border-left:4px solid var(--red);box-shadow:inset 0 0 0 1px var(--line)}
+  .pli.on{box-shadow:inset 0 0 0 2px var(--red)}
+  .pli .bdg{flex:none;font-size:9px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--red);writing-mode:vertical-rl;transform:rotate(180deg)}
+  .pli .x{flex:1;min-width:0}.pli .x b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pli .x small{color:var(--mute);font-size:12.5px}
+  .pli .am{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .wtag{display:inline;width:auto;font-style:normal;font-weight:700;padding:1px 7px;border-radius:6px;color:var(--ink)}.wtag.henry{background:color-mix(in srgb,#3b82f6 20%,transparent)}.wtag.essie{background:color-mix(in srgb,#e85d9a 22%,transparent)}
+  .shed.new{box-shadow:inset 0 0 0 2px var(--red)}
+  .edh{grid-column:1/-1;margin:0;font-weight:700}
+  .whosel{grid-column:1/-1;display:grid;gap:6px;font-size:13px;font-weight:600}
+  .seg2{display:grid;grid-template-columns:1fr 1fr;gap:6px}.seg2 button{min-height:44px;border-radius:12px;font-weight:700;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+  .seg2 button[aria-pressed=true]{background:var(--ink);color:var(--bg);box-shadow:none}
+  .shed .row .pri2{background:var(--red);color:var(--on-acc,#111);box-shadow:none}
+  .shit .nm{cursor:pointer}
+  .fgrp{align-items:center}.fpay{min-height:34px;padding:0 12px;border-radius:999px;background:var(--red);color:var(--on-acc,#111);font:700 12.5px/1 var(--fb);letter-spacing:0;text-transform:none}
   .shchg{max-height:40vh;overflow:auto;margin:8px 0 12px;padding-left:18px;font-size:14px;line-height:1.5}
   `;
   document.head.appendChild(css);
@@ -175,73 +199,94 @@
     pk.forEach(x => (mine[x.it.id] = mine[x.it.id] || []).push({ q: x.q, p: x.p, d, t: Date.now() }));
     await K.setSetting(key, mine);
   }
-  const dirty = () => draft && JSON.stringify(draft) !== JSON.stringify(saved().v.lists);
-  let field = false;
-  function open(k, inField) { if (k) cur = k; draft = clone(saved().v.lists); editing = null; field = !!inField && picks().length > 0; P.hidden = false; draw(); }
+  const dirty = () => false;   // 28.4: budget edits are confirmed and saved one at a time, so nothing is ever left unsaved
+  let field = false, mode = 'shop', adding = null;   // mode: 'shop' (live shopping) or 'plan' (budgeted items)
+  function open(k, inField, m) { if (k) cur = k; if (m) mode = m; draft = clone(saved().v.lists); editing = null; adding = null; field = !!inField && picks().length > 0; P.hidden = false; draw(); }
   function close() {
     if (field) { field = false; draw(); return; }
-    if (dirty()) { K.dialog('<h3>Leave without saving?</h3><p>Your changes to the shopping lists are not saved yet.</p><div class="btns"><button class="btn red" id="sl-s">Save changes</button><button class="btn ghost" id="sl-d">Discard</button></div>', c => { $('sl-s').onclick = () => { c(); confirmSave(); }; $('sl-d').onclick = () => { c(); draft = null; P.hidden = true; }; }); return; }
+    if (editing || adding) { editing = null; adding = null; draw(); return; }
     draft = null; P.hidden = true;
   }
   $('sh-x').onclick = close;
-  $('sh-tabs').addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (b) { cur = b.dataset.l; editing = null; draw(); } });
+  $('sh-tabs').addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (b) { cur = b.dataset.l; editing = null; adding = null; draw(); } });
+  const monthWordOf = () => new Date(ymNow() + '-01T12:00:00').toLocaleDateString('en-GB', { month: 'long' });
   function draw() {
-    P.classList.toggle('field', field); P.querySelector('header b').textContent = field ? 'Shopping now' : 'Shopping';
+    P.classList.toggle('field', field); P.classList.toggle('plan', mode === 'plan' && !field);
+    P.querySelector('header b').textContent = field ? 'Shopping now' : mode === 'plan' ? 'Budget items' : 'Shopping';
     if (field) return drawField();
-    const L = LISTS.find(x => x[0] === cur), items = draft[cur] || [], tk = new Set(ticked(cur)), s = saved(), B = buys(), monthWord = new Date(ymNow() + '-01T12:00:00').toLocaleDateString('en-GB', { month: 'long' });
-    $('sh-tabs').innerHTML = LISTS.map(l => '<button data-l="' + l[0] + '" aria-pressed="' + (l[0] === cur) + '"><b>' + esc(l[1]) + '</b><small>' + kes(listTotal(draft, l[0])) + (l[3] ? ' a month' : '') + '</small></button>').join('');
-    const T = totals(draft), old = totals(s.v.lists);
-    const chg = c => Math.round(T[c]) !== Math.round(old[c]) ? ' <small style="display:inline;color:var(--red)">(was ' + kes(old[c]) + ')</small>' : '';
-    const fromTxt = s.v.from ? new Date(s.v.from + '-01T12:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : '';
-    let h = '<div class="shsum">Monthly budget from these lists:<br>Supermarket Shopping <b>' + kes(T['Supermarket Shopping']) + '</b>' + chg('Supermarket Shopping') + '<br>Soko Shopping <b>' + kes(T['Soko Shopping']) + '</b>' + chg('Soko Shopping') + ' · Medication <b>' + kes(T.Medication) + '</b>' + chg('Medication')
-      + '<br>Bought so far in ' + monthWord + ': <b>' + kes(Object.keys(B).reduce((a, id) => a + boughtKes(B, id), 0)) + '</b> of <b>' + kes(T['Supermarket Shopping'] + T['Soko Shopping'] + T.Medication) + '</b> planned'
-      + '<br>Henry\'s budget <b>' + kes(byPerson(draft).henry) + '</b> · Essie\'s budget <b>' + kes(byPerson(draft).essie) + '</b>'
-      + '<small>Supermarket = Henry\'s list + Essie\'s personal items. Used for the budget from ' + esc(fromTxt) + ' onward.' + (s.by ? ' Last changed by ' + esc((K.PEOPLE[s.by] || {}).name || s.by) + ', ' + new Date(s.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + '.' : '') + ' Tick what you are buying today, from any list and for either of you. Buy a few at a time or in bulk: set today\'s quantity and the price you pay.</small></div>';
+    draft = clone(saved().v.lists);
+    const L = LISTS.find(x => x[0] === cur), items = draft[cur] || [], s = saved(), B = buys(), monthWord = monthWordOf(), T = totals(draft), bp = byPerson(draft);
+    $('sh-tabs').innerHTML = LISTS.map(l => { const nt = ticked(l[0]).length; return '<button data-l="' + l[0] + '" aria-pressed="' + (l[0] === cur) + '"><b>' + esc(l[1]) + '</b><small>' + (mode === 'plan' ? kes(listTotal(draft, l[0])) + (l[3] ? ' a month' : '') : nt ? nt + ' ticked' : kes(listTotal(draft, l[0]))) + '</small></button>'; }).join('');
+    let h = '<div class="shmode" role="tablist"><button role="tab" data-mode="shop" aria-pressed="' + (mode === 'shop') + '"><b>Shop</b><small>Tick, buy and pay</small></button><button role="tab" data-mode="plan" aria-pressed="' + (mode === 'plan') + '"><b>Budget items</b><small>What is budgeted</small></button></div>';
+    if (mode === 'plan') {
+      h += '<div class="planbanner"><b>BUDGET ITEMS</b><span>These items make up the monthly budget. Every change asks you first, and ' + esc(pname(S().who === 'henry' ? 'essie' : 'henry')) + ' gets a notification.</span>'
+        + '<div class="planfig"><span>Supermarket <b>' + kes(T['Supermarket Shopping']) + '</b></span><span>Soko <b>' + kes(T['Soko Shopping']) + '</b></span><span>Medication <b>' + kes(T.Medication) + '</b></span></div>'
+        + '<div class="planfig"><span><i class="wtag henry">Henry</i> <b>' + kes(bp.henry) + '</b></span><span><i class="wtag essie">Essie</i> <b>' + kes(bp.essie) + '</b></span></div>'
+        + (s.by ? '<small>Last change by ' + esc(pname(s.by)) + ', ' + new Date(s.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + (s.v.note ? ': ' + esc(s.v.note) : '') + '</small>' : '') + '</div>';
+    } else {
+      h += '<div class="shsum">Bought so far in ' + monthWord + ': <b>' + kes(Object.keys(B).reduce((a, id) => a + boughtKes(B, id), 0)) + '</b> of <b>' + kes(T['Supermarket Shopping'] + T['Soko Shopping'] + T.Medication) + '</b> budgeted<small>Tick what you are buying today, from any list and for either of you. Set today\'s quantity and the price you pay; buy a few at a time or in bulk. To change what is budgeted, open Budget items.</small></div>';
+    }
     const groups = cur === 'super' ? ['Essential', 'Non-essential'] : [null];
-    const base = (saved().v.lists[cur] || []).reduce((m, it) => (m[it.id] = JSON.stringify(it), m), {});
     groups.forEach(g => {
       const rows = items.filter(it => !g || (it.g || 'Essential') === g);
-      if (g) h += '<div class="shgrp"><span>' + g + '</span><span>' + kes(rows.reduce((a, it) => a + per(it, L[3]), 0)) + '</span></div>';
+      if (g) h += '<div class="shgrp"><span>' + g + '</span><span>' + (mode === 'plan' ? kes(rows.reduce((a, it) => a + per(it, L[3]), 0)) : '') + '</span></div>';
       rows.forEach(it => {
-        const m = L[3] ? Math.max(1, n0(it.m) || 1) : 1, bq = boughtQ(B, it.id), pq = n0(it.q), lp = lastPaid(it.id), pk = pickOf(cur, it, B);
+        const m = L[3] ? Math.max(1, n0(it.m) || 1) : 1, bq = boughtQ(B, it.id), pq = n0(it.q), w = ownerOf(it, cur);
+        if (mode === 'plan') {
+          h += '<button class="pli' + (editing === it.id ? ' on' : '') + '" data-ed="' + it.id + '"><span class="bdg">Budgeted</span><span class="x"><b>' + esc(it.n) + '</b><small>' + pq + ' × ' + kes(n0(it.p)) + (m > 1 ? ' · lasts ' + m + ' months' : '') + ' · <i class="wtag ' + w + '">' + esc(pname(w)) + '</i></small></span><span class="am">' + kes(per(it, L[3])) + '</span></button>';
+          if (editing === it.id) h += editorHtml(it, L, false);
+          return;
+        }
+        const lp = lastPaid(it.id), pk = pickOf(cur, it, B);
         const prog = bq ? '<span class="shprog"><i style="width:' + Math.min(100, pq ? bq / pq * 100 : 100) + '%"></i></span><span class="shpt">' + (bq >= pq && pq ? '✓ ' : '') + 'Bought ' + bq + ' of ' + pq + ' in ' + monthWord + (bq > pq ? ' (' + (bq - pq) + ' extra in stock)' : '') + ' · ' + kes(boughtKes(B, it.id)) + '</span>' : '';
         const lpTxt = lp !== null && lp !== n0(it.p) ? ' · last paid ' + kes(lp) : '';
-        h += '<div class="shit' + (bq >= pq && pq && !pk ? ' full' : '') + (base[it.id] !== JSON.stringify(it) ? ' chg' : '') + '"><input type="checkbox" data-tk="' + it.id + '"' + (tk.has(it.id) ? ' checked' : '') + ' aria-label="Bought ' + esc(it.n) + '"><button class="nm" data-ed="' + it.id + '"><b>' + esc(it.n || 'New item') + '</b><small>' + n0(it.q) + ' × ' + kes(n0(it.p)) + (m > 1 ? ' · lasts ' + m + ' months' : '') + ' · ' + esc(pname(ownerOf(it, cur))) + '\'s budget' + lpTxt + '</small>' + prog + '</button><span class="am">' + kes(n0(it.q) * n0(it.p)) + '</span></div>';
+        h += '<div class="shit' + (bq >= pq && pq && !pk ? ' full' : '') + '"><input type="checkbox" data-tk="' + it.id + '"' + (pk ? ' checked' : '') + ' aria-label="Buy ' + esc(it.n) + ' today"><span class="nm" data-tkl="' + it.id + '"><b>' + esc(it.n) + '</b><small>Budget ' + pq + ' × ' + kes(n0(it.p)) + (m > 1 ? ' every ' + m + ' months' : '') + ' · ' + esc(pname(w)) + lpTxt + '</small>' + prog + '</span></div>';
         if (pk) h += '<div class="shtoday" data-tid="' + it.id + '"><span>Today</span><button data-dq="-1" aria-label="One less">−</button><input data-tq inputmode="decimal" value="' + pk.q + '" aria-label="Quantity today"><button data-dq="1" aria-label="One more">+</button><span>at KES</span><input data-tp inputmode="decimal" value="' + pk.p + '" aria-label="Price each today"><b>' + kes(pk.q * pk.p) + '</b>' + (pk.q > Math.max(0, pk.left) && pq ? '<small>' + (pk.left > 0 ? 'Buying in bulk: ' + (pk.q - pk.left) + ' more than the ' + pk.left + ' left this month' : 'Extra stock: this month\'s ' + pq + ' are already bought') + '. The budget stays the same.</small>' : pk.left > 0 && pk.q < pk.left ? '<small>' + (pk.left - pk.q) + ' left to buy later this month.</small>' : '') + '</div>';
-        if (editing === it.id) h += '<div class="shed"><label class="w">Item<input data-f="n" value="' + esc(it.n || '') + '" placeholder="e.g. Sugar 1kg"></label><label>How many<input data-f="q" inputmode="decimal" value="' + n0(it.q) + '"></label><label>Price each (KES)<input data-f="p" inputmode="decimal" value="' + n0(it.p) + '"></label>'
-          + (L[3] ? '<label>Lasts (months)<input data-f="m" inputmode="decimal" value="' + m + '"></label>' : '') + (cur === 'super' ? '<label>Group<select data-f="g"><option' + ((it.g || 'Essential') === 'Essential' ? ' selected' : '') + '>Essential</option><option' + (it.g === 'Non-essential' ? ' selected' : '') + '>Non-essential</option></select></label>' : '')
-          + '<label' + (cur === 'super' || L[3] ? '' : ' class="w"') + '>Whose budget<select data-f="w"><option value="henry"' + (ownerOf(it, cur) === 'henry' ? ' selected' : '') + '>Henry</option><option value="essie"' + (ownerOf(it, cur) === 'essie' ? ' selected' : '') + '>Essie</option></select></label>'
-          + '<div class="row"><button class="del" data-del="' + it.id + '">Remove item</button><button data-done="1">Done</button></div></div>';
       });
     });
-    h += '<button class="shadd" id="sh-add">+ Add an item to ' + esc(L[1]) + '</button>';
+    if (mode === 'plan') h += adding ? editorHtml(adding, L, true) : '<button class="shadd" id="sh-add">+ Add a new budgeted item to ' + esc(L[1]) + '</button>';
     $('sh-body').innerHTML = h;
     const pk = picks(), pkSum = pk.reduce((a, x) => a + x.cost, 0);
-    $('sh-bar').innerHTML = dirty()
-      ? '<span><b>Unsaved changes.</b> They change the budget once saved.</span><button class="sec" id="sh-dis">Discard</button><button class="pri" id="sh-save">Save</button>'
+    $('sh-bar').innerHTML = mode === 'plan'
+      ? '<span>Changes here change the <b>monthly budget</b>. Tap an item to change it.</span><button class="sec" data-mode="shop" id="sh-toshop">Back to Shop</button>'
       : pk.length ? '<span>Today: <b>' + pk.length + (pk.length === 1 ? ' item' : ' items') + '</b> · <b>' + kes(pkSum) + '</b><br><button class="linkish" id="sh-clr" style="min-height:auto;padding:0;font-size:12.5px">Clear ticks</button></span><button class="sec" id="sh-pdf">PDF</button><button class="pri" id="sh-go">Start shopping</button>'
-      : '<span>Tick what you are buying today, from any list. Then download the list as a PDF or log the trip.</span>';
+      : '<span>Tick what you are buying today, from any list. Then download a PDF or start shopping.</span>';
     bind();
+  }
+  function editorHtml(it, L, isNew) {
+    const m = L[3] ? Math.max(1, n0(it.m) || 1) : 1, w = ownerOf(it, cur);
+    return '<div class="shed' + (isNew ? ' new' : '') + '">' + (isNew ? '<p class="edh">New budgeted item in ' + esc(L[1]) + '</p>' : '')
+      + '<div class="whosel"><span>Whose budget does it go on?</span><div class="seg2"><button data-who="henry" aria-pressed="' + (w === 'henry') + '">Henry</button><button data-who="essie" aria-pressed="' + (w === 'essie') + '">Essie</button></div></div>'
+      + '<label class="w">Item<input data-f="n" value="' + esc(it.n || '') + '" placeholder="e.g. Sugar 1kg"></label><label>How many a month<input data-f="q" inputmode="decimal" value="' + n0(it.q) + '"></label><label>Price each (KES)<input data-f="p" inputmode="decimal" value="' + (n0(it.p) || '') + '"></label>'
+      + (L[3] ? '<label>Lasts (months)<input data-f="m" inputmode="decimal" value="' + m + '"></label>' : '') + (cur === 'super' ? '<label>Group<select data-f="g"><option' + ((it.g || 'Essential') === 'Essential' ? ' selected' : '') + '>Essential</option><option' + (it.g === 'Non-essential' ? ' selected' : '') + '>Non-essential</option></select></label>' : '')
+      + '<div class="row">' + (isNew ? '<button data-cancel="1">Cancel</button><button class="pri2" data-commit="new">Add to budget</button>' : '<button class="del" data-del="' + it.id + '">Remove</button><button data-cancel="1">Cancel</button><button class="pri2" data-commit="edit">Save change</button>') + '</div></div>';
+  }
+  function readEditor(base) {
+    const box = $('sh-body').querySelector('.shed'), o = clone(base);
+    box.querySelectorAll('[data-f]').forEach(inp => { const f = inp.dataset.f; o[f] = f === 'n' || f === 'g' ? inp.value.trim() : n0(inp.value); });
+    const ws = box.querySelector('[data-who][aria-pressed="true"]'); if (ws) o.w = ws.dataset.who;
+    return o;
   }
   function bind() {
     const body = $('sh-body'), L = LISTS.find(x => x[0] === cur);
+    P.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { mode = b.dataset.mode; editing = null; adding = null; draw(); $('sh-body').scrollTop = 0; });
     body.querySelectorAll('[data-tk]').forEach(c => c.onchange = () => { setPick(cur, c.dataset.tk, c.checked ? {} : null); draw(); });
+    body.querySelectorAll('[data-tkl]').forEach(l => l.onclick = () => { const c = body.querySelector('[data-tk="' + l.dataset.tkl + '"]'); c.checked = !c.checked; c.onchange(); });
     body.querySelectorAll('.shtoday').forEach(box => {
       const id = box.dataset.tid, qI = box.querySelector('[data-tq]'), pI = box.querySelector('[data-tp]');
       box.querySelectorAll('[data-dq]').forEach(b => b.onclick = () => { setPick(cur, id, { q: Math.max(0.5, n0(qI.value) + +b.dataset.dq) }); draw(); });
       qI.onchange = () => { setPick(cur, id, { q: Math.max(0, n0(qI.value)) }); draw(); };
       pI.onchange = () => { setPick(cur, id, { p: Math.max(0, n0(pI.value)) }); draw(); };
     });
-    body.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => { editing = editing === b.dataset.ed ? null : b.dataset.ed; draw(); const f = body.querySelector('.shed input'); if (f && !draft[cur].find(x => x.id === editing).n) f.focus(); });
-    body.querySelectorAll('.shed [data-f]').forEach(inp => {
-      const upd = () => { const it = draft[cur].find(x => x.id === editing); if (!it) return; const f = inp.dataset.f; it[f] = f === 'n' || f === 'g' || f === 'w' ? inp.value : n0(inp.value); refreshLight(); };
-      inp.addEventListener('input', upd); inp.addEventListener('change', () => { upd(); draw(); });
+    body.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => { editing = editing === b.dataset.ed ? null : b.dataset.ed; adding = null; draw(); const e = $('sh-body').querySelector('.shed'); if (e) e.scrollIntoView({ block: 'nearest' }); });
+    body.querySelectorAll('[data-who]').forEach(b => b.onclick = () => { b.parentNode.querySelectorAll('[data-who]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
+    body.querySelectorAll('[data-cancel]').forEach(b => b.onclick = () => { editing = null; adding = null; draw(); });
+    body.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const it = draft[cur].find(x => x.id === b.dataset.del); confirmChange('remove', it, null); });
+    body.querySelectorAll('[data-commit]').forEach(b => b.onclick = () => {
+      if (b.dataset.commit === 'new') { const it = readEditor(adding); if (!it.n) return K.toast('Give the item a name'); if (!(it.q > 0) || !(it.p > 0)) return K.toast('Add how many and the price'); adding = it; confirmChange('add', null, it); }
+      else { const old = draft[cur].find(x => x.id === editing), it = readEditor(old); if (!it.n) return K.toast('The item needs a name'); confirmChange('edit', old, it); }
     });
-    body.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { draft[cur] = draft[cur].filter(x => x.id !== b.dataset.del); editing = null; draw(); });
-    body.querySelectorAll('[data-done]').forEach(b => b.onclick = () => { editing = null; draw(); });
-    $('sh-add').onclick = () => { const it = { id: uid(), n: '', q: 1, p: 0, w: DEF_OWNER[cur] }; if (L[3]) it.m = 1; if (cur === 'super') it.g = 'Essential'; draft[cur].push(it); editing = it.id; draw(); const f = $('sh-body').querySelector('.shed input'); if (f) { f.focus(); f.scrollIntoView({ block: 'center' }); } };
-    if ($('sh-dis')) $('sh-dis').onclick = () => { draft = clone(saved().v.lists); editing = null; draw(); };
-    if ($('sh-save')) $('sh-save').onclick = confirmSave;
+    if ($('sh-add')) $('sh-add').onclick = () => { adding = { id: uid(), n: '', q: 1, p: 0, w: DEF_OWNER[cur] }; if (L[3]) adding.m = 1; if (cur === 'super') adding.g = 'Essential'; editing = null; draw(); const f = $('sh-body').querySelector('.shed [data-f="n"]'); if (f) { f.focus(); f.scrollIntoView({ block: 'center' }); } };
     if ($('sh-clr')) $('sh-clr').onclick = () => { clearPicks(); draw(); };
     if ($('sh-pdf')) $('sh-pdf').onclick = pdfDialog;
     if ($('sh-go')) $('sh-go').onclick = () => { field = true; draw(); $('sh-body').scrollTop = 0; };
@@ -271,7 +316,8 @@
       + '</div>';
     LISTS.forEach(([k, name]) => {
       const rows = pk.filter(x => x.k === k); if (!rows.length) return;
-      h += '<div class="shgrp"><span>' + esc(name) + '</span><span>' + kes(rows.filter(x => x.cart).reduce((a, x) => a + x.got * x.p, 0)) + ' in cart</span></div>';
+      const inL = rows.filter(x => x.cart).reduce((a, x) => a + x.got * x.p, 0);
+      h += '<div class="shgrp fgrp"><span>' + esc(name) + '</span>' + (inL ? '<button class="fpay" data-pay="' + k + '">Pay ' + esc(name) + ' · ' + kes(inL) + '</button>' : '<span>nothing in cart</span>') + '</div>';
       rows.forEach(x => {
         h += '<div class="fld' + (x.cart ? ' on' : '') + '" data-k="' + k + '" data-id="' + x.it.id + '"><button class="fcart" aria-pressed="' + x.cart + '" aria-label="' + (x.cart ? 'Take out of cart: ' : 'Put in cart: ') + esc(x.it.n) + '">' + (x.cart ? '✓' : '') + '</button>'
           + '<div class="fn"><b>' + esc(x.it.n) + '</b><small>Need ' + x.q + ' at ' + kes(x.p) + (x.w !== S().who ? ' · for ' + esc(pname(x.w)) : '') + '</small>'
@@ -279,9 +325,9 @@
           + '<b class="fam">' + (x.cart ? kes(x.got * x.p) : kes(x.cost)) + '</b></div>';
       });
     });
-    h += '<p class="fhint">Tap the circle as each item goes into your basket. Change Got if you bought fewer or more, and the price if it changed. Items you do not get stay ticked for next time.</p>';
+    h += '<p class="fhint">Tap the circle as each item goes into your basket. Change Got if you bought fewer or more, and the price if it changed. Pay each list on its own (Sokoni at the market, Supermarket at the till) or Pay all at once. Each item becomes its own line in the tracker. Items you do not get stay ticked for next time.</p>';
     $('sh-body').innerHTML = h;
-    $('sh-bar').innerHTML = '<button class="sec" id="fd-back">Lists</button>' + (cart.length < pk.length ? '<button class="sec" id="fd-all">All in cart</button>' : '') + '<button class="pri" id="fd-fin"' + (cart.length ? '' : ' disabled') + '>Finish · ' + kes(inCart) + '</button>';
+    $('sh-bar').innerHTML = '<button class="sec" id="fd-back">Lists</button>' + (cart.length < pk.length ? '<button class="sec" id="fd-all">All in cart</button>' : '') + '<button class="pri" id="fd-fin"' + (cart.length ? '' : ' disabled') + '>Pay all · ' + kes(inCart) + '</button>';
     const body = $('sh-body');
     body.querySelectorAll('.fld').forEach(r => {
       const k = r.dataset.k, id = r.dataset.id;
@@ -295,30 +341,32 @@
     $('fd-back').onclick = () => { field = false; draw(); };
     if ($('fd-all')) $('fd-all').onclick = () => { pk.forEach(x => setPick(x.k, x.it.id, { cart: true })); draw(); };
     $('fd-fin').onclick = () => logDialog(true);
+    body.querySelectorAll('[data-pay]').forEach(b => b.onclick = () => logDialog(true, b.dataset.pay));
   }
   function groupsOf(pk) {
     const g = {}; pk.forEach(x => { const key = x.cat + '|' + x.w; (g[key] = g[key] || { cat: x.cat, w: x.w, items: [], amt: 0 }).items.push(x); g[key].amt += x.cost; });
     return Object.values(g);
   }
-  function logDialog(onlyCart) {
-    const pk = picks(onlyCart), G = groupsOf(pk), me = S().who, acc = K.ACCTS(), def = acc.find(a => a === 'M-Pesa ' + pname(me)) || acc.find(a => /m-?pesa/i.test(a)) || '';
-    if (!G.length) return;
-    K.dialog('<h3>Log today\'s shopping</h3><p>' + (G.length === 1 ? 'One entry' : G.length + ' entries, one per budget line and person') + ', logged by you:</p><div class="fx-mql">' + G.map(g => '<div class="fx-al"><div class="x"><b>' + esc(g.cat) + ' · ' + kes(g.amt) + '</b><small>' + (g.w === me ? 'Your budget' : 'For ' + esc(pname(g.w)) + '\'s budget') + ' · ' + g.items.length + (g.items.length === 1 ? ' item' : ' items') + '</small></div></div>').join('') + '</div>'
+  function logDialog(onlyCart, listKey) {
+    const pk = picks(onlyCart).filter(x => !listKey || x.k === listKey), G = groupsOf(pk), me = S().who, acc = K.ACCTS(), def = acc.find(a => a === 'M-Pesa ' + pname(me)) || acc.find(a => /m-?pesa/i.test(a)) || '';
+    if (!pk.length) return;
+    const ln = listKey ? LISTS.find(x => x[0] === listKey)[1] : 'today\'s shopping', tot = pk.reduce((a, x) => a + x.cost, 0);
+    K.dialog('<h3>Pay for ' + esc(ln) + ' · ' + kes(tot) + '</h3><p>' + pk.length + (pk.length === 1 ? ' line' : ' lines') + ' in the tracker, one per item, logged by you:</p><div class="fx-mql">' + pk.map(x => '<div class="fx-al"><div class="x"><b>' + esc(x.it.n) + ' · ' + kes(x.cost) + '</b><small>' + x.q + ' × ' + kes(x.p) + ' · ' + esc(x.cat) + ' · ' + (x.w === me ? 'your budget' : 'for ' + esc(pname(x.w)) + '\'s budget') + '</small></div></div>').join('') + '</div>'
       + '<label style="font-weight:600;font-size:14px">Paid from<select id="lg-a" class="dlg-in" style="font-size:16px"><option value="">No account</option>' + acc.map(a => '<option' + (a === def ? ' selected' : '') + '>' + esc(a) + '</option>').join('') + '</select></label>'
       + '<label style="font-weight:600;font-size:14px">Date<input id="lg-d" type="date" class="dlg-in" value="' + K.todayStr() + '"></label>'
-      + '<p style="font-size:13px;color:var(--mute)">Uses the quantities and prices you entered. You can still change an entry later in History.</p><div class="btns"><button class="btn red" id="lg-y">Log ' + (G.length === 1 ? 'it' : 'all ' + G.length) + '</button><button class="btn ghost" id="lg-n">Cancel</button></div>', c => {
+      + '<p style="font-size:13px;color:var(--mute)">Uses the quantities and prices you entered. You can still change an entry later in History.</p><div class="btns"><button class="btn red" id="lg-y">Pay and log ' + kes(tot) + '</button><button class="btn ghost" id="lg-n">Cancel</button></div>', c => {
       $('lg-n').onclick = c;
       $('lg-y').onclick = async () => {
         const acct = $('lg-a').value, d = $('lg-d').value || K.todayStr();
-        for (const g of G) {
-          const names = g.items.map(x => x.q + ' ' + x.it.n), note = (g.w === me ? 'Shopping: ' : 'Shopping for ' + pname(g.w) + ': ') + names.slice(0, 4).join(', ') + (names.length > 4 ? ' +' + (names.length - 4) + ' more' : '');
-          await K.addEntry({ type: 'Expenses', cat: g.cat, amt: String(Math.round(g.amt)), d, acct, note });
+        for (const x of pk) {
+          const note = x.it.n + ' × ' + x.q + ' @ ' + Math.round(x.p * 100) / 100 + (x.w !== me ? ' (for ' + pname(x.w) + '\'s budget)' : '');
+          await K.addEntry({ type: 'Expenses', cat: x.cat, amt: String(Math.round(x.cost * 100) / 100), d, acct, note });
         }
         await recordBuys(pk, d);
         c(); if (onlyCart) pk.forEach(x => setPick(x.k, x.it.id, null)); else clearPicks();
-        if (onlyCart) { LS.set('kibubu-shopcarry', null); field = false; }
+        if (onlyCart && !picks(true).length) { if (!picks().length) { LS.set('kibubu-shopcarry', null); field = false; } }
         try { K.sfx && K.sfx(K.sfxFor ? K.sfxFor('Expenses') : 'expense'); } catch (e) {}
-        K.toast('Logged ' + G.length + (G.length === 1 ? ' entry' : ' entries') + ' · ' + kes(G.reduce((a, g) => a + g.amt, 0))); draw();
+        K.toast('Paid ' + kes(tot) + ' for ' + ln + ' · ' + pk.length + (pk.length === 1 ? ' line' : ' lines') + ' in the tracker'); if (field && !picks().length) field = false; draw();
       };
     });
   }
@@ -394,44 +442,49 @@
       if ($('pd-s')) $('pd-s').onclick = async () => { try { await navigator.share({ files: [file], title: 'Shopping list' }); } catch (e) {} c(); };
     });
   }
-  function refreshLight() {   // update totals while typing, without redrawing the editor
-    const L = LISTS.find(x => x[0] === cur);
-    $('sh-tabs').querySelectorAll('[data-l]').forEach(b => { const l = LISTS.find(x => x[0] === b.dataset.l); b.querySelector('small').textContent = kes(listTotal(draft, l[0])) + (l[3] ? ' a month' : ''); });
-    const it = draft[cur].find(x => x.id === editing), row = it && $('sh-body').querySelector('[data-ed="' + it.id + '"]');
-    if (row) { row.querySelector('b').textContent = it.n || 'New item'; row.parentNode.querySelector('.am').textContent = kes(n0(it.q) * n0(it.p)); const m = L[3] ? Math.max(1, n0(it.m) || 1) : 1; row.querySelector('small').textContent = n0(it.q) + ' × ' + kes(n0(it.p)) + (m > 1 ? ' · lasts ' + m + ' months' : ''); }
-    if (!$('sh-save')) draw();
-  }
-  function changes() {
-    const out = [], old = saved().v.lists;
-    LISTS.forEach(([k, name]) => {
-      const a = old[k] || [], b = draft[k] || [], A = new Map(a.map(x => [x.id, x]));
-      b.forEach(it => { const o = A.get(it.id); if (!o) { out.push('Added ' + (it.n || 'an item') + ' to ' + name); return; } const d = []; if (o.n !== it.n) d.push('renamed to ' + it.n); if (n0(o.q) !== n0(it.q)) d.push('qty ' + n0(o.q) + '→' + n0(it.q)); if (n0(o.p) !== n0(it.p)) d.push('price ' + n0(o.p) + '→' + n0(it.p)); if (n0(o.m || 1) !== n0(it.m || 1)) d.push('lasts ' + n0(o.m || 1) + '→' + n0(it.m || 1) + ' months'); if ((o.g || '') !== (it.g || '')) d.push('moved to ' + it.g); if (ownerOf(o, k) !== ownerOf(it, k)) d.push('now on ' + pname(ownerOf(it, k)) + '\'s budget'); if (d.length) out.push(name + ': ' + (o.n || 'item') + ' ' + d.join(', ')); });
-      const B = new Set(b.map(x => x.id)); a.forEach(o => { if (!B.has(o.id)) out.push('Removed ' + o.n + ' from ' + name); });
-    });
-    return out;
-  }
-  function confirmSave() {
-    const ch = changes(); if (!ch.length) { draw(); return; }
-    const bad = LISTS.some(([k]) => (draft[k] || []).some(it => !String(it.n || '').trim())); if (bad) return K.toast('Give every item a name first');
-    const ym = K.todayStr().slice(0, 7), T = totals(draft), cp = K.planOf(ym, 'Expenses'), O = {}; Object.keys(T).forEach(c => O[c] = n0(cp[c]));
-    const other = (K.PEOPLE[S().who === 'henry' ? 'essie' : 'henry'] || {}).name;
-    const imp = Object.keys(T).filter(c => Math.round(T[c]) !== Math.round(O[c])).map(c => c + ': ' + kes(O[c]) + ' → <b>' + kes(T[c]) + '</b>');
-    K.dialog('<h3>Are you sure?</h3><p>Save ' + ch.length + (ch.length === 1 ? ' change' : ' changes') + ' to the shopping lists?' + (imp.length ? ' The monthly budget changes from ' + new Date(ym + '-01T12:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) + ':' : '') + '</p>' + (imp.length ? '<p style="margin:0 0 6px">' + imp.join('<br>') + '</p>' : '') + '<ul class="shchg">' + ch.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul><p style="font-size:13px;color:var(--mute)">' + esc(other) + ' gets a notification.</p><div class="btns"><button class="btn red" id="sc-y">Yes, save</button><button class="btn ghost" id="sc-n">Keep editing</button></div>', c => {
+  /* 28.4: one budget change at a time, each confirmed: name, quantity, price, months, group, whose budget, add, remove */
+  function confirmChange(kind, old, it) {
+    const L = LISTS.find(x => x[0] === cur), lists = clone(saved().v.lists), ym = K.todayStr().slice(0, 7);
+    if (kind === 'add') lists[cur].push(it);
+    else if (kind === 'remove') lists[cur] = lists[cur].filter(x => x.id !== old.id);
+    else lists[cur] = lists[cur].map(x => x.id === old.id ? it : x);
+    const lines = [];
+    if (kind === 'add') lines.push('Add <b>' + esc(it.n) + '</b> (' + n0(it.q) + ' × ' + kes(n0(it.p)) + (L[3] && n0(it.m) > 1 ? ', lasts ' + n0(it.m) + ' months' : '') + ') to <b>' + esc(pname(ownerOf(it, cur))) + '\'s budget</b> in ' + esc(L[1]));
+    else if (kind === 'remove') lines.push('Remove <b>' + esc(old.n) + '</b> from ' + esc(pname(ownerOf(old, cur))) + '\'s budget');
+    else {
+      if (old.n !== it.n) lines.push('Change the name from <b>' + esc(old.n) + '</b> to <b>' + esc(it.n) + '</b>');
+      if (n0(old.q) !== n0(it.q)) lines.push('Change the quantity of ' + esc(it.n) + ' from <b>' + n0(old.q) + '</b> to <b>' + n0(it.q) + '</b>');
+      if (n0(old.p) !== n0(it.p)) lines.push('Change the price of ' + esc(it.n) + ' from <b>' + kes(n0(old.p)) + '</b> to <b>' + kes(n0(it.p)) + '</b>');
+      if (L[3] && Math.max(1, n0(old.m) || 1) !== Math.max(1, n0(it.m) || 1)) lines.push('Change how long ' + esc(it.n) + ' lasts to <b>' + n0(it.m) + ' months</b>');
+      if (cur === 'super' && (old.g || 'Essential') !== (it.g || 'Essential')) lines.push('Move ' + esc(it.n) + ' to <b>' + esc(it.g) + '</b>');
+      if (ownerOf(old, cur) !== ownerOf(it, cur)) lines.push('Move ' + esc(it.n) + ' from ' + esc(pname(ownerOf(old, cur))) + '\'s budget to <b>' + esc(pname(ownerOf(it, cur))) + '\'s budget</b>');
+    }
+    if (!lines.length) { editing = null; draw(); return; }
+    const T = totals(lists), cp = K.planOf(ym, 'Expenses'), O = {}; Object.keys(T).forEach(c => O[c] = n0(cp[c]));
+    const P0 = byPerson(saved().v.lists), P1 = byPerson(lists);
+    const imp = Object.keys(T).filter(c => c === L[2] && Math.round(T[c] * 100) !== Math.round(O[c] * 100)).map(c => esc(c) + ': ' + kes(O[c]) + ' → <b>' + kes(T[c]) + '</b>');
+    const pimp = ['henry', 'essie'].filter(w => Math.round(P0[w] * 100) !== Math.round(P1[w] * 100)).map(w => esc(pname(w)) + '\'s budget: ' + kes(P0[w]) + ' → <b>' + kes(P1[w]) + '</b>');
+    const other = pname(S().who === 'henry' ? 'essie' : 'henry');
+    const what = kind === 'add' ? 'add this new item to the budget' : kind === 'remove' ? 'remove this item from the budget' : lines.length > 1 ? 'make these ' + lines.length + ' changes' : (old.n !== it.n ? 'change the name' : n0(old.q) !== n0(it.q) ? 'change the item quantity' : n0(old.p) !== n0(it.p) ? 'change the item price' : 'change this item');
+    K.dialog('<h3>Are you sure you want to ' + what + '?</h3><ul class="shchg">' + lines.map(x => '<li>' + x + '</li>').join('') + '</ul>'
+      + (imp.length || pimp.length ? '<p style="margin:6px 0;font-size:14px">Monthly budget from ' + new Date(ym + '-01T12:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) + ':<br>' + imp.concat(pimp).join('<br>') + '</p>' : '')
+      + '<p style="font-size:13px;color:var(--mute)">' + esc(other) + ' gets a notification.</p><div class="btns"><button class="btn red" id="sc-y">Yes, ' + (kind === 'add' ? 'add it' : kind === 'remove' ? 'remove it' : 'change it') + '</button><button class="btn ghost" id="sc-n">No</button></div>', c => {
       $('sc-n').onclick = c;
       $('sc-y').onclick = async () => {
         c(); const s = saved().v, from = !s.from || ym < s.from ? ym : s.from;
-        const note = (imp.length ? imp.map(x => x.replace(/<\/?b>/g, '')).join('; ') + '. ' : '') + ch.slice(0, 3).join('; ') + (ch.length > 3 ? '; and ' + (ch.length - 3) + ' more' : '');
-        await K.setSetting('shop', { lists: draft, from, note, by: S().who, changes: ch.length });
-        draft = clone(draft); editing = null; K.toast('Shopping lists saved. ' + other + ' will be notified.'); draw(); K.render();
+        const plain = lines.map(x => x.replace(/<[^>]+>/g, '')).join('; ') + (kind === 'add' ? '' : ' (' + L[1] + ')') + (imp.length ? '. ' + imp.map(x => x.replace(/<[^>]+>/g, '')).join('; ') : '');
+        await K.setSetting('shop', { lists, from, note: plain.replace(/&amp;/g, '&').replace(/&#39;/g, "'"), by: S().who, changes: lines.length });
+        editing = null; adding = null; K.toast((kind === 'add' ? 'Added to ' + pname(ownerOf(it, cur)) + '\'s budget' : kind === 'remove' ? 'Removed from the budget' : 'Budget item changed') + '. ' + other + ' will be notified.'); draw(); K.render();
       };
     });
   }
+  function changes() { return []; }
 
   /* tell this phone when the other person changed the lists */
   let seenAt = LS.get('kibubu-shopseen', 0);
   function watch() {
     const x = (S().set || {}).shop; if (!x || !S().who) return;
-    if (x.at > seenAt) { if (seenAt && x.by && x.by !== S().who) K.toast(((K.PEOPLE[x.by] || {}).name || 'Someone') + ' updated the shopping lists'); seenAt = x.at; LS.set('kibubu-shopseen', seenAt); if (!P.hidden && !dirty()) { draft = clone(saved().v.lists); draw(); } }
+    if (x.at > seenAt) { if (seenAt && x.by && x.by !== S().who) K.toast(((K.PEOPLE[x.by] || {}).name || 'Someone') + ' updated the shopping lists'); seenAt = x.at; LS.set('kibubu-shopseen', seenAt); if (!P.hidden && !editing && !adding && !field) draw(); }
   }
 
   window.KS = { openField: () => open(null, true), _pdf: () => makePdf(picks()), open, planFor, covers, sync: () => { sync(); watch(); }, isOpen: () => !P.hidden, close, edgeOpen: () => !panel.hidden, closeEdge, _test: { totals, changes: () => changes() } };
