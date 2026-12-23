@@ -340,3 +340,7 @@ Google Apps Script's free limits are far above what two people logging spending 
 ## Kibubu 29.4
 - Shared text is captured as soon as features.js loads (and on pageshow) into localStorage `kibubu-share-pending`, the URL is cleaned, and the lock screen shows a Message received banner. After unlock it waits for any other dialog (What's new) to close, then runs `intake`. Errors show a dialog instead of failing silently.
 - APK 29.3 (versionCode 2) adds the Android SEND text/plain intent and `METADATA_SHARE_TARGET`; bars are #111111.
+
+## Kibubu 29.5
+- `KF.splitMpesa` cuts shared or pasted text at each `<10-char code> Confirmed`. `KF.intakeMany` parks every new message at once (one buzz), skips already approved and already parked, lists previously deleted with Park deleted ones too / Keep deleted. One message falls back to `intake`.
+- APK 29.4 (versionCode 3): share target JSON must be stored with escaped quotes (`\"`) in res/values/strings.xml or Android strips them and sharing silently fails.
