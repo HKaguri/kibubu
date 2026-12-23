@@ -377,3 +377,7 @@ Workbook: v8 (Things to figure out), v9 (gas and Sokoni fixes), v10 (Ref column)
 - `KF.intake(text)`: one path for shared and pasted M-Pesa SMS. Order: already approved (code in an entry) → already parked (code in the queue) → previously deleted (code in setting `mqdel:<who>`, Approve or Delete) → Approve now / Park for later.
 - Parked items live on the phone in localStorage `kibubu-mq-local` (ids start with L) and join the forwarded queue (`mq()`), so they blink and buzz. `markMq` marks either kind.
 - Deleting from M-Pesa on hold records the code in `mqdel:<who>`; a forwarded copy of a deleted code is skipped quietly. Duplicate codes in the queue collapse to one.
+
+## Kibubu 29.4
+- Shared text is captured as soon as features.js loads (and on pageshow) into localStorage `kibubu-share-pending`, the URL is cleaned, and the lock screen shows a Message received banner. After unlock it waits for any other dialog (What's new) to close, then runs `intake`. Errors show a dialog instead of failing silently.
+- APK 29.3 (versionCode 2) adds the Android SEND text/plain intent and `METADATA_SHARE_TARGET`; bars are #111111.

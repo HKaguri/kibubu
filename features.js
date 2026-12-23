@@ -625,10 +625,32 @@
   if (window.KibubuGo) KibubuGo.Cloud.on(() => { const n = mq().length; if (n !== mqSeen) { mqSeen = n; if (S().who && S().tab === 'home') render(); try { window.KS && KS.edgeBadge && KS.edgeBadge(); } catch (e) {} } });
 
   /* ---------- 12. shortcuts and shared SMS ---------- */
+  /* 29.4: catch a shared message the moment the page opens, keep it through the PIN screen */
+  const SHK = 'kibubu-share-pending';
+  function catchShare() {
+    try {
+      const q = new URLSearchParams(location.search), t = [q.get('title'), q.get('text'), q.get('url')].filter(Boolean).join(' ').trim();
+      if (!t) return;
+      LS.set(SHK, { text: t, at: Date.now() });
+      ['title', 'text', 'url'].forEach(k => q.delete(k));
+      history.replaceState(history.state, '', location.pathname + (q.toString() ? '?' + q : ''));
+    } catch (e) {}
+    shareBanner();
+  }
+  function shareBanner() {
+    const pend = LS.get(SHK, null), lock = $('lock'); let b = $('sharebn');
+    if (!pend || !lock) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement('div'); b.id = 'sharebn'; b.style.cssText = 'position:absolute;left:16px;right:16px;top:calc(12px + env(safe-area-inset-top));z-index:5;background:#111;color:#fff;border-radius:16px;padding:12px 14px;font:600 14px/1.35 var(--fb,system-ui);box-shadow:0 10px 30px rgba(0,0,0,.3)'; lock.appendChild(b); }
+    b.textContent = '📩 Message received. Enter your PIN to review it.';
+  }
+  catchShare(); addEventListener('pageshow', catchShare);
   function onUnlock() {
     const q = new URLSearchParams(location.search); let used = false;
-    const shared = q.get('text') || q.get('title');
-    if (shared) { used = true; intake(shared); }
+    catchShare();
+    const pend = LS.get(SHK, null); LS.set(SHK, null); shareBanner();
+    const shared = pend && Date.now() - pend.at < 30 * 60000 ? pend.text : '';
+    if (shared) { used = true; const go = () => { try { intake(shared); } catch (e) { K.dialog('<h3>Couldn\'t read that message</h3><p>' + esc(String(e && e.message || e)) + '</p><p>Use + › 📩 SMS and paste it instead.</p><div class="btns"><button class="btn ghost" id="sh-ok">OK</button></div>', c => { $('sh-ok').onclick = c; }); } };
+      const wait = (n) => { if ($('dlg').hidden || n > 20) go(); else setTimeout(() => wait(n + 1), 400); }; setTimeout(() => wait(0), 300); }
     const add = q.get('add');
     if (add && ['Expenses', 'Income', 'Savings', 'Transfer'].includes(add)) { used = true; K.openNew({ type: add }); }
     if (q.get('sms') !== null) { used = true; K.openNew({}); setTimeout(() => smsDialog(''), 250); }
