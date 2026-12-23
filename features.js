@@ -93,8 +93,26 @@
     else if ((m = t.match(/Withdraw Ksh\s?[\d,.]+ from (.+?) New/i))) { kind = 'Transfer'; party = m[1]; how = 'Withdrawn'; }
     else if (/bought Ksh\s?[\d,.]+ of airtime/i.test(t)) { party = 'Airtime'; how = 'Airtime'; }
     party = party.replace(/\s+\d{9,12}$/, '').replace(/\s+/g, ' ').trim();
-    return { code, amt, d, fee, bal, kind, party, how, raw: t };
+    const tm = t.match(/ at (\d{1,2}):(\d{2}) ?(AM|PM)/i), ts = tsOf(d, tm);
+    // 29.8: money from your bank (e.g. Yea / CO-OP BANK 149444) into M-Pesa is a transfer, not income
+    if (kind === 'Income' && /\bBANK\b|\bYEA\b|CO-?OP/i.test(party)) { kind = 'Transfer'; how = 'From bank'; return { code, amt, d, fee, bal, kind, party, how, ts, grp: 'bank>' + S().who, raw: t }; }
+    return { code, amt, d, fee, bal, kind, party, how, ts, raw: t };
   }
+  function tsOf(d, tm) { const [y, mo, da] = d.split('-').map(Number); let h = tm ? +tm[1] % 12 + (/pm/i.test(tm[3]) ? 12 : 0) : 12; return new Date(y, mo - 1, da, h, tm ? +tm[2] : 0).getTime(); }
+  /* 29.8: bank app SMS, e.g. "Dear HENRY, MPESA transfer of KES 100 to ESTHER NDUUME MUMO-2547… at 23-12-2026 05:10 PM was successful.MPESA Ref:ULNLE7IGJ5." */
+  const ALIAS = { henry: ['HENRY', 'KAGURI'], essie: ['ESSIE', 'ESTHER', 'NDUUME'] };
+  const whoByName = n => { const u = String(n || '').toUpperCase(); return Object.keys(ALIAS).find(w => ALIAS[w].some(a => u.includes(a))) || ''; };
+  const bankAcct = () => K.ACCTS().find(a => /yea/i.test(a)) || K.ACCTS().find(a => /co-?op/i.test(a) && !/mmf/i.test(a)) || '';
+  function parseBank(text) {
+    const t = String(text || '').replace(/\s+/g, ' ').trim();
+    const m = t.match(/MPESA transfer of KES\s?([\d,]+(?:\.\d{1,2})?) to (.+?)(?:-|\s)(?:\+?254|0)\d{8,9}\b.*?at (\d{1,2})-(\d{1,2})-(\d{4}) (\d{1,2}):(\d{2}) ?(AM|PM)/i);
+    if (!m) return null;
+    const code = (t.match(/MPESA Ref:\s?([A-Z0-9]{10})/i) || [])[1] || '';
+    const d = m[5] + '-' + pad2(+m[4]) + '-' + pad2(+m[3]), ts = tsOf(d, [0, m[6], m[7], m[8]]);
+    const party = m[2].replace(/\s+/g, ' ').trim(), to = whoByName(party);
+    return { code, amt: +m[1].replace(/,/g, ''), d, fee: 0, bal: null, kind: to ? 'Transfer' : 'Expenses', party, how: to ? 'Bank to M-Pesa' : 'Bank to', to, ts, grp: 'bank>' + (to || party.toUpperCase()), src: 'bank', raw: t };
+  }
+  const parseAny = text => parseMpesa(text) || parseBank(text);
   function guessCat(p) {
     const learned = LS.get('kibubu-smscat', {});
     const key = (p.party || '').toUpperCase();
@@ -110,16 +128,21 @@
       $('sx-x').onclick = close;
       if ($('sx-paste')) $('sx-paste').onclick = async () => { try { $('sx-t').value = await navigator.clipboard.readText(); } catch (e) { $('sx-e').textContent = 'Long-press the box and choose Paste.'; } };
       $('sx-go').onclick = () => {
-        const p = parseMpesa($('sx-t').value);
+        const p = parseAny($('sx-t').value);
         if (!p) { $('sx-e').textContent = 'That doesn\'t look like an M-Pesa message. It should mention Ksh and an amount.'; return; }
         close(); intakeMany($('sx-t').value);
       };
     });
   }
   function applySms(p, smsId) {
-    const note = (p.how ? p.how + ' ' : '') + (p.party && p.party !== 'Airtime' ? p.party : '') + (p.code ? ' · M-Pesa ' + p.code : '');
+    const codes = p.codes || (p.code ? [p.code] : []);
+    const note = (p.n > 1 ? p.n + ' × ' : '') + (p.how ? p.how + ' ' : '') + (p.party && p.party !== 'Airtime' ? p.party : '') + (codes.length ? ' · M-Pesa ' + codes.join(', ') : '');
     let d;
-    if (p.kind === 'Transfer') {
+    const personAcct = w => { const n = (K.PEOPLE[w] || {}).name; return K.ACCTS().find(a => a === 'M-Pesa ' + n) || ''; };
+    if (p.how === 'From bank') d = { type: 'Transfer', amt: String(p.amt), d: p.d, note: note.trim(), acct: bankAcct(), cat: mpesaAcct() };
+    else if (p.src === 'bank' && p.to) d = { type: 'Transfer', amt: String(p.amt), d: p.d, note: note.trim(), acct: bankAcct(), cat: personAcct(p.to) || mpesaAcct() };
+    else if (p.src === 'bank') { const lr = LS.get('kibubu-smscat', {})[(p.party || '').toUpperCase()]; d = { type: 'Expenses', amt: String(p.amt), d: p.d, note: note.trim(), acct: (lr && lr.acct && K.ACCTS().includes(lr.acct)) ? lr.acct : bankAcct(), cat: guessCat(p) }; }
+    else if (p.kind === 'Transfer') {
       const toShwari = p.how === 'To M-Shwari', w = p.how === 'Withdrawn';
       const cash = K.ACCTS().find(a => a === 'Cash ' + K.PEOPLE[S().who].name) || '';
       d = { type: 'Transfer', amt: String(p.amt), d: p.d, note: note.trim(), acct: toShwari || w ? mpesaAcct() : mshwariAcct(), cat: toShwari ? mshwariAcct() : w ? cash : mpesaAcct() };
@@ -539,7 +562,7 @@
     if (D && D.receipt) await rcPut(id, D.receipt); else if (D && D.receiptRemoved) await rcDel(id);
     if (D && D.smsParty && D.cat) { const L = LS.get('kibubu-smscat', {}); L[D.smsParty] = { type: D.type === 'Income' ? 'Income' : 'Expenses', cat: D.cat, acct: D.acct || '' }; LS.set('kibubu-smscat', L); }
     if (D && D.cat && D.note && !D.smsParty && (D.type === 'Expenses' || D.type === 'Income')) { const k = noteKey(D.note); if (k) { const N = LS.get('kibubu-notecat', {}); N[D.type + '|' + k] = { cat: D.cat, acct: D.acct || '' }; LS.set('kibubu-notecat', N); } }
-    if (D && D.smsId) { markMq(D.smsId, 'logged'); if (mqParsed().length) setTimeout(() => smsReview(), 900); }
+    if (D && D.smsId) { [].concat(D.smsId).forEach(id => markMq(id, 'logged')); if (mqParsed().length) setTimeout(() => smsReview(), 900); }
     if (D && D.smsFee > 0 && !S().editId) {
       const feeCat = catsOf('Expenses').find(c => /transaction charges/i.test(c)) || catsOf('Expenses').find(c => /charge|fee/i.test(c)) || 'Transaction Charges';
       await K.addEntry({ type: 'Expenses', cat: feeCat, amt: String(D.smsFee), d: D.d, acct: D.acct || mpesaAcct(), note: 'M-Pesa fee' + (D.note ? ' · ' + D.note : '') });
@@ -569,7 +592,7 @@
   const delMap = () => ((S().set || {})[delKey()] || {}).v || {};
   function rememberDeleted(list) {
     const m = Object.assign({}, delMap()); let n = 0;
-    list.forEach(x => { if (x.p && x.p.code) { m[x.p.code] = { at: Date.now(), line: mqLine(x.p) }; n++; } });
+    list.forEach(x => { (x.p && (x.p.codes || (x.p.code ? [x.p.code] : [])) || []).forEach(c => { m[c] = { at: Date.now(), line: mqLine(x.p) }; n++; }); });
     if (!n) return; const keys = Object.keys(m).sort((a, b) => m[b].at - m[a].at).slice(0, 300), out = {}; keys.forEach(k => out[k] = m[k]);
     K.setSetting(delKey(), out);
   }
@@ -580,7 +603,7 @@
   }
   /* 29.5: several M-Pesa messages shared together → split, park the new ones, report the rest */
   function splitMpesa(text) {
-    const t = String(text || ''), re = /\b[A-Z0-9]{10}\s+(?:Confirmed|confirmed)/g, idx = []; let m;
+    const t = String(text || ''), re = /\b[A-Z0-9]{10}\s+(?:Confirmed|confirmed)|Please NEVER share/g, idx = []; let m;
     while ((m = re.exec(t))) idx.push(m.index);
     if (idx.length < 2) return [t];
     return idx.map((i, k) => t.slice(i, k + 1 < idx.length ? idx[k + 1] : undefined).trim());
@@ -590,7 +613,7 @@
     const seen = new Set(), waiting = new Set(mqParsed().map(x => x.p.code).filter(Boolean)), dm = delMap();
     const R = { parked: [], approved: [], parked0: [], deleted: [], unread: 0, repeat: 0, old: 0 };
     parts.forEach(txt => {
-      const p = parseMpesa(txt); if (!p) { R.unread++; return; }
+      const p = parseAny(txt); if (!p) { R.unread++; return; }
       if (opt.from && p.d && p.d < opt.from) { R.old++; return; }
       if (p.code && seen.has(p.code)) { R.repeat++; return; } if (p.code) seen.add(p.code);
       if (p.code && tx().some(t => (t.note || '').includes(p.code))) R.approved.push(p);
@@ -618,7 +641,7 @@
     if (/\.xml$/i.test(name) || /^\s*<\?xml|<smses/i.test(txt)) {
       try {
         const doc = new DOMParser().parseFromString(txt, 'text/xml'), out = [];
-        doc.querySelectorAll('sms').forEach(n => { const a = (n.getAttribute('address') || '').toUpperCase(), b = n.getAttribute('body') || ''; if (/MPESA|M-PESA/.test(a) || /Confirmed/i.test(b) && /Ksh/i.test(b)) out.push(b); });
+        doc.querySelectorAll('sms').forEach(n => { const a = (n.getAttribute('address') || '').toUpperCase(), b = n.getAttribute('body') || ''; if (/MPESA|M-PESA/.test(a) || /Confirmed/i.test(b) && /Ksh/i.test(b) || /MPESA transfer of KES/i.test(b)) out.push(b); });
         return out.join('\n\n');
       } catch (e) { return txt; }
     }
@@ -633,19 +656,19 @@
       + '<label style="font-weight:600;font-size:14px">Only messages from<input id="im-from" type="date" class="dlg-in" value="' + ym + '"></label>'
       + '<p id="im-info" style="font-size:13px;color:var(--mute);margin:6px 0 0"></p><p class="err" id="im-e"></p></div>'
       + '<div class="btns"><button class="btn red" id="im-go">Park them</button><button class="btn ghost" id="im-x">Cancel</button></div>', close => {
-      const info = () => { const n = splitMpesa($('im-t').value).filter(x => parseMpesa(x)).length; $('im-info').textContent = n ? n + ' M-Pesa message' + (n > 1 ? 's' : '') + ' found' : ''; };
+      const info = () => { const n = splitMpesa($('im-t').value).filter(x => parseAny(x)).length; $('im-info').textContent = n ? n + ' M-Pesa message' + (n > 1 ? 's' : '') + ' found' : ''; };
       $('im-t').addEventListener('input', info);
       $('im-x').onclick = close;
       $('im-paste').onclick = async () => { try { const t = await navigator.clipboard.readText(); $('im-t').value = ($('im-t').value ? $('im-t').value + '\n\n' : '') + t; info(); } catch (e) { $('im-e').textContent = 'Long-press the box and choose Paste.'; } };
       $('im-file').onclick = () => $('im-f').click();
       $('im-f').onchange = async () => { const f = $('im-f').files[0]; if (!f) return; try { const t = smsFromFile(f.name, await f.text()); $('im-t').value = ($('im-t').value ? $('im-t').value + '\n\n' : '') + t; info(); $('im-e').textContent = ''; } catch (e) { $('im-e').textContent = 'Could not read that file.'; } };
-      $('im-go').onclick = () => { const t = $('im-t').value; if (!splitMpesa(t).some(x => parseMpesa(x))) { $('im-e').textContent = 'No M-Pesa messages found. They should mention Ksh and Confirmed.'; return; } const from = $('im-from').value || ''; close(); intakeMany(t, { bulk: true, from }); };
+      $('im-go').onclick = () => { const t = $('im-t').value; if (!splitMpesa(t).some(x => parseAny(x))) { $('im-e').textContent = 'No M-Pesa messages found. They should mention Ksh and Confirmed.'; return; } const from = $('im-from').value || ''; close(); intakeMany(t, { bulk: true, from }); };
     });
   }
   const whenTxt = ms => new Date(ms).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   /* one front door for an M-Pesa SMS you share or paste */
   function intake(text) {
-    const p = parseMpesa(text); if (!p) return smsDialog(text);
+    const p = parseAny(text); if (!p) return smsDialog(text);
     const code = p.code, line = esc(mqLine(p)) + (code ? '<br><small style="color:var(--mute)">M-Pesa ' + esc(code) + ' · ' + esc(p.d) + '</small>' : '');
     const done = code && tx().find(t => (t.note || '').includes(code));
     if (done) return K.dialog('<h3>Already approved</h3><p>' + line + '</p><p>This transaction is already in Kibubu: ' + esc(done.cat) + ', KES ' + fmt(Math.abs(done.amt)) + ', ' + esc(done.d) + ', logged by ' + esc((K.PEOPLE[done.by] || {}).name || '') + '. Nothing was added.</p><div class="btns"><button class="btn ghost" id="in-ok">OK</button></div>', c => { $('in-ok').onclick = c; });
@@ -659,7 +682,7 @@
     const out = [];
     const seen = new Set(), dm = delMap();
     mq().forEach(m => {
-      const p = parseMpesa(m.text);
+      const p = parseAny(m.text);
       if (!p) { markMq(m.id, 'skipped'); return; }
       if (p.code && tx().some(t => (t.note || '').includes(p.code))) { markMq(m.id, 'duplicate'); return; }
       if (p.code && seen.has(p.code)) { markMq(m.id, 'duplicate'); return; }
@@ -667,9 +690,36 @@
       if (p.code) seen.add(p.code);
       out.push({ m, p });
     });
-    return out;
+    // 29.8b: one transfer can send two SMS (the bank's and M-Pesa's). If the codes ever differ, pair them by
+    // same person, same amount, within 10 minutes, and keep only the M-Pesa one.
+    const mp = out.filter(x => x.p.how === 'From bank'), used = new Set();
+    const keep = out.filter(x => {
+      if (!(x.p.src === 'bank' && x.p.to === S().who)) return true;
+      const twin = mp.find(y => !used.has(y) && Math.abs(y.p.amt - x.p.amt) < 0.01 && Math.abs((y.p.ts || 0) - (x.p.ts || 0)) <= 600e3);
+      if (!twin) return true;
+      used.add(twin); markMq(x.m.id, 'duplicate'); return false;
+    });
+    return groupHour(keep);
   }
-  const mqLine = p => (p.kind === 'Income' ? '+ ' : p.kind === 'Transfer' ? '⇄ ' : '− ') + 'KES ' + fmt(p.amt) + ' · ' + (p.how ? p.how + ' ' : '') + (p.party && p.party !== 'Airtime' ? p.party : p.party || '');
+  /* 29.8: small bank ↔ M-Pesa transfers that arrive within 1 hour of the first one become one item */
+  function groupHour(list) {
+    const res = [], open = {};
+    list.slice().sort((a, b) => (a.p.ts || a.m.at || 0) - (b.p.ts || b.m.at || 0)).forEach(x => {
+      if (!x.p.grp) { res.push(x); return; }
+      const t = x.p.ts || x.m.at || 0, g = open[x.p.grp];
+      if (g && t - g.t0 <= 3600e3) { g.items.push(x); return; }
+      const ng = { t0: t, items: [x] }; open[x.p.grp] = ng; res.push(ng);
+    });
+    return res.map(g => {
+      if (!g.items) return g;
+      if (g.items.length === 1) return g.items[0];
+      const it = g.items, f = it[0].p, amt = Math.round(it.reduce((a, x) => a + x.p.amt, 0) * 100) / 100;
+      const hm = ms => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+      return { m: { id: it[0].m.id, ids: it.map(x => x.m.id), at: it[0].m.at, local: it.some(x => x.m.local) }, items: it,
+        p: Object.assign({}, f, { amt, n: it.length, codes: it.map(x => x.p.code).filter(Boolean), code: f.code, fee: it.reduce((a, x) => a + (x.p.fee || 0), 0), span: hm(it[0].p.ts) + '–' + hm(it[it.length - 1].p.ts) }) };
+    });
+  }
+  const mqLine = p => (p.kind === 'Income' ? '+ ' : p.kind === 'Transfer' ? '⇄ ' : '− ') + 'KES ' + fmt(p.amt) + ' · ' + (p.n > 1 ? p.n + ' × ' : '') + (p.how ? p.how + ' ' : '') + (p.party && p.party !== 'Airtime' ? p.party : p.party || '') + (p.span ? ' (' + p.span + ')' : '');
   function mqHtml() {
     const L = mqParsed(); if (!L.length) return '';
     return '<div class="fx-card fx-mq"><h3>M-Pesa on hold<small>' + L.length + '</small></h3><p style="margin:0 0 10px;color:var(--mute)">Forwarded from your phone. Approve or delete each one.</p>' + L.slice(0, 3).map(x => '<div class="fx-al"><i>📩</i><div class="x"><b>' + esc(mqLine(x.p)) + '</b><small>' + esc(new Date(x.p.d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })) + (x.p.code ? ' · ' + esc(x.p.code) : '') + '</small></div></div>').join('') + '<div class="btns" style="margin-top:8px"><button class="btn red" data-mq="go">Review</button></div></div>';
@@ -677,11 +727,11 @@
   function smsReview() {
     const L = mqParsed();
     if (!L.length) { K.dialog('<h3>M-Pesa on hold</h3><p>No M-Pesa messages waiting. When your phone forwards an M-Pesa SMS, it waits here until you approve or delete it. Nothing is logged without you.</p><div class="btns"><button class="btn red" id="mq-imp">Import several</button><button class="btn ghost" id="mq-set">Set up forwarding</button><button class="btn ghost" id="mq-t">Test the alert</button><button class="btn ghost" id="mq-c">Close</button></div>', c => { $('mq-c').onclick = c; $('mq-imp').onclick = () => { c(); importDialog(); }; $('mq-t').onclick = () => { c(); window.KS && KS.testAlert && KS.testAlert(); K.toast('Test: the side tab blinks and the phone buzzes for 2.5 seconds'); }; $('mq-set').onclick = () => { c(); K.go('me'); setTimeout(() => K.openSet('mpesa'), 80); }; }); render(); return; }
-    K.dialog('<h3>M-Pesa on hold</h3><p>' + L.length + (L.length === 1 ? ' message is' : ' messages are') + ' waiting. Nothing is logged until you approve. Approve opens it ready-filled so you can check the category and account, then save. Delete removes it from the queue.</p><div class="fx-mql">' + L.map((x, i) => '<div class="fx-al"><div class="x"><b>' + esc(mqLine(x.p)) + '</b><small>' + esc(x.p.d) + (x.p.fee ? ' · fee KES ' + fmt(x.p.fee) : '') + (x.m.local ? ' · parked by you' : '') + '</small></div><div class="go"><button data-ml="' + i + '">Approve</button><button data-ms="' + i + '" class="g">Delete</button></div></div>').join('') + '</div><div class="btns"><button class="btn ghost" id="mq-x">Later</button><button class="btn ghost" id="mq-imp">Import several</button>' + (L.length > 1 ? '<button class="btn ghost" id="mq-all">Delete all</button>' : '') + '</div>', close => {
+    K.dialog('<h3>M-Pesa on hold</h3><p>' + L.length + (L.length === 1 ? ' message is' : ' messages are') + ' waiting. Nothing is logged until you approve. Approve opens it ready-filled so you can check the category and account, then save. Delete removes it from the queue.</p><div class="fx-mql">' + L.map((x, i) => '<div class="fx-al"><div class="x"><b>' + esc(mqLine(x.p)) + '</b><small>' + esc(x.p.d) + (x.p.fee ? ' · fee KES ' + fmt(x.p.fee) : '') + (x.m.local ? ' · parked by you' : '') + (x.p.n > 1 ? ' · grouped: ' + esc(x.p.codes.join(', ')) : '') + '</small></div><div class="go"><button data-ml="' + i + '">Approve</button><button data-ms="' + i + '" class="g">Delete</button></div></div>').join('') + '</div><div class="btns"><button class="btn ghost" id="mq-x">Later</button><button class="btn ghost" id="mq-imp">Import several</button>' + (L.length > 1 ? '<button class="btn ghost" id="mq-all">Delete all</button>' : '') + '</div>', close => {
       $('mq-x').onclick = close; $('mq-imp').onclick = () => { close(); importDialog(); };
-      if ($('mq-all')) $('mq-all').onclick = () => { close(); K.dialog('<h3>Delete all ' + L.length + '?</h3><p>They will not be logged. The SMS stays on your phone.</p><div class="btns"><button class="btn red" id="mq-ay">Yes, delete all</button><button class="btn ghost" id="mq-an">No</button></div>', c2 => { $('mq-an').onclick = () => { c2(); smsReview(); }; $('mq-ay').onclick = () => { rememberDeleted(L); L.forEach(x => markMq(x.m.id, 'skipped')); c2(); render(); K.toast('Deleted ' + L.length + ' messages'); }; }); };
-      document.querySelectorAll('[data-ml]').forEach(b => b.onclick = () => { const x = L[+b.dataset.ml]; close(); applySms(x.p, x.m.id); });
-      document.querySelectorAll('[data-ms]').forEach(b => b.onclick = () => { const x = L[+b.dataset.ms]; rememberDeleted([x]); markMq(x.m.id, 'skipped'); close(); render(); K.toast('Deleted: ' + mqLine(x.p)); if (mqParsed().length) setTimeout(smsReview, 250); });
+      if ($('mq-all')) $('mq-all').onclick = () => { close(); K.dialog('<h3>Delete all ' + L.length + '?</h3><p>They will not be logged. The SMS stays on your phone.</p><div class="btns"><button class="btn red" id="mq-ay">Yes, delete all</button><button class="btn ghost" id="mq-an">No</button></div>', c2 => { $('mq-an').onclick = () => { c2(); smsReview(); }; $('mq-ay').onclick = () => { rememberDeleted(L); L.forEach(x => [].concat(x.m.ids || x.m.id).forEach(id => markMq(id, 'skipped'))); c2(); render(); K.toast('Deleted ' + L.length + ' messages'); }; }); };
+      document.querySelectorAll('[data-ml]').forEach(b => b.onclick = () => { const x = L[+b.dataset.ml]; close(); applySms(x.p, x.m.ids || x.m.id); });
+      document.querySelectorAll('[data-ms]').forEach(b => b.onclick = () => { const x = L[+b.dataset.ms]; rememberDeleted([x]); [].concat(x.m.ids || x.m.id).forEach(id => markMq(id, 'skipped')); close(); render(); K.toast('Deleted: ' + mqLine(x.p)); if (mqParsed().length) setTimeout(smsReview, 250); });
     });
   }
   document.addEventListener('click', e => { if (e.target.closest('[data-mq="go"]')) smsReview(); });
@@ -726,6 +776,6 @@
     render();
   }
 
-  window.KF = { importDialog, intake, intakeMany, splitMpesa, mqIds: () => { try { return mqParsed().map(x => x.m.id); } catch (e) { return []; } }, mqCount: () => { try { return mqParsed().length; } catch (e) { return 0; } }, histPeriod: () => { const ym = S().month, d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 1); return HF.per === 'month' ? d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : HF.per === 'year' ? 'All of ' + ym.slice(0, 4) : HF.per === 'all' ? 'All time' : (HF.from || '…') + ' to ' + (HF.to || '…'); }, smsReview, sheetOpened() { sheetFor = null; drawSheetExtras(); }, render, histMatch, afterSave, onUnlock, parseMpesa, reconcile, reportText, _test: { occurrences, dueRecurring, chState, goalState, HF } };
+  window.KF = { parseAny, parseBank, groupHour, importDialog, intake, intakeMany, splitMpesa, mqIds: () => { try { return mqParsed().flatMap(x => [].concat(x.m.ids || x.m.id)); } catch (e) { return []; } }, mqCount: () => { try { return mqParsed().length; } catch (e) { return 0; } }, histPeriod: () => { const ym = S().month, d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 1); return HF.per === 'month' ? d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : HF.per === 'year' ? 'All of ' + ym.slice(0, 4) : HF.per === 'all' ? 'All time' : (HF.from || '…') + ' to ' + (HF.to || '…'); }, smsReview, sheetOpened() { sheetFor = null; drawSheetExtras(); }, render, histMatch, afterSave, onUnlock, parseMpesa, reconcile, reportText, _test: { occurrences, dueRecurring, chState, goalState, HF } };
   if (S().who) render();
 })();

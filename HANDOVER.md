@@ -393,3 +393,13 @@ Workbook: v8 (Things to figure out), v9 (gas and Sokoni fixes), v10 (Ref column)
 - Bug fixed: sw.js install used `cache.addAll(SHELL)`, which may take files from the browser HTTP cache (GitHub Pages sends max-age=600), so a new service worker could store the previous version's index.html/features.js and the app stayed old. Now every shell file is fetched with `cache: 'reload'`.
 - Self-heal in sync.js: the page asks the service worker its VERSION; if it is newer than APP_VERSION it asks the worker to refetch the shell and reloads once (guarded per session).
 - `Updates.init` also checks for an update right after registering.
+
+## Kibubu 29.8
+- `parseBank`: bank app SMS `MPESA transfer of KES x to NAME-2547… at dd-mm-yyyy hh:mm AM … MPESA Ref:CODE`. Recipient matched to a family member via `ALIAS` (Essie = ESTHER/NDUUME) → Transfer from the bank account (Yea) to that person's M-Pesa; anyone else → Expense paid from Yea.
+- M-Pesa `received … from CO-OP BANK/…BANK` is now a Transfer bank → my M-Pesa (`how: 'From bank'`).
+- `groupHour`: items with the same `grp` key (bank>person) whose time is within 60 minutes of the group's first message are merged into one queue item (sum, count, all codes in the note, time span). Approve/Delete act on every message in the group.
+- Code.gs: `smsIn_` also accepts the bank format (KES, MPESA Ref). Needs a redeploy. The forwarder needs a rule for the bank's sender name.
+
+## Kibubu 29.9
+- One transfer to yourself sends two SMS (bank: MPESA transfer … to HENRY; M-Pesa: received … from CO-OP BANK). Same M-Pesa code → the second is a duplicate. If the codes ever differ, a bank SMS to me is paired with an M-Pesa From bank SMS of the same amount within 10 minutes and dropped.
+- Essie's M-Pesa copy of a Yea transfer Henry already logged is caught by its code (entries are shared).

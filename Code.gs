@@ -52,6 +52,8 @@ function doPost(e) {
   let req;
   try { req = JSON.parse(e.postData.contents); } catch (x) { if (e && e.parameter && e.parameter.op === 'sms') return out(smsIn_(Object.assign({ text: e.postData && e.postData.contents }, e.parameter))); return out({ ok: false, error: 'bad request' }); }
   if (req.op === 'sms_in') return out(smsIn_(req));
+  // 28.9b: SMS forwarder apps that post JSON such as {"from":"MPESA","text":"..."} to ?op=sms&t=TOKEN
+  if (e && e.parameter && e.parameter.op === 'sms') return out(smsIn_(Object.assign({ text: req && (req.text || req.message || req.body || req.msg) || '' }, e.parameter)));
   if (String(req.key || '') !== PropertiesService.getScriptProperties().getProperty('KEY')) return out({ ok: false, error: 'key' });
   const sec = security_(req); if (sec) return out(sec);
   const me = deviceOf_(req.dev), secured = PropertiesService.getScriptProperties().getProperty('SECURITY') === 'on';
@@ -104,6 +106,7 @@ function doPost(e) {
     reply = { ok: true, entries: entries, settings: settings_(req.settings || []), sheetUrl: SpreadsheetApp.getActive().getUrl(), sms: smsWho ? smsPending_(smsWho) : [] };
   } finally { lock.releaseLock(); }
   try { notifyPartner_(fresh, actor); } catch (x) {}
+  try { (req.settings || []).filter(x => x.key === 'shop').slice(-1).forEach(x => notifyShop_(me ? me.who : String(x.by || ''), x.v)); } catch (x) {}
   return out(reply);
 }
 
@@ -390,6 +393,8 @@ function kibubuHourly() {
       notes.push({ kind: 'entry', title: 'While you were away', body: PEOPLE_[by] + ' logged ' + cnt + (cnt === 1 ? ' entry' : ' entries') + ' worth ' + money_(sum) + '.', url: './' });
     }
     P.deleteProperty(k);
+    const qs = JSON.parse(P.getProperty('QS_' + who.toUpperCase()) || '[]');
+    if (qs.length) { notes.push(qs.length === 1 ? qs[0] : { kind: 'entry', title: 'The shopping lists changed ' + qs.length + ' times', body: qs[qs.length - 1].body, url: './?shop=1' }); P.deleteProperty('QS_' + who.toUpperCase()); }
     if (pf.remind) {
       const mine = rows.filter(r => String(r[C.by]).toLowerCase() === who);
       const tSp = mine.filter(r => day(r[C.date]) === today && r[C.type] === 'Expenses'), ySp = mine.filter(r => day(r[C.date]) === yest && r[C.type] === 'Expenses');
@@ -434,16 +439,17 @@ function smsIn_(p) {
   const who = tok.length >= 16 ? ['henry', 'essie'].filter(w => P.getProperty('SMSTOK_' + w.toUpperCase()) === tok)[0] : null;
   if (!who) return { ok: false, error: 'token' };
   const text = String(p.text || '').replace(/\s+/g, ' ').trim().slice(0, 1200);
-  if (!/ksh/i.test(text) || !/confirm/i.test(text)) return { ok: true, ignored: 'not an M-Pesa confirmation' };
+  const bankSms = /MPESA transfer of KES/i.test(text);   // 29.8: bank app transfers to M-Pesa (e.g. Yea)
+  if (!bankSms && (!/ksh/i.test(text) || !/confirm/i.test(text))) return { ok: true, ignored: 'not an M-Pesa confirmation' };
   const C = CacheService.getScriptCache(), n = Number(C.get('smsn:' + who) || 0); if (n > 150) return { ok: false, error: 'toomany' };
   C.put('smsn:' + who, String(n + 1), 21600);
-  const code = (text.match(/^([A-Z0-9]{10})\b/) || [])[1] || '', sh = smsSheet_(), last = sh.getLastRow();
+  const code = (text.match(/^([A-Z0-9]{10})\b/) || text.match(/MPESA Ref:\s?([A-Z0-9]{10})/i) || [])[1] || '', sh = smsSheet_(), last = sh.getLastRow();
   if (code && last > 1) { const prev = sh.getRange(Math.max(2, last - 300), 3, Math.min(300, last - 1), 1).getValues(); if (prev.some(r => String(r[0]).indexOf(code) === 0)) return { ok: true, ignored: 'duplicate' }; }
   const id = 's' + Date.now().toString(36) + Utilities.getUuid().slice(0, 4);
   sh.appendRow([new Date(), who, text, 'new', id]);
-  const amt = (text.match(/Ksh\s?([\d,]+(?:\.\d{1,2})?)/i) || [])[1] || '';
-  const party = ((text.match(/(?:paid to|sent to|received Ksh\s?[\d,.]+ from)\s+(.+?)(?:\s+\d{9,12})?\.?\s+on \d/i) || [])[1] || (/airtime/i.test(text) ? 'Airtime' : '')).trim();
-  const verb = /received/i.test(text) ? 'Received' : /withdraw/i.test(text) ? 'Withdrew' : /M-?Shwari/i.test(text) ? 'M-Shwari' : 'Paid';
+  const amt = (text.match(/(?:Ksh|KES)\s?([\d,]+(?:\.\d{1,2})?)/i) || [])[1] || '';
+  const party = ((text.match(/(?:paid to|sent to|received Ksh\s?[\d,.]+ from)\s+(.+?)(?:\s+\d{9,12})?\.?\s+on \d/i) || [])[1] || (/airtime/i.test(text) ? 'Airtime' : '') || ((text.match(/MPESA transfer of KES\s?[\d,.]+ to (.+?)-\d/i) || [])[1] || '')).trim();
+  const verb = bankSms ? 'Bank to M-Pesa' : /received/i.test(text) ? 'Received' : /withdraw/i.test(text) ? 'Withdrew' : /M-?Shwari/i.test(text) ? 'M-Shwari' : 'Paid';
   try { if (inWindow_()) pushTo_(who, [{ kind: 'mpesa', title: verb + ' KES ' + amt + (party ? (verb === 'Received' ? ' from ' : ' · ') + party : ''), body: 'From M-Pesa. Tap to check the category and log it.', url: './?smsq=1' }]); } catch (e) {}
   return { ok: true, queued: id };
 }
@@ -487,4 +493,16 @@ function health_(me) {
   return { ok: true, server: 25, security: P.getProperty('SECURITY') === 'on', hourly: trig.indexOf('kibubuHourly') >= 0, lastHourly: Number(P.getProperty('LAST_HOURLY') || 0),
     backups: trig.indexOf('kibubuBackup') >= 0, lastBackup: lb, gemini: !!P.getProperty('GEMINI_KEY'), henry: w('HENRY'), essie: w('ESSIE'),
     phones: act.length, pushPhones: act.filter(r => r[D.ep]).length, entries: live, smsNew: smsNew, me: me.who };
+}
+
+/* Shopping lists changed: tell the other person (instantly 7am–9pm, otherwise with the 7am summary) */
+function notifyShop_(actor, raw) {
+  if (!PEOPLE_[actor]) return;
+  let v = {}; try { v = typeof raw === 'string' ? JSON.parse(raw) : (raw || {}); } catch (e) {}
+  const other = actor === 'henry' ? 'essie' : 'henry';
+  if (!prefs_(other).partner) return;
+  const note = { kind: 'entry', title: PEOPLE_[actor] + ' updated the shopping lists', body: String(v.note || 'Open Kibubu to see what changed.').slice(0, 220), url: './?shop=1' };
+  if (inWindow_()) { pushTo_(other, [note]); return; }
+  const P = PropertiesService.getScriptProperties(), k = 'QS_' + other.toUpperCase(), q = JSON.parse(P.getProperty(k) || '[]');
+  q.push(note); P.setProperty(k, JSON.stringify(q.slice(-5)));
 }
