@@ -1047,9 +1047,9 @@ const QUOTES = [
  {"k":"Modern","t":"Small daily improvements over time lead to stunning results.","e":"","s":"Robin Sharma"}
 ]
 ;
-const APP_VERSION = 28.8;
+const APP_VERSION = 28.9;
 const APP_RELEASED = '22 December 2026';
-const WHATS_NEW = ['Search on the + screen: type fuel, salary, KPLC or an account and pick from the suggestions. It sets Expense, Income, Savings or Transfer for you, then you choose the paying account', 'Used before: pick a past entry to reuse its category, details and account', 'The screen behind a new entry is now blurred so the entry stands out', 'Shopping payments are grouped per budget line, with every item named'];
+const WHATS_NEW = ['M-Pesa is now in the side tab with Shopping and Calculator, with a count of messages waiting', 'Each M-Pesa message waits on hold until you Approve it (opens ready-filled, you check and save) or Delete it', 'Search on the + screen and a blurred background while you make an entry'];
 const PEOPLE = { henry: { name: 'Henry', i: 'H', cls: '' }, essie: { name: 'Essie', i: 'E', cls: 'e' } };
 const DEFAULT_PIN = '2027';
 const $ = id => document.getElementById(id);
@@ -2570,7 +2570,7 @@ $('odopen').onclick = () => { const u = KibubuGo.Cloud.state().sheet; if (u) win
 
 window.K = {
   get S() { return S; }, get db() { return db; }, get APP() { return APP; }, PEOPLE, MONTHS,
-  allTx, render, go, openSheet, closeSheet, dialog, toast, fmt, esc, setSetting, savedBy, planOf, agg, burst, isLinked, linkOf, mainOf,
+  allTx, render, go, openSet, openSheet, closeSheet, dialog, toast, fmt, esc, setSetting, savedBy, planOf, agg, burst, isLinked, linkOf, mainOf,
   monthName, todayStr, pad2, ACCTS, addEntry, removeTx, drawBubble, sfx, sfxFor, sfxGraph,
   openNew(d) { S.editId = null; S.draft = { type: 'Expenses', amt: '', cat: '', d: todayStr(), note: '', story: '', sign: 1, acct: undefined, ...d }; openSheet(); drawSheet(); try { window.KF && KF.sheetOpened(); } catch (e) {} }
 };

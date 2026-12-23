@@ -49,6 +49,7 @@
   #edgescrim[hidden]{display:none}
   #edgepanel{position:fixed;right:10px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:58;width:108px;padding:12px 8px;border-radius:24px;background:color-mix(in srgb,var(--card) 92%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 16px 40px rgba(0,0,0,.35),inset 0 0 0 1px var(--line);display:grid;gap:10px;transform-origin:right bottom;animation:edgein .22s cubic-bezier(.2,.8,.2,1)}
   #edgepanel[hidden]{display:none}
+  #edgetab.dot::after{content:'';position:absolute;top:-4px;left:-4px;width:12px;height:12px;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px var(--bg)}
   @keyframes edgein{from{opacity:0;transform:translateX(30px) scale(.96)}to{opacity:1;transform:none}}
   #edgepanel button{display:grid;justify-items:center;gap:6px;padding:8px 4px;border-radius:16px;color:var(--ink);font-size:12px;font-weight:600;position:relative}
   #edgepanel button:active{background:var(--bg)}
@@ -169,6 +170,7 @@
   /* ------------------------------------------------------------------ edge drawer */
   const SVG = {
     shop: '<svg viewBox="0 0 24 24"><path d="M3 4h2.2l2.1 10.2a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 2-1.5L20.5 8H6.2"/><circle cx="10" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></svg>',
+    mpesa: '<svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10 5.5h4M9 11.5l2 2 4-4M10 18.5h4"/></svg>',
     calc: '<svg viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M8.5 6.5h7M8.5 11h.01M12 11h.01M15.5 11h.01M8.5 14.5h.01M12 14.5h.01M15.5 14.5v3.5M8.5 18h.01M12 18h.01"/></svg>'
   };
   const tabBtn = document.createElement('button'); tabBtn.id = 'edgetab'; tabBtn.hidden = true; tabBtn.setAttribute('aria-label', 'Open shortcuts: shopping lists and calculator');
@@ -177,16 +179,18 @@
   document.body.append(tabBtn, scrim, panel);
   const serious = () => document.documentElement.hasAttribute('data-ui');
   function drawPanel() {
-    const n = ticked().length;
-    panel.innerHTML = '<button role="menuitem" data-e="shop"><span class="eic">' + (serious() ? SVG.shop : '🛒') + '</span>Shopping' + (n ? '<i class="ebadge">' + n + '</i>' : '') + '</button><button role="menuitem" data-e="calc"><span class="eic">' + (serious() ? SVG.calc : '🧮') + '</span>Calculator</button>';
+    const n = ticked().length, m = mqN();
+    panel.innerHTML = '<button role="menuitem" data-e="shop"><span class="eic">' + (serious() ? SVG.shop : '🛒') + '</span>Shopping' + (n ? '<i class="ebadge">' + n + '</i>' : '') + '</button><button role="menuitem" data-e="calc"><span class="eic">' + (serious() ? SVG.calc : '🧮') + '</span>Calculator</button><button role="menuitem" data-e="mpesa"><span class="eic">' + (serious() ? SVG.mpesa : '📩') + '</span>M-Pesa' + (m ? '<i class="ebadge">' + m + '</i>' : '') + '</button>';
   }
+  const mqN = () => { try { return window.KF && KF.mqCount ? KF.mqCount() : 0; } catch (e) { return 0; } };
+  function edgeBadge() { const m = mqN(); tabBtn.classList.toggle('dot', m > 0); tabBtn.setAttribute('aria-label', 'Open shortcuts: shopping, calculator and M-Pesa' + (m ? ' (' + m + ' M-Pesa waiting)' : '')); if (!panel.hidden) drawPanel(); }
   const openEdge = () => { drawPanel(); panel.hidden = false; scrim.hidden = false; };
   const closeEdge = () => { panel.hidden = true; scrim.hidden = true; };
   tabBtn.onclick = openEdge; scrim.onclick = closeEdge;
   let sx = null; tabBtn.addEventListener('pointerdown', e => { sx = e.clientX; });
   addEventListener('pointerup', e => { if (sx !== null && sx - e.clientX > 20) openEdge(); sx = null; });
-  panel.addEventListener('click', e => { const b = e.target.closest('[data-e]'); if (!b) return; closeEdge(); if (b.dataset.e === 'calc') window.KC && KC.open(); else open(); });
-  function sync() { tabBtn.hidden = !S().who || !$('lock').hidden; if (tabBtn.hidden) closeEdge(); }
+  panel.addEventListener('click', e => { const b = e.target.closest('[data-e]'); if (!b) return; closeEdge(); if (b.dataset.e === 'calc') window.KC && KC.open(); else if (b.dataset.e === 'mpesa') window.KF && KF.smsReview(); else open(); });
+  function sync() { tabBtn.hidden = !S().who || !$('lock').hidden; if (tabBtn.hidden) closeEdge(); else edgeBadge(); }
 
   /* ------------------------------------------------------------------ shopping panel */
   const P = document.createElement('div'); P.id = 'shopp'; P.hidden = true; P.setAttribute('role', 'dialog'); P.setAttribute('aria-label', 'Shopping lists');
@@ -554,6 +558,6 @@
     if (x.at > seenAt) { if (seenAt && x.by && x.by !== S().who) K.toast(((K.PEOPLE[x.by] || {}).name || 'Someone') + ' updated the shopping lists'); seenAt = x.at; LS.set('kibubu-shopseen', seenAt); if (!P.hidden && !editing && !adding && !field) draw(); }
   }
 
-  window.KS = { openField: () => open(null, true), _pdf: () => makePdf(picks()), open, planFor, covers, sync: () => { sync(); watch(); }, isOpen: () => !P.hidden, close, edgeOpen: () => !panel.hidden, closeEdge, _test: { totals, changes: () => changes() } };
+  window.KS = { edgeBadge, openField: () => open(null, true), _pdf: () => makePdf(picks()), open, planFor, covers, sync: () => { sync(); watch(); }, isOpen: () => !P.hidden, close, edgeOpen: () => !panel.hidden, closeEdge, _test: { totals, changes: () => changes() } };
   sync(); setTimeout(() => K.render(), 0);
 })();

@@ -352,3 +352,7 @@ Workbook: v8 (Things to figure out), v9 (gas and Sokoni fixes), v10 (Ref column)
 ## Kibubu 28.8
 - Entry sheet search (`#es-q`, `#es-sug`, `ES` in index.src.html): categories of every type, accounts (sets Paid from), transfers, and up to 4 matching past entries (fills type, category, details, account, keeps your amount).
 - Background blur: `.scrim` uses backdrop-filter; `html.sheeting` hides the piggy bubble and shopping edge tab and blurs the tab bar while the sheet is open.
+
+## Kibubu 28.9
+- Side tab now has Shopping, Calculator and M-Pesa. M-Pesa opens the on-hold queue (`KF.smsReview`) with Approve / Delete per message and Delete all (confirmed). Badge count from `KF.mqCount`; the side tab shows a red dot when messages wait.
+- A web app cannot read SMS itself (Android does not allow it); messages still arrive through an SMS forwarder (MacroDroid or similar) posting to `?op=sms&t=TOKEN`.

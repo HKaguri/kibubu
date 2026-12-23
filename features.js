@@ -572,21 +572,21 @@
   const mqLine = p => (p.kind === 'Income' ? '+ ' : p.kind === 'Transfer' ? '⇄ ' : '− ') + 'KES ' + fmt(p.amt) + ' · ' + (p.how ? p.how + ' ' : '') + (p.party && p.party !== 'Airtime' ? p.party : p.party || '');
   function mqHtml() {
     const L = mqParsed(); if (!L.length) return '';
-    return '<div class="fx-card fx-mq"><h3>M-Pesa to log<small>' + L.length + '</small></h3><p style="margin:0 0 10px;color:var(--mute)">Forwarded from your phone. Check each one and log it in a tap.</p>' + L.slice(0, 3).map(x => '<div class="fx-al"><i>📩</i><div class="x"><b>' + esc(mqLine(x.p)) + '</b><small>' + esc(new Date(x.p.d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })) + (x.p.code ? ' · ' + esc(x.p.code) : '') + '</small></div></div>').join('') + '<div class="btns" style="margin-top:8px"><button class="btn red" data-mq="go">Review and log</button></div></div>';
+    return '<div class="fx-card fx-mq"><h3>M-Pesa on hold<small>' + L.length + '</small></h3><p style="margin:0 0 10px;color:var(--mute)">Forwarded from your phone. Approve or delete each one.</p>' + L.slice(0, 3).map(x => '<div class="fx-al"><i>📩</i><div class="x"><b>' + esc(mqLine(x.p)) + '</b><small>' + esc(new Date(x.p.d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })) + (x.p.code ? ' · ' + esc(x.p.code) : '') + '</small></div></div>').join('') + '<div class="btns" style="margin-top:8px"><button class="btn red" data-mq="go">Review</button></div></div>';
   }
   function smsReview() {
     const L = mqParsed();
-    if (!L.length) { K.toast('No M-Pesa messages waiting'); render(); return; }
-    K.dialog('<h3>M-Pesa to log</h3><p>' + L.length + (L.length === 1 ? ' message' : ' messages') + ' forwarded from your phone. Log opens it ready-filled; you check the category and save.</p><div class="fx-mql">' + L.map((x, i) => '<div class="fx-al"><div class="x"><b>' + esc(mqLine(x.p)) + '</b><small>' + esc(x.p.d) + (x.p.fee ? ' · fee KES ' + fmt(x.p.fee) : '') + '</small></div><div class="go"><button data-ml="' + i + '">Log</button><button data-ms="' + i + '" class="g">Skip</button></div></div>').join('') + '</div><div class="btns"><button class="btn ghost" id="mq-x">Later</button>' + (L.length > 1 ? '<button class="btn ghost" id="mq-all">Skip all</button>' : '') + '</div>', close => {
+    if (!L.length) { K.dialog('<h3>M-Pesa on hold</h3><p>No M-Pesa messages waiting. When your phone forwards an M-Pesa SMS, it waits here until you approve or delete it. Nothing is logged without you.</p><div class="btns"><button class="btn red" id="mq-set">Set up forwarding</button><button class="btn ghost" id="mq-c">Close</button></div>', c => { $('mq-c').onclick = c; $('mq-set').onclick = () => { c(); K.go('me'); setTimeout(() => K.openSet('mpesa'), 80); }; }); render(); return; }
+    K.dialog('<h3>M-Pesa on hold</h3><p>' + L.length + (L.length === 1 ? ' message is' : ' messages are') + ' waiting. Nothing is logged until you approve. Approve opens it ready-filled so you can check the category and account, then save. Delete removes it from the queue.</p><div class="fx-mql">' + L.map((x, i) => '<div class="fx-al"><div class="x"><b>' + esc(mqLine(x.p)) + '</b><small>' + esc(x.p.d) + (x.p.fee ? ' · fee KES ' + fmt(x.p.fee) : '') + '</small></div><div class="go"><button data-ml="' + i + '">Approve</button><button data-ms="' + i + '" class="g">Delete</button></div></div>').join('') + '</div><div class="btns"><button class="btn ghost" id="mq-x">Later</button>' + (L.length > 1 ? '<button class="btn ghost" id="mq-all">Delete all</button>' : '') + '</div>', close => {
       $('mq-x').onclick = close;
-      if ($('mq-all')) $('mq-all').onclick = () => { L.forEach(x => KibubuGo.Cloud.smsMark(x.m.id, 'skipped')); close(); render(); K.toast('Skipped'); };
+      if ($('mq-all')) $('mq-all').onclick = () => { close(); K.dialog('<h3>Delete all ' + L.length + '?</h3><p>They will not be logged. The SMS stays on your phone.</p><div class="btns"><button class="btn red" id="mq-ay">Yes, delete all</button><button class="btn ghost" id="mq-an">No</button></div>', c2 => { $('mq-an').onclick = () => { c2(); smsReview(); }; $('mq-ay').onclick = () => { L.forEach(x => KibubuGo.Cloud.smsMark(x.m.id, 'skipped')); c2(); render(); K.toast('Deleted ' + L.length + ' messages'); }; }); };
       document.querySelectorAll('[data-ml]').forEach(b => b.onclick = () => { const x = L[+b.dataset.ml]; close(); applySms(x.p, x.m.id); });
-      document.querySelectorAll('[data-ms]').forEach(b => b.onclick = () => { const x = L[+b.dataset.ms]; KibubuGo.Cloud.smsMark(x.m.id, 'skipped'); close(); render(); if (mqParsed().length) setTimeout(smsReview, 250); });
+      document.querySelectorAll('[data-ms]').forEach(b => b.onclick = () => { const x = L[+b.dataset.ms]; KibubuGo.Cloud.smsMark(x.m.id, 'skipped'); close(); render(); K.toast('Deleted: ' + mqLine(x.p)); if (mqParsed().length) setTimeout(smsReview, 250); });
     });
   }
   document.addEventListener('click', e => { if (e.target.closest('[data-mq="go"]')) smsReview(); });
   let mqSeen = -1;
-  if (window.KibubuGo) KibubuGo.Cloud.on(() => { const n = mq().length; if (n !== mqSeen) { mqSeen = n; if (S().who && S().tab === 'home') render(); } });
+  if (window.KibubuGo) KibubuGo.Cloud.on(() => { const n = mq().length; if (n !== mqSeen) { mqSeen = n; if (S().who && S().tab === 'home') render(); try { window.KS && KS.edgeBadge && KS.edgeBadge(); } catch (e) {} } });
 
   /* ---------- 12. shortcuts and shared SMS ---------- */
   function onUnlock() {
@@ -604,6 +604,6 @@
     render();
   }
 
-  window.KF = { histPeriod: () => { const ym = S().month, d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 1); return HF.per === 'month' ? d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : HF.per === 'year' ? 'All of ' + ym.slice(0, 4) : HF.per === 'all' ? 'All time' : (HF.from || '…') + ' to ' + (HF.to || '…'); }, smsReview, sheetOpened() { sheetFor = null; drawSheetExtras(); }, render, histMatch, afterSave, onUnlock, parseMpesa, reconcile, reportText, _test: { occurrences, dueRecurring, chState, goalState, HF } };
+  window.KF = { mqCount: () => { try { return mqParsed().length; } catch (e) { return 0; } }, histPeriod: () => { const ym = S().month, d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 1); return HF.per === 'month' ? d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : HF.per === 'year' ? 'All of ' + ym.slice(0, 4) : HF.per === 'all' ? 'All time' : (HF.from || '…') + ' to ' + (HF.to || '…'); }, smsReview, sheetOpened() { sheetFor = null; drawSheetExtras(); }, render, histMatch, afterSave, onUnlock, parseMpesa, reconcile, reportText, _test: { occurrences, dueRecurring, chState, goalState, HF } };
   if (S().who) render();
 })();
