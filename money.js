@@ -113,68 +113,282 @@
   }
   setInterval(() => { if (!document.hidden) checkBudget(); }, 20000);
 
-  /* ---------------- monthly report ---------------- */
-  function report(ym) {
-    const prev = addM(ym, -1), plan = K().planOf(ym, 'Expenses'), act = K().agg(ym, 'Expenses'), pAct = K().agg(prev, 'Expenses');
-    const tot = o => Object.values(o).reduce((a, v) => a + (+v || 0), 0);
-    const spent = tot(act), budget = tot(plan), spentPrev = tot(pAct), income = tot(K().agg(ym, 'Income'));
-    const last = new Date(+ym.slice(0, 4), +ym.slice(5), 0).getDate(), sv = K().savedBy(ym + '-01', ym + '-' + pad(last));
-    const saved = Object.values(sv).reduce((a, v) => a + Math.max(0, v), 0) - 0;
-    const top = Object.entries(act).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 6);
-    const over = Object.keys(plan).filter(c => (+act[c] || 0) > (+plan[c] || 0) + .01 && +plan[c] > 0).map(c => [c, +act[c] - +plan[c]]).sort((a, b) => b[1] - a[1]).slice(0, 5);
-    const fees = ['henry', 'essie'].reduce((a, w) => a + (fzState(w).fees[ym] || 0), 0);
-    const bl = bills().map(b => { const s = billStatus(b, ym + '-' + pad(Math.min(b.due, last))); return [b, s]; });
-    return { ym, prev, spent, budget, spentPrev, income, saved, top, over, fees, bl, goals: goals().map(g => [g, goalStatus(g)]) };
+  /* ---------------- 31.1: in-depth report for a day, week, month, year or all time (since the v11 workbook) ---------------- */
+  let WBR = null, wbBusy = false;
+  async function wbRows() {
+    if (WBR || wbBusy) return WBR; wbBusy = true;
+    try { const a = await (await fetch('hist.json')).json(); WBR = a.map(x => ({ d: x[0], type: x[1], cat: x[2], amt: +x[3], note: x[4] || '', by: '', wb: true })); } catch (e) { WBR = []; }
+    wbBusy = false; return WBR;
   }
-  function reportHtml(R) {
-    const ch = R.spentPrev ? Math.round((R.spent - R.spentPrev) / R.spentPrev * 100) : null, bar = (v, max) => '<span class="mpbar"><i style="width:' + Math.min(100, max ? v / max * 100 : 0) + '%"></i></span>';
-    let h = '<div class="mpcard"><div class="mpbig">' + kes(R.spent) + '<small> spent of ' + kes(R.budget) + ' budgeted</small></div>' + bar(R.spent, R.budget)
-      + '<div class="mprow"><span>Income</span><b>' + kes(R.income) + '</b></div><div class="mprow"><span>Saved</span><b>' + kes(R.saved) + '</b></div>'
-      + (ch === null ? '' : '<div class="mprow"><span>vs ' + esc(monthLabel(R.prev)) + '</span><b>' + (ch > 0 ? '▲ ' + ch + '% more' : ch < 0 ? '▼ ' + (-ch) + '% less' : 'the same') + '</b></div>') + '</div>';
-    h += '<h4>Biggest spends</h4><div class="mpcard">' + (R.top.length ? R.top.map(([c, v]) => '<div class="mprow"><span>' + esc(c) + '</span><b>' + kes(v) + '</b></div>' + bar(v, R.top[0][1])).join('') : '<p class="mpmute">Nothing logged yet.</p>') + '</div>';
-    if (R.over.length) h += '<h4>Over budget</h4><div class="mpcard">' + R.over.map(([c, v]) => '<div class="mprow"><span>' + esc(c) + '</span><b class="neg">+' + kes(v) + '</b></div>').join('') + '</div>';
-    h += '<h4>Bills</h4><div class="mpcard">' + R.bl.map(([b, s]) => '<div class="mprow"><span>' + esc(b.name) + ' <small class="mpmute">(due ' + s.c.due.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ')</small></span><b>' + (s.done ? '✓ paid ' + kes(s.paid) : s.paid ? kes(s.paid) + ' of ' + kes(s.amt) : 'not paid') + '</b></div>').join('') + '</div>';
-    if (R.goals.length) h += '<h4>Savings goals</h4><div class="mpcard">' + R.goals.map(([g, s]) => '<div class="mprow"><span>' + esc(g.name) + '</span><b>' + Math.round(s.pct) + '%</b></div>' + bar(s.cur, s.target)).join('') + '</div>';
-    if (R.fees) h += '<h4>Fuliza</h4><div class="mpcard"><div class="mprow"><span>Fees paid this month</span><b>' + kes(R.fees) + '</b></div></div>';
+  const rowsAll = () => (WBR || []).concat(K().allTx().filter(t => !t.del).map(t => ({ d: t.d, type: t.type, cat: t.cat, amt: +t.amt || 0, note: t.note || '', by: t.by || '', linked: K().isLinked(t) })));
+  const firstDay = () => { const r = rowsAll().map(x => x.d).filter(Boolean).sort(); return r[0] || today(); };
+  const WALLET = /m-?pesa|cash|transaction/i, isPot = a => !WALLET.test(a);
+  const PAL = ['#e4572e', '#29335c', '#f3a712', '#2e8b57', '#669bbc', '#a8577e', '#8c6d46', '#4c956c', '#b56576', '#9aa0a6'];
+  const addD = (s, n) => { const d = dOf(s); d.setDate(d.getDate() + n); return iso(d); };
+  const daysBetween = (a, b) => Math.round((dOf(b) - dOf(a)) / 864e5) + 1;
+  function periodOf(kind, ref) {
+    const r = dOf(ref || today());
+    if (kind === 'day') { const s = iso(r); return { kind, from: s, to: s, label: r.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) }; }
+    if (kind === 'week') { const a = new Date(r); a.setDate(a.getDate() - ((a.getDay() + 6) % 7)); const b = new Date(a); b.setDate(b.getDate() + 6); return { kind, from: iso(a), to: iso(b), label: 'Week of ' + a.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' – ' + b.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) }; }
+    if (kind === 'month') { const ym = iso(r).slice(0, 7); return { kind, from: ym + '-01', to: ym + '-' + pad(new Date(r.getFullYear(), r.getMonth() + 1, 0).getDate()), label: monthLabel(ym) }; }
+    if (kind === 'year') { const y = r.getFullYear(); return { kind, from: y + '-01-01', to: y + '-12-31', label: 'Year ' + y }; }
+    return { kind: 'all', from: firstDay(), to: today(), label: 'All time, since ' + dOf(firstDay()).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) };
+  }
+  function shift(P, n) {
+    if (P.kind === 'day') return periodOf('day', addD(P.from, n));
+    if (P.kind === 'week') return periodOf('week', addD(P.from, 7 * n));
+    if (P.kind === 'month') return periodOf('month', addM(P.from.slice(0, 7), n) + '-01');
+    if (P.kind === 'year') return periodOf('year', (+P.from.slice(0, 4) + n) + '-01-01');
+    return P;
+  }
+  function planIn(from, to) {          // budget pro-rated by day for the days in the period
+    const per = {}; let d = dOf(from); const end = dOf(to);
+    while (d <= end) {
+      const ym = iso(d).slice(0, 7), dim = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(), pl = K().planOf(ym, 'Expenses');
+      Object.keys(pl).forEach(c => per[c] = (per[c] || 0) + (+pl[c] || 0) / dim);
+      d.setDate(d.getDate() + 1);
+    }
+    return per;
+  }
+  function sums(rows, from, to) {
+    const R = rows.filter(x => x.d >= from && x.d <= to), o = { spent: 0, income: 0, net: 0, pots: 0, byCat: {}, inCat: {}, n: 0, rows: R };
+    R.forEach(x => {
+      if (x.type === 'Expenses') { o.spent += x.amt; o.byCat[x.cat] = (o.byCat[x.cat] || 0) + x.amt; o.n++; }
+      else if (x.type === 'Income') { o.income += x.amt; o.inCat[x.cat] = (o.inCat[x.cat] || 0) + x.amt; }
+      else if (x.type === 'Savings') { o.net += x.amt; if (isPot(x.cat)) o.pots += x.amt; }
+    });
+    return o;
+  }
+  function analyse(P) {
+    const rows = rowsAll(), A = sums(rows, P.from, P.to), endKnown = P.to < today() ? P.to : today();
+    const st0 = P.from < firstDay() ? firstDay() : P.from, elapsed = st0 > today() || st0 > P.to ? 0 : daysBetween(st0, endKnown), total = st0 > P.to ? 1 : daysBetween(st0, P.to);   // days count from the first tracked day
+    const Pv = P.kind === 'all' ? null : shift(P, -1), B = Pv ? sums(rows, Pv.from, Pv.to) : null;
+    const pFrom = P.from < firstDay() ? firstDay() : P.from;   // no budget for days before tracking began
+    const plan = pFrom <= P.to ? planIn(pFrom, P.to) : {}, planTot = Object.values(plan).reduce((a, v) => a + v, 0);
+    const planSoFar = elapsed && pFrom <= endKnown ? Object.values(planIn(pFrom, endKnown)).reduce((a, v) => a + v, 0) : 0;
+    const cats = Object.entries(A.byCat).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+    const lines = Object.keys(Object.assign({}, plan, A.byCat)).map(c => ({ c, plan: plan[c] || 0, act: A.byCat[c] || 0 })).filter(x => x.plan > 0 || x.act > 0).sort((a, b) => b.act - a.act);
+    const over = lines.filter(x => x.plan > 0 && x.act > x.plan + .5).sort((a, b) => (b.act - b.plan) - (a.act - a.plan));
+    const movers = B ? Object.keys(Object.assign({}, A.byCat, B.byCat)).map(c => ({ c, d: (A.byCat[c] || 0) - (B.byCat[c] || 0), now: A.byCat[c] || 0, before: B.byCat[c] || 0 })).filter(x => Math.abs(x.d) >= 1).sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 5) : [];
+    const big = A.rows.filter(x => x.type === 'Expenses').sort((a, b) => b.amt - a.amt).slice(0, 5);
+    const dow = [0, 0, 0, 0, 0, 0, 0]; A.rows.forEach(x => { if (x.type === 'Expenses') dow[(dOf(x.d).getDay() + 6) % 7] += x.amt; });
+    const who = {}; A.rows.forEach(x => { if (x.type === 'Expenses' && !x.linked) { const w = x.wb ? 'Workbook' : name(x.by) || 'Other'; who[w] = (who[w] || 0) + x.amt; } });
+    // trend buckets
+    let trend = [];
+    if (P.kind === 'week' || P.kind === 'month') { for (let d = P.from; d <= P.to; d = addD(d, 1)) { const s = sums(rows, d, d); trend.push({ k: d, label: P.kind === 'week' ? dOf(d).toLocaleDateString('en-GB', { weekday: 'short' }) : String(+d.slice(8)), spent: s.spent, income: s.income }); } }
+    else if (P.kind === 'year' || P.kind === 'all') { for (let m = P.from.slice(0, 7); m <= P.to.slice(0, 7); m = addM(m, 1)) { const last = m + '-' + pad(new Date(+m.slice(0, 4), +m.slice(5), 0).getDate()), s = sums(rows, m + '-01', last); trend.push({ k: m, label: new Date(m + '-01T12:00:00').toLocaleDateString('en-GB', { month: 'short' }) + (P.kind === 'all' ? ' ' + m.slice(2, 4) : ''), spent: s.spent, income: s.income, net: s.income - s.spent, plan: Object.values(planIn(m + '-01', last)).reduce((a, v) => a + v, 0) }); } }
+    const daysWithSpend = new Set(A.rows.filter(x => x.type === 'Expenses').map(x => x.d)).size;
+    const avg = elapsed ? A.spent / elapsed : 0, proj = P.kind === 'month' && P.to >= today() && P.from <= today() ? avg * total : null;
+    // insights in plain words
+    const ins = [], pctTxt = (a, b) => Math.round(Math.abs(a - b) / b * 100) + '%';
+    if (B && B.spent) ins.push(A.spent <= B.spent ? 'You spent ' + pctTxt(A.spent, B.spent) + ' less than the ' + (P.kind === 'day' ? 'day before' : 'previous ' + P.kind) + ' (' + kes(B.spent) + ').' : 'You spent ' + pctTxt(A.spent, B.spent) + ' more than the ' + (P.kind === 'day' ? 'day before' : 'previous ' + P.kind) + ' (' + kes(B.spent) + ').');
+    if (planSoFar > 0 && P.kind !== 'day') ins.push(A.spent <= planSoFar ? 'On pace: ' + kes(A.spent) + ' spent against ' + kes(planSoFar) + ' budgeted for the days so far.' : 'Ahead of budget: ' + kes(A.spent - planSoFar) + ' more than the budget allows for the days so far.');
+    if (proj) ins.push('At this rate the month ends near ' + kes(proj) + (planTot ? ' (budget ' + kes(planTot) + ')' : '') + '.');
+    if (cats.length) ins.push(cats[0][0] + ' took the biggest share: ' + Math.round(cats[0][1] / (A.spent || 1) * 100) + '% of spending.');
+    if (movers.length) { const up = movers.find(m => m.d > 0), dn = movers.find(m => m.d < 0); if (up) ins.push('Biggest rise: ' + up.c + ', up ' + kes(up.d) + '.'); if (dn) ins.push('Biggest drop: ' + dn.c + ', down ' + kes(-dn.d) + '.'); }
+    if (over.length) ins.push(over.length + (over.length === 1 ? ' budget line is' : ' budget lines are') + ' over: ' + over.slice(0, 3).map(x => x.c).join(', ') + '.');
+    if (A.income > 0) ins.push('You kept ' + Math.round((A.income - A.spent) / A.income * 100) + '% of income after spending' + (A.pots > 0 ? ', and moved ' + kes(A.pots) + ' into savings pots.' : '.'));
+    if (P.kind !== 'day' && elapsed > 1) ins.push('Spending on ' + daysWithSpend + ' of ' + elapsed + ' days; ' + (elapsed - daysWithSpend) + ' no-spend ' + (elapsed - daysWithSpend === 1 ? 'day' : 'days') + '.');
+    const bdi = dow.indexOf(Math.max(...dow)); if (P.kind !== 'day' && Math.max(...dow) > 0) ins.push(['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'][bdi] + ' are the heaviest spending day.');
+    if (trend.length > 2 && (P.kind === 'year' || P.kind === 'all')) { const t2 = trend.filter(t => t.spent > 0); if (t2.length > 1) { const hi = t2.reduce((a, b) => b.spent > a.spent ? b : a), lo = t2.reduce((a, b) => b.spent < a.spent ? b : a); ins.push('Highest month: ' + hi.label + ' (' + kes(hi.spent) + '). Lowest: ' + lo.label + ' (' + kes(lo.spent) + ').'); } }
+    // ---- deeper look ----
+    const ex = A.rows.filter(x => x.type === 'Expenses' && x.amt > 0), billCats = new Set(bills().map(b => b.cat).concat(['Rent', 'Water', 'Electricity', 'Wifi', 'Gas']));
+    const WANT = /treat|eating out|gift|shoe|cloth|textile|groom|beauty|hair|misc|okoa|entertain|outing/i;
+    const fixed = ex.filter(x => billCats.has(x.cat)).reduce((a, x) => a + x.amt, 0), wants = ex.filter(x => !billCats.has(x.cat) && WANT.test(x.cat)).reduce((a, x) => a + x.amt, 0);
+    const needs = A.spent - fixed - wants, top3 = cats.slice(0, 3).reduce((a, c) => a + c[1], 0);
+    const amts = ex.map(x => x.amt).sort((a, b) => a - b), median = amts.length ? (amts.length % 2 ? amts[(amts.length - 1) / 2] : (amts[amts.length / 2 - 1] + amts[amts.length / 2]) / 2) : 0;
+    const bands = [['Under 200', 0, 200], ['200 – 1,000', 200, 1000], ['1,000 – 5,000', 1000, 5000], ['Over 5,000', 5000, Infinity]].map(([l, a, b]) => { const r = ex.filter(x => x.amt >= a && x.amt < b); return { l, n: r.length, v: r.reduce((s, x) => s + x.amt, 0) }; });
+    const cnt = {}; ex.forEach(x => cnt[x.cat] = (cnt[x.cat] || 0) + 1); const often = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    const small = bands[0].n + bands[1].n, smallV = bands[0].v + bands[1].v;
+    let months = null;
+    if (P.kind === 'year' || P.kind === 'all') {
+      const live = trend.filter(t => t.spent > 0 || t.income > 0), n = live.length || 1;
+      const sd = (() => { const m = live.reduce((a, t) => a + t.spent, 0) / n; return Math.sqrt(live.reduce((a, t) => a + (t.spent - m) ** 2, 0) / n); })();
+      months = { n: live.length, avgSpent: live.reduce((a, t) => a + t.spent, 0) / n, avgIncome: live.reduce((a, t) => a + t.income, 0) / n, avgKept: live.reduce((a, t) => a + (t.income - t.spent), 0) / n,
+        overBudget: live.filter(t => t.plan > 0 && t.spent > t.plan).length, steady: live.length > 1 ? Math.round(sd / (live.reduce((a, t) => a + t.spent, 0) / n || 1) * 100) : null,
+        surplus: live.filter(t => t.income > t.spent).length };
+    }
+    const deep = { fixed, wants, needs, top3, median, bands, often, small, smallV, months, savRate: A.income > 0 ? A.pots / A.income * 100 : null };
+    if (A.spent > 0 && wants > 0) ins.push('Wants (treats, eating out, gifts, clothes, grooming and misc.) were ' + Math.round(wants / A.spent * 100) + '% of spending.');
+    if (small > 5 && A.spent > 0) ins.push(small + ' small spends under KES 1,000 added up to ' + kes(smallV) + ' (' + Math.round(smallV / A.spent * 100) + '% of spending). Small leaks add up.');
+    if (months && months.steady !== null) ins.push('Monthly spending ' + (months.steady < 20 ? 'is steady' : months.steady < 45 ? 'swings a little' : 'swings a lot') + ' (about ' + months.steady + '% up or down from the average month).');
+    const fees = P.kind === 'month' ? ['henry', 'essie'].reduce((a, w) => a + (fzState(w).fees[P.from.slice(0, 7)] || 0), 0) : 0;
+    const bl = P.kind === 'month' ? bills().map(b => [b, billStatus(b, P.from.slice(0, 7) + '-' + pad(Math.min(b.due, 28)))]) : [];
+    // ---- 31.2: score, watch list, forecast, running totals ----
+    const isNow = P.from <= today() && P.to >= today(), frac = total ? elapsed / total : 1;
+    const ratio = planSoFar > 0 ? A.spent / planSoFar : null, keptRate = A.income > 0 ? (A.income - A.spent) / A.income : null, potRate = A.income > 0 ? A.pots / A.income : null;
+    const sBud = ratio === null ? 25 : ratio <= .9 ? 40 : ratio <= 1 ? 34 : ratio <= 1.1 ? 24 : ratio <= 1.3 ? 14 : 5;
+    const sKept = keptRate === null ? 15 : keptRate >= .3 ? 30 : keptRate >= .2 ? 25 : keptRate >= .1 ? 18 : keptRate >= 0 ? 10 : 0;
+    const sPot = potRate === null ? 7 : potRate >= .1 ? 15 : potRate >= .05 ? 10 : potRate > 0 ? 6 : 0;
+    const sOver = Math.max(0, 15 - 3 * over.length), score = Math.round(sBud + sKept + sPot + sOver);
+    const grade = score >= 80 ? 'Excellent' : score >= 65 ? 'Good' : score >= 50 ? 'Fair' : 'Needs attention';
+    const scoreWhy = [ratio === null ? null : ratio <= 1 ? 'within budget' : Math.round((ratio - 1) * 100) + '% over budget pace', keptRate === null ? null : Math.round(keptRate * 100) + '% of income kept', potRate === null ? null : Math.round(potRate * 100) + '% saved to pots', over.length ? over.length + ' lines over' : 'no lines over'].filter(Boolean);
+    const watch = isNow && P.kind !== 'day' && frac > 0 && frac < 1 ? lines.filter(x => x.plan > 0 && !billCats.has(x.c) && x.act > 0).map(x => ({ c: x.c, proj: x.act / frac, plan: x.plan, act: x.act })).filter(x => x.proj > x.plan * 1.05 && x.act <= x.plan * 1.5).sort((a, b) => (b.proj - b.plan) - (a.proj - a.plan)).slice(0, 4) : [];
+    const forecast = isNow && P.kind !== 'day' && P.kind !== 'all' && frac > 0 && frac < 1 ? A.spent / frac : null;
+    let run = 0; const cum = (P.kind === 'week' || P.kind === 'month') ? trend.map((t, i) => ({ label: t.label, k: t.k, v: t.k <= today() ? (run += t.spent) : null, pace: planTot * (i + 1) / trend.length })) : [];
+    return { score, grade, scoreWhy, watch, forecast, cum, isNow, deep, P, Pv, A, B, plan, planTot, planSoFar, cats, lines, over, movers, big, dow, who, trend, elapsed, total, avg, proj, ins, fees, bl, goals: goals().map(g => [g, goalStatus(g)]) };
+  }
+  // ---- 31.2: report visuals (screen) ----
+  const kf = n => { const a = Math.abs(n); return (n < 0 ? '−' : '') + (a >= 1e6 ? (a / 1e6).toFixed(a >= 1e7 ? 0 : 1) + 'M' : a >= 1e3 ? (a / 1e3).toFixed(a >= 1e4 ? 0 : 1) + 'k' : Math.round(a)); };
+  const C = { spend: '#ff5a36', income: '#1fb37a', budget: '#8a93a6', pots: '#6c8cff', ink: '#0f1420' };
+  function ring(pct, size, stroke, col, label, sub) {
+    const r = (size - stroke) / 2, c = 2 * Math.PI * r, p = Math.max(0, Math.min(1, pct));
+    return '<svg viewBox="0 0 ' + size + ' ' + size + '" width="' + size + '" height="' + size + '" class="rpring"><circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="' + stroke + '"/>'
+      + '<circle class="rpsweep" style="--c:' + c.toFixed(1) + ';--p:' + (c * p).toFixed(1) + '" cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke="' + col + '" stroke-width="' + stroke + '" stroke-linecap="round" stroke-dasharray="' + (c * p).toFixed(1) + ' ' + c.toFixed(1) + '" transform="rotate(-90 ' + size / 2 + ' ' + size / 2 + ')"/>'
+      + '<text x="50%" y="48%" text-anchor="middle" class="rpringv">' + label + '</text><text x="50%" y="66%" text-anchor="middle" class="rprings">' + sub + '</text></svg>';
+  }
+  function lineChart(series, labels, opt) {   // series: [{vals:[n|null], col, fill, dash, name}]
+    const W = 340, H = 170, L = 34, R = 8, T = 10, Bm = 22, all = series.flatMap(s => s.vals.filter(v => v !== null && v !== undefined));
+    const max = Math.max(1, ...all) * 1.08, n = labels.length, x = i => L + (n === 1 ? (W - L - R) / 2 : i * (W - L - R) / (n - 1)), y = v => T + (H - T - Bm) * (1 - v / max);
+    let g = '';
+    [0, .5, 1].forEach(f => { const v = max / 1.08 * f, yy = y(v); g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + yy.toFixed(1) + '" y2="' + yy.toFixed(1) + '" class="rpgrid"/><text x="' + (L - 6) + '" y="' + (yy + 3).toFixed(1) + '" text-anchor="end" class="rpax">' + kf(v) + '</text>'; });
+    const step = Math.ceil(n / 7); labels.forEach((l, i) => { if (i % step === 0 || i === n - 1) g += '<text x="' + x(i).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle" class="rpax">' + esc(l) + '</text>'; });
+    let defs = '', paths = '';
+    series.forEach((s, si) => {
+      const pts = s.vals.map((v, i) => v === null || v === undefined ? null : [x(i), y(v)]).filter(Boolean); if (!pts.length) return;
+      const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+      if (s.fill) { defs += '<linearGradient id="rpg' + si + '" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="' + s.col + '" stop-opacity=".35"/><stop offset="1" stop-color="' + s.col + '" stop-opacity="0"/></linearGradient>'; paths += '<path d="' + d + ' L' + pts[pts.length - 1][0].toFixed(1) + ' ' + y(0).toFixed(1) + ' L' + pts[0][0].toFixed(1) + ' ' + y(0).toFixed(1) + ' Z" fill="url(#rpg' + si + ')" class="rpareaf"/>'; }
+      paths += '<path pathLength="1" class="' + (s.dash ? 'rpdash' : 'rpdraw') + '" d="' + d + '" fill="none" stroke="' + s.col + '" stroke-width="' + (s.dash ? 1.6 : 2.6) + '" stroke-linejoin="round" stroke-linecap="round"' + (s.dash ? ' stroke-dasharray="5 4"' : '') + '/>';
+      if (!s.dash) { const lp = pts[pts.length - 1]; paths += '<circle cx="' + lp[0].toFixed(1) + '" cy="' + lp[1].toFixed(1) + '" r="4" fill="' + s.col + '" stroke="var(--card)" stroke-width="2"/>'; }
+    });
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="rpchart"><defs>' + defs + '</defs>' + g + paths + '</svg><div class="rpkey">' + series.map(s => '<span><i style="background:' + s.col + (s.dash ? ';height:2px;border-radius:0' : '') + '"></i>' + esc(s.name) + '</span>').join('') + '</div>';
+  }
+  function donut2(cats, total) {
+    const top = cats.slice(0, 6), rest = cats.slice(6).reduce((a, x) => a + x[1], 0), parts = top.concat(rest > 0 ? [['Other', rest]] : []);
+    let a0 = -Math.PI / 2, svg = ''; const R = 74, w = 22, cx = 84, cy = 84;
+    parts.forEach(([c, v], i) => {
+      const frac = v / (total || 1), a1 = a0 + frac * Math.PI * 2 - (parts.length > 1 ? .025 : 0), big = a1 - a0 > Math.PI ? 1 : 0;
+      const p = ang => (cx + R * Math.cos(ang)).toFixed(2) + ' ' + (cy + R * Math.sin(ang)).toFixed(2);
+      svg += parts.length === 1 ? '<circle cx="' + cx + '" cy="' + cy + '" r="' + R + '" fill="none" stroke="' + PAL[0] + '" stroke-width="' + w + '"/>' : '<path d="M' + p(a0) + 'A' + R + ' ' + R + ' 0 ' + big + ' 1 ' + p(a1) + '" fill="none" stroke="' + (c === 'Other' ? PAL[9] : PAL[i]) + '" stroke-width="' + w + '" stroke-linecap="butt" pathLength="1" class="rpseg" style="animation-delay:' + (i * 90) + 'ms"/>';
+      a0 = a0 + frac * Math.PI * 2;
+    });
+    const lead = parts[0];
+    return '<div class="rpdonut"><svg viewBox="0 0 168 168" width="150" height="150">' + svg + '<text x="84" y="80" text-anchor="middle" class="rpdv">' + Math.round(lead[1] / (total || 1) * 100) + '%</text><text x="84" y="98" text-anchor="middle" class="rpds">' + esc(String(lead[0]).slice(0, 16)) + '</text></svg>'
+      + '<div class="rplist">' + parts.map(([c, v], i) => '<div><i style="background:' + (c === 'Other' ? PAL[9] : PAL[i]) + '"></i><span>' + esc(c) + '</span><b>' + kf(v) + '</b><em>' + Math.round(v / (total || 1) * 100) + '%</em></div>').join('') + '</div></div>';
+  }
+  function bullets(lines) {
+    return lines.map(x => {
+      const pct = x.plan ? x.act / x.plan : 0, col = pct > 1.001 ? '#e5484d' : pct >= .8 ? '#f5a524' : '#1fb37a', w = Math.min(100, pct * 100 / 1.25);
+      return '<div class="rpbul"><div class="rpbt"><span>' + esc(x.c) + '</span><b style="color:' + col + '">' + Math.round(pct * 100) + '%</b></div><div class="rpbtrack"><i class="rpgrow" style="width:' + w.toFixed(1) + '%;background:' + col + '"></i><u style="left:' + (100 / 1.25).toFixed(1) + '%"></u></div><small>' + kes(x.act) + ' of ' + kes(x.plan) + '</small></div>';
+    }).join('');
+  }
+  function heat(dow) {
+    const mx = Math.max(1, ...dow);
+    return '<div class="rpheat">' + ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((l, i) => '<div><i class="rppop" style="animation-delay:' + (i * 45) + 'ms;background:rgba(255,90,54,' + (0.08 + .92 * dow[i] / mx).toFixed(2) + ')"></i><span>' + l + '</span><small>' + kf(dow[i]) + '</small></div>').join('') + '</div>';
+  }
+  function analysisHtml(X) {
+    const { A, B, D = X.deep } = X, ch = B && B.spent ? Math.round((A.spent - B.spent) / B.spent * 100) : null, used = X.planTot ? A.spent / X.planTot : 0;
+    const scCol = X.score >= 80 ? '#1fb37a' : X.score >= 65 ? '#6c8cff' : X.score >= 50 ? '#f5a524' : '#e5484d';
+    let h = '<div class="rphero"><div class="rph1"><div><small>Spent</small><div class="rpbig" data-v="' + Math.round(A.spent) + '">' + kes(A.spent) + '</div>'
+      + (ch !== null ? '<span class="rpchip ' + (ch > 0 ? 'up' : 'down') + '">' + (ch > 0 ? '▲ ' : '▼ ') + Math.abs(ch) + '% vs ' + esc(X.P.kind === 'day' ? 'day before' : 'last ' + X.P.kind) + '</span>' : '')
+      + (X.forecast ? '<p class="rpfc">Heading for ' + kes(X.forecast) + ' by the end of the ' + X.P.kind + '</p>' : '') + '</div>'
+      + (X.planTot ? ring(used, 108, 11, used > 1 ? '#ff6b6b' : used > .85 ? '#ffc04d' : '#3ee0a1', Math.round(used * 100) + '%', 'of budget') : '') + '</div>'
+      + '<div class="rpkpis"><div><small>Income</small><b>' + kf(A.income) + '</b></div><div><small>Kept</small><b class="' + (A.income - A.spent < 0 ? 'neg' : '') + '">' + kf(A.income - A.spent) + '</b></div><div><small>Saved</small><b>' + kf(A.pots) + '</b></div>' + (X.P.kind !== 'day' ? '<div><small>Per day</small><b>' + kf(X.avg) + '</b></div>' : '') + '</div></div>';
+    h += '<div class="rpcard rpscore"><svg viewBox="0 0 64 64" width="64" height="64"><circle cx="32" cy="32" r="27" fill="none" stroke="var(--line)" stroke-width="7"/><circle class="rpsweep" style="--c:169.6;--p:' + (169.6 * X.score / 100).toFixed(1) + '" cx="32" cy="32" r="27" fill="none" stroke="' + scCol + '" stroke-width="7" stroke-linecap="round" stroke-dasharray="' + (169.6 * X.score / 100).toFixed(1) + ' 169.6" transform="rotate(-90 32 32)"/><text x="32" y="38" text-anchor="middle" class="rpscv">' + X.score + '</text></svg><div><small>Kibubu score</small><b style="color:' + scCol + '">' + X.grade + '</b><p>' + esc(X.scoreWhy.join(' · ')) + '</p></div></div>';
+    if (X.ins.length) h += '<div class="rpcard"><h5>Highlights</h5>' + X.ins.slice(0, 4).map((s, i) => '<p class="rpins"><i>' + (i + 1) + '</i>' + esc(s) + '</p>').join('') + '</div>';
+    if (X.watch.length) h += '<div class="rpcard rpwatch"><h5>Watch list</h5>' + X.watch.map(w => '<div class="rprow"><span>' + esc(w.c) + '</span><b>on track for ' + kes(w.proj) + '</b></div><small class="rpmute">budget ' + kes(w.plan) + ' · ' + kes(w.act) + ' so far</small>').join('') + '</div>';
+    if (X.cum.length > 1) h += '<div class="rpcard"><h5>Spending vs budget pace</h5>' + lineChart([{ name: 'Budget pace', col: C.budget, dash: true, vals: X.cum.map(c => c.pace) }, { name: 'Spent so far', col: C.spend, fill: true, vals: X.cum.map(c => c.v) }], X.cum.map(c => c.label)) + '</div>';
+    else if (X.trend.length > 1) h += '<div class="rpcard"><h5>Income and spending by month</h5>' + lineChart([{ name: 'Income', col: C.income, fill: true, vals: X.trend.map(t => t.income) }, { name: 'Spending', col: C.spend, fill: true, vals: X.trend.map(t => t.spent) }, { name: 'Budget', col: C.budget, dash: true, vals: X.trend.map(t => t.plan || null) }], X.trend.map(t => t.label)) + '</div>';
+    if (X.cats.length) h += '<div class="rpcard"><h5>Where it went</h5>' + donut2(X.cats, A.spent) + '</div>';
+    const L = X.lines.filter(x => x.plan > 0 && x.act > 0).sort((a, b) => b.act / b.plan - a.act / a.plan).slice(0, 8);
+    if (L.length) h += '<div class="rpcard"><h5>Budget lines</h5>' + bullets(L) + '<p class="rpmute rpnote">Bar shows spend against budget; the tick is 100%.</p></div>';
+    if (A.spent > 0) {
+      const sp = [['Fixed bills', D.fixed, '#6c8cff'], ['Needs', D.needs, '#1fb37a'], ['Wants', D.wants, '#ff5a36']];
+      h += '<div class="rpcard"><h5>Spending habits</h5><div class="rpsplit">' + sp.filter(p => p[1] > 0).map(p => '<i style="flex:' + p[1] + ';background:' + p[2] + '"></i>').join('') + '</div><div class="rpsplitk">' + sp.map(p => '<div><i style="background:' + p[2] + '"></i><span>' + p[0] + '</span><b>' + Math.round(p[1] / A.spent * 100) + '%</b></div>').join('') + '</div>'
+        + (X.P.kind !== 'day' && X.dow.some(v => v > 0) ? '<p class="rpsub">By weekday</p>' + heat(X.dow) : '')
+        + '<div class="rpstats"><div><small>Typical spend</small><b>' + kf(D.median) + '</b></div><div><small>Top 3 lines</small><b>' + Math.round(D.top3 / A.spent * 100) + '%</b></div><div><small>Under 1k</small><b>' + Math.round(D.smallV / A.spent * 100) + '%</b></div>' + (D.savRate !== null ? '<div><small>Savings rate</small><b>' + Math.round(D.savRate) + '%</b></div>' : '') + '</div></div>';
+    }
+    if (D.months) h += '<div class="rpcard"><h5>The average month</h5><div class="rpstats"><div><small>Income</small><b>' + kf(D.months.avgIncome) + '</b></div><div><small>Spending</small><b>' + kf(D.months.avgSpent) + '</b></div><div><small>Kept</small><b class="' + (D.months.avgKept < 0 ? 'neg' : '') + '">' + kf(D.months.avgKept) + '</b></div></div><div class="rprow"><span>Months with money left over</span><b>' + D.months.surplus + ' of ' + D.months.n + '</b></div><div class="rprow"><span>Months over budget</span><b>' + D.months.overBudget + ' of ' + D.months.n + '</b></div>' + (D.months.steady !== null ? '<div class="rprow"><span>Month-to-month swing</span><b>±' + D.months.steady + '%</b></div>' : '') + '</div>';
+    if (X.movers.length) h += '<div class="rpcard"><h5>Biggest changes</h5>' + X.movers.slice(0, 4).map(m => '<div class="rprow"><span>' + esc(m.c) + '</span><b class="' + (m.d > 0 ? 'neg' : 'pos') + '">' + (m.d > 0 ? '+' : '−') + kf(Math.abs(m.d)) + '</b></div>').join('') + '</div>';
+    if (X.P.kind === 'day' && X.big.length) h += '<div class="rpcard"><h5>Today\'s spends</h5>' + X.big.map(x => '<div class="rprow"><span>' + esc(x.cat) + (x.note ? ' <small class="rpmute">' + esc(String(x.note).slice(0, 28)) + '</small>' : '') + '</span><b>' + kf(x.amt) + '</b></div>').join('') + '</div>';
+    if (X.bl.length) h += '<div class="rpcard"><h5>Bills</h5>' + X.bl.map(([b, s]) => '<div class="rprow"><span>' + esc(b.name) + '</span><b class="' + (s.done ? 'pos' : '') + '">' + (s.done ? '✓ Paid' : s.paid ? kf(s.paid) + ' of ' + kf(s.amt) : 'Not paid') + '</b></div>').join('') + '</div>';
+    if (X.goals.length && X.P.kind !== 'day' && X.P.kind !== 'week') h += '<div class="rpcard"><h5>Goals</h5>' + X.goals.map(([g, s]) => '<div class="rprow"><span>' + esc(g.name) + '</span><b>' + Math.round(s.pct) + '%</b></div><div class="rpbtrack"><i style="width:' + s.pct + '%;background:' + C.pots + '"></i></div>').join('') + '</div>';
+    if (X.fees) h += '<div class="rpcard"><div class="rprow"><span>Fuliza fees this month</span><b class="neg">' + kes(X.fees) + '</b></div></div>';
     return h;
   }
-  /* a small one-page PDF, drawn by hand (no libraries) */
-  function reportPdf(R) {
-    const lat = s => String(s).replace(/[–—]/g, '-').replace(/[▲]/g, '+').replace(/[▼]/g, '-').replace(/✓/g, 'paid:').replace(/[^\x20-\x7e]/g, '');
+  // ---- 31.2: report PDF, same look ----
+  function analysisPdf(X) {
+    const lat = s => String(s).replace(/[–—]/g, '-').replace(/▲/g, '+').replace(/▼/g, '-').replace(/−/g, '-').replace(/[±]/g, '+/-').replace(/✓/g, '').replace(/[^\x20-\x7e]/g, '');
     const pe = s => lat(s).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
-    const ops = []; let y = 800;
-    const text = (x, yy, s, size, bold, rgb) => ops.push((rgb ? rgb.join(' ') + ' rg ' : '0.1 0.1 0.1 rg ') + 'BT /' + (bold ? 'F2' : 'F1') + ' ' + size + ' Tf ' + x + ' ' + yy + ' Td (' + pe(s) + ') Tj ET');
-    const rect = (x, yy, w, h, rgb) => ops.push(rgb.join(' ') + ' rg ' + x + ' ' + yy + ' ' + w + ' ' + h + ' re f');
-    const row = (l, r, bold) => { text(48, y, l, 11, bold); text(400, y, r, 11, true); y -= 17; };
-    const head = s => { y -= 8; text(48, y, s, 13, true, [0.85, 0.2, 0.15]); y -= 18; };
-    text(48, y, 'Kibubu - ' + monthLabel(R.ym) + ' report', 20, true); y -= 20;
-    text(48, y, 'Henry & Essie - made ' + new Date().toLocaleDateString('en-GB'), 10, false, [0.45, 0.45, 0.45]); y -= 26;
-    row('Spent', kes(R.spent), true); rect(48, y + 6, 500, 7, [0.9, 0.9, 0.9]); rect(48, y + 6, Math.min(500, R.budget ? R.spent / R.budget * 500 : 0), 7, R.spent > R.budget ? [0.85, 0.2, 0.15] : [0.13, 0.55, 0.35]); y -= 10;
-    row('Budgeted', kes(R.budget)); row('Income', kes(R.income)); row('Saved', kes(R.saved));
-    if (R.spentPrev) row('Spent in ' + monthLabel(R.prev), kes(R.spentPrev));
-    head('Biggest spends'); R.top.forEach(([c, v]) => { row(c, kes(v)); rect(48, y + 9, Math.max(2, v / (R.top[0][1] || 1) * 300), 4, [0.3, 0.3, 0.3]); y -= 4; });
-    if (R.over.length) { head('Over budget'); R.over.forEach(([c, v]) => row(c, '+' + kes(v))); }
-    head('Bills'); R.bl.forEach(([b, s]) => row(b.name + ' (due ' + s.c.due.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ')', s.done ? 'paid ' + kes(s.paid) : s.paid ? kes(s.paid) + ' of ' + kes(s.amt) : 'not paid'));
-    if (R.goals.length) { head('Savings goals'); R.goals.forEach(([g, s]) => row(g.name + ' (' + kes(s.target) + ' by ' + monthLabel(g.by) + ')', Math.round(s.pct) + '%')); }
-    if (R.fees) { head('Fuliza'); row('Fees paid', kes(R.fees)); }
-    const content = ops.join('\n'), objs = [];
-    objs.push('<< /Type /Catalog /Pages 2 0 R >>');
-    objs.push('<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
-    objs.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>');
-    objs.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
-    objs.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
-    objs.push('<< /Length ' + content.length + ' >>\nstream\n' + content + '\nendstream');
+    const rgb = h => [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) / 255).toFixed(3)).join(' ');
+    const pages = [[]]; let y = 842; const ops = () => pages[pages.length - 1];
+    const need = h => { if (y - h < 56) { pages.push([]); y = 800; } };
+    const text = (x, yy, s, size, bold, col, right) => { const t = pe(s); const w = right ? lat(s).length * size * (bold ? .56 : .52) : 0; ops().push(rgb(col || '#1a1f2b') + ' rg BT /' + (bold ? 'F2' : 'F1') + ' ' + size + ' Tf ' + (x - w).toFixed(1) + ' ' + yy.toFixed(1) + ' Td (' + t + ') Tj ET'); };
+    const rect = (x, yy, w, h, col) => ops().push(rgb(col) + ' rg ' + x.toFixed(1) + ' ' + yy.toFixed(1) + ' ' + Math.max(0, w).toFixed(1) + ' ' + Math.max(0, h).toFixed(1) + ' re f');
+    const arc = (cx, cy, r, a0, a1, wdt, col) => { const st = Math.max(2, Math.ceil(Math.abs(a1 - a0) / .06)); let p = ''; for (let k = 0; k <= st; k++) { const a = a0 + (a1 - a0) * k / st; p += (cx + r * Math.cos(a)).toFixed(1) + ' ' + (cy + r * Math.sin(a)).toFixed(1) + (k ? ' l ' : ' m '); } ops().push(rgb(col) + ' RG ' + wdt + ' w 0 J ' + p + 'S'); };
+    const poly = (pts, col, wdt, dash) => { if (pts.length < 2) return; ops().push(rgb(col) + ' RG ' + wdt + ' w ' + (dash ? '[4 3] 0 d ' : '[] 0 d ') + pts.map((p, i) => p[0].toFixed(1) + ' ' + p[1].toFixed(1) + (i ? ' l' : ' m')).join(' ') + ' S [] 0 d'); };
+    const card = (h, title) => { need(h + 14); y -= 10; rect(40, y - h, 515, h, '#f4f5f8'); if (title) text(56, y - 22, title.toUpperCase(), 9, true, '#7a8194'); return y - (title ? 40 : 16); };
+    const { A, B, deep: D } = X, used = X.planTot ? A.spent / X.planTot : 0, ch = B && B.spent ? Math.round((A.spent - B.spent) / B.spent * 100) : null;
+    // hero band
+    rect(0, 842 - 190, 595, 190, '#10151f'); rect(0, 842 - 190, 595, 4, '#ff5a36');
+    text(40, 800, 'KIBUBU REPORT', 10, true, '#ff8a6b'); text(40, 780, X.P.label, 15, true, '#ffffff');
+    text(40, 742, 'Spent', 10, false, '#aab2c5'); text(40, 712, kes(A.spent), 30, true, '#ffffff');
+    if (ch !== null) text(40, 692, (ch > 0 ? '+' : '-') + Math.abs(ch) + '% vs ' + (X.P.kind === 'day' ? 'day before' : 'last ' + X.P.kind), 10, true, ch > 0 ? '#ff8a6b' : '#3ee0a1');
+    if (X.planTot) { arc(500, 730, 38, 0, Math.PI * 2, 9, '#2a3140'); arc(500, 730, 38, Math.PI / 2, Math.PI / 2 - Math.min(1, used) * Math.PI * 2, 9, used > 1 ? '#ff6b6b' : used > .85 ? '#ffc04d' : '#3ee0a1'); text(500 + 14, 728, Math.round(used * 100) + '%', 14, true, '#ffffff', true); text(483, 713, 'of budget', 7, false, '#aab2c5'); }
+    const kp = [['Income', kf(A.income)], ['Kept', kf(A.income - A.spent)], ['Saved', kf(A.pots)], ['Per day', X.P.kind === 'day' ? '-' : kf(X.avg)]];
+    kp.forEach(([l, v], i) => { const x = 40 + i * 130; text(x, 680, l, 9, false, '#aab2c5'); text(x, 664, v, 14, true, '#ffffff'); });
+    y = 842 - 196;
+    // score + highlights
+    let yy = card(118, 'Kibubu score');
+    const scCol = X.score >= 80 ? '#1fb37a' : X.score >= 65 ? '#6c8cff' : X.score >= 50 ? '#f5a524' : '#e5484d';
+    arc(90, yy - 30, 26, 0, Math.PI * 2, 7, '#dfe2ea'); arc(90, yy - 30, 26, Math.PI / 2, Math.PI / 2 - X.score / 100 * Math.PI * 2, 7, scCol); text(101, yy - 35, String(X.score), 15, true, '#1a1f2b', true);
+    text(135, yy - 22, X.grade, 15, true, scCol); text(135, yy - 40, X.scoreWhy.join('  -  '), 9.5, false, '#555b6b');
+    if (X.forecast) text(135, yy - 56, 'Heading for ' + kes(X.forecast) + ' by the end of the ' + X.P.kind, 9.5, true, '#1a1f2b');
+    y -= 118;
+    if (X.ins.length) { const ins = X.ins.slice(0, 4); yy = card(34 + ins.length * 18, 'Highlights'); ins.forEach((s, i) => { rect(56, yy - 2 - i * 18, 4, 4, '#ff5a36'); text(68, yy - 5 - i * 18, s.slice(0, 98), 9.5); }); y -= 34 + ins.length * 18; }
+    if (X.watch.length) { yy = card(34 + X.watch.length * 16, 'Watch list'); X.watch.forEach((w, i) => { text(56, yy - 4 - i * 16, w.c, 10); text(540, yy - 4 - i * 16, 'on track for ' + kes(w.proj) + ' (budget ' + kes(w.plan) + ')', 10, true, '#e5484d', true); }); y -= 34 + X.watch.length * 16; }
+    // trend chart
+    const lineSeries = X.cum.length > 1 ? { title: 'Spending vs budget pace', labels: X.cum.map(c => c.label), s: [{ v: X.cum.map(c => c.pace), col: '#8a93a6', dash: true }, { v: X.cum.map(c => c.v), col: '#ff5a36' }] }
+      : X.trend.length > 1 ? { title: 'Income (green) and spending (orange) by month', labels: X.trend.map(t => t.label), s: [{ v: X.trend.map(t => t.income), col: '#1fb37a' }, { v: X.trend.map(t => t.spent), col: '#ff5a36' }, { v: X.trend.map(t => t.plan || null), col: '#8a93a6', dash: true }] } : null;
+    if (lineSeries) {
+      yy = card(190, lineSeries.title); const x0 = 80, x1 = 535, top = yy - 6, bot = yy - 128, n = lineSeries.labels.length;
+      const mx = Math.max(1, ...lineSeries.s.flatMap(s => s.v.filter(v => v !== null))) * 1.08, X_ = i => x0 + (n === 1 ? 0 : i * (x1 - x0) / (n - 1)), Y_ = v => bot + (top - bot) * v / mx;
+      [0, .5, 1].forEach(f => { const v = mx / 1.08 * f; poly([[x0, Y_(v)], [x1, Y_(v)]], '#dfe2ea', .6); text(x0 - 6, Y_(v) - 3, kf(v), 7.5, false, '#7a8194', true); });
+      const st = Math.ceil(n / 8); lineSeries.labels.forEach((l, i) => { if (i % st === 0 || i === n - 1) text(X_(i) - 6, bot - 12, l, 7.5, false, '#7a8194'); });
+      lineSeries.s.forEach(s => poly(s.v.map((v, i) => v === null ? null : [X_(i), Y_(v)]).filter(Boolean), s.col, s.dash ? 1.2 : 2.2, s.dash));
+      y -= 190;
+    }
+    // donut + legend
+    if (X.cats.length) {
+      yy = card(178, 'Where it went'); const cx = 120, cy = yy - 62, top = X.cats.slice(0, 6), rest = X.cats.slice(6).reduce((a, x) => a + x[1], 0), parts = top.concat(rest > 0 ? [['Other', rest]] : []);
+      let a0 = Math.PI / 2; parts.forEach(([c, v], i) => { const a1 = a0 - v / (A.spent || 1) * Math.PI * 2; arc(cx, cy, 50, a0 - .02, a1 + .02, 18, c === 'Other' ? PAL[9] : PAL[i]); a0 = a1; });
+      text(cx + 14, cy - 4, Math.round(parts[0][1] / (A.spent || 1) * 100) + '%', 15, true, '#1a1f2b', true);
+      parts.forEach(([c, v], i) => { const ly = yy - 8 - i * 17; rect(230, ly - 1, 8, 8, c === 'Other' ? PAL[9] : PAL[i]); text(246, ly, String(c).slice(0, 34), 9.5); text(540, ly, kes(v) + '   ' + Math.round(v / (A.spent || 1) * 100) + '%', 9.5, true, '#1a1f2b', true); });
+      y -= 178;
+    }
+    // budget bullets
+    const L = X.lines.filter(x => x.plan > 0 && x.act > 0).sort((a, b) => b.act / b.plan - a.act / a.plan).slice(0, 8);
+    if (L.length) { yy = card(34 + L.length * 26, 'Budget lines'); L.forEach((x, i) => { const p = x.act / x.plan, col = p > 1.001 ? '#e5484d' : p >= .8 ? '#f5a524' : '#1fb37a', ly = yy - i * 26; text(56, ly - 4, x.c, 9.5); text(540, ly - 4, Math.round(p * 100) + '%  ' + kes(x.act) + ' / ' + kes(x.plan), 9, true, col, true); rect(56, ly - 16, 484, 5, '#e3e6ee'); rect(56, ly - 16, Math.min(484, p / 1.25 * 484), 5, col); rect(56 + 484 / 1.25, ly - 18, 1.2, 9, '#1a1f2b'); }); y -= 34 + L.length * 26; }
+    // habits
+    if (A.spent > 0) {
+      yy = card(162, 'Spending habits'); let x0 = 56; const sp = [['Fixed bills', D.fixed, '#6c8cff'], ['Needs', D.needs, '#1fb37a'], ['Wants', D.wants, '#ff5a36']];
+      sp.forEach(([l, v, c]) => { const w = v / A.spent * 484; rect(x0, yy - 10, w, 10, c); x0 += w; }); sp.forEach(([l, v, c], i) => { rect(56 + i * 160, yy - 27, 7, 7, c); text(68 + i * 160, yy - 26, l + ' ' + Math.round(v / A.spent * 100) + '%', 9); });
+      if (X.P.kind !== 'day') { const mx = Math.max(1, ...X.dow); ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach((l, i) => { const a = .1 + .9 * X.dow[i] / mx, c = '#' + [255, 90, 54].map(v => Math.round(255 - (255 - v) * a).toString(16).padStart(2, '0')).join(''); rect(56 + i * 69, yy - 70, 62, 30, c); text(60 + i * 69, yy - 82, l + '  ' + kf(X.dow[i]), 8, false, '#555b6b'); }); }
+      const stt = [['Typical spend', kf(D.median)], ['Top 3 lines', Math.round(D.top3 / A.spent * 100) + '%'], ['Under 1k', Math.round(D.smallV / A.spent * 100) + '%'], ['Savings rate', D.savRate === null ? '-' : Math.round(D.savRate) + '%']];
+      stt.forEach(([l, v], i) => { text(56 + i * 125, yy - 102, l, 8.5, false, '#7a8194'); text(56 + i * 125, yy - 116, v, 12, true); });
+      y -= 162;
+    }
+    if (D.months) { yy = card(96, 'The average month'); [['Income', kf(D.months.avgIncome)], ['Spending', kf(D.months.avgSpent)], ['Kept', kf(D.months.avgKept)]].forEach(([l, v], i) => { text(56 + i * 160, yy - 4, l, 8.5, false, '#7a8194'); text(56 + i * 160, yy - 20, v, 13, true); }); text(56, yy - 42, 'Money left over in ' + D.months.surplus + ' of ' + D.months.n + ' months  -  over budget in ' + D.months.overBudget + ' of ' + D.months.n + (D.months.steady !== null ? '  -  monthly swing +/-' + D.months.steady + '%' : ''), 9.5); y -= 96; }
+    if (X.movers.length) { const mv = X.movers.slice(0, 4); yy = card(34 + mv.length * 16, 'Biggest changes'); mv.forEach((m, i) => { text(56, yy - 4 - i * 16, m.c, 10); text(540, yy - 4 - i * 16, (m.d > 0 ? '+' : '-') + kes(Math.abs(m.d)), 10, true, m.d > 0 ? '#e5484d' : '#1fb37a', true); }); y -= 34 + mv.length * 16; }
+    if (X.bl.length) { yy = card(34 + X.bl.length * 16, 'Bills'); X.bl.forEach(([b, s], i) => { text(56, yy - 4 - i * 16, b.name, 10); text(540, yy - 4 - i * 16, s.done ? 'Paid' : s.paid ? kes(s.paid) + ' of ' + kes(s.amt) : 'Not paid', 10, true, s.done ? '#1fb37a' : '#1a1f2b', true); }); y -= 34 + X.bl.length * 16; }
+    if (X.goals.length && X.P.kind !== 'day' && X.P.kind !== 'week') { yy = card(34 + X.goals.length * 26, 'Goals'); X.goals.forEach(([g, s], i) => { const ly = yy - i * 26; text(56, ly - 4, g.name + ' - ' + kes(s.target) + ' by ' + monthLabel(g.by), 9.5); text(540, ly - 4, Math.round(s.pct) + '%', 10, true, '#1a1f2b', true); rect(56, ly - 16, 484, 5, '#e3e6ee'); rect(56, ly - 16, s.pct / 100 * 484, 5, '#6c8cff'); }); y -= 34 + X.goals.length * 26; }
+    const objs = ['<< /Type /Catalog /Pages 2 0 R >>', null, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'], kids = [];
+    pages.forEach((p, i) => { p.push('0.55 0.58 0.65 rg BT /F1 8 Tf 40 28 Td (' + pe('Kibubu  -  ' + X.P.label + '  -  made ' + new Date().toLocaleDateString('en-GB') + '  -  page ' + (i + 1) + ' of ' + pages.length) + ') Tj ET'); const c = p.join('\n'); objs.push('<< /Length ' + c.length + ' >>\nstream\n' + c + '\nendstream'); const cid = objs.length; objs.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' + cid + ' 0 R >>'); kids.push(objs.length); });
+    objs[1] = '<< /Type /Pages /Kids [' + kids.map(k => k + ' 0 R').join(' ') + '] /Count ' + kids.length + ' >>';
     let pdf = '%PDF-1.4\n'; const offs = [];
     objs.forEach((o, i) => { offs.push(pdf.length); pdf += (i + 1) + ' 0 obj\n' + o + '\nendobj\n'; });
     const xref = pdf.length;
     pdf += 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n' + offs.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('') + 'trailer\n<< /Size ' + (objs.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF';
     return new Blob([pdf], { type: 'application/pdf' });
   }
-  async function savePdf(R) {
-    const blob = reportPdf(R), fname = 'Kibubu ' + monthLabel(R.ym) + ' report.pdf';
+  let showAll = false;
+  async function savePdf(X) {
+    const blob = analysisPdf(X), fname = 'Kibubu report - ' + X.P.label.replace(/[^A-Za-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim() + '.pdf';
     try { const f = new File([blob], fname, { type: 'application/pdf' }); if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: fname }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fname; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
   }
+  // kept for the 1st-of-the-month notification link
+  const report = ym => analyse(periodOf('month', ym + '-01'));
 
   /* ---------------- the screen ---------------- */
   const css = document.createElement('style');
@@ -207,20 +421,108 @@
   .mpform input,.mpform select{min-height:44px;border-radius:12px;border:0;background:var(--bg);color:var(--ink);padding:0 12px;font:500 15px var(--fb);box-shadow:inset 0 0 0 1px var(--line)}
   .mpbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
   .mpbtns button{flex:1;min-height:44px;border-radius:12px;font-weight:700;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+  .mpseg{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;background:var(--card);padding:4px;border-radius:14px;box-shadow:inset 0 0 0 1px var(--line)}
+  .mpseg button{min-height:38px;border-radius:10px;font-weight:700;font-size:13.5px;color:var(--ink)}
+  .mpseg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+  .mpnav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0 6px}
+  .mpnav b{flex:1;text-align:center;font-size:15px}.mpnav button,.mpnav span{width:40px;height:40px;border-radius:50%;font-size:22px;color:var(--ink);background:var(--card);flex:none}.mpnav span{background:none}
+  .mppdf{margin:4px 0 6px;border-style:solid}
+  .mpins p{margin:0 0 8px;font-size:14px;line-height:1.45;padding-left:14px;position:relative}.mpins p:last-child{margin:0}
+  .mpins p::before{content:'';position:absolute;left:0;top:.55em;width:6px;height:6px;border-radius:50%;background:var(--red)}
+  .mpdonut{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:center}.mpdonut>div{flex:1;min-width:150px}
+  .mpdt{font:800 14px var(--fh);fill:var(--ink)}.mpds{font:500 11px var(--fb);fill:var(--mute)}
+  .mpleg{display:flex;align-items:center;gap:8px;font-size:13px;padding:3px 0}.mpleg i{width:10px;height:10px;border-radius:3px;flex:none}.mpleg span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mpcol{width:100%;height:150px;display:block}.mpax{font:500 9px var(--fb);fill:var(--mute)}
+  .mplegrow{display:flex;gap:14px;justify-content:center;font-size:12px;color:var(--mute);margin-top:4px}.mplegrow i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+  .mpbar2{position:relative;height:9px}.mpbar2 i{position:absolute;left:0;top:0;height:100%}
+  .mpday{margin:12px 0 2px;font-size:12px;font-weight:800;letter-spacing:.04em;color:var(--mute);text-transform:uppercase}.mpday:first-child{margin-top:0}
+  .mptx{border-bottom:1px solid var(--line);padding:7px 0}.mprow .pos{color:var(--pos,#1a7f4b)}
+  .mpsub{margin:10px 0 6px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}.mpsub:first-child{margin-top:0}
+  .mpstack{display:flex;height:14px;border-radius:8px;overflow:hidden;gap:2px;margin:2px 0 6px}.mpstack i{display:block;height:100%}
+  .mpl3{justify-content:flex-start;flex-wrap:wrap;gap:4px 12px;margin:0 0 6px}
+  /* 31.2 motion */
+  #mp-body{view-transition-name:mpbody}
+  .mptabs [aria-pressed=true]{view-transition-name:mppill}
+  .mpseg [aria-pressed=true]{view-transition-name:rppill}
+  .rphero{view-transition-name:rphero}
+  ::view-transition-group(mppill),::view-transition-group(rppill){animation-duration:.42s;animation-timing-function:cubic-bezier(.2,.9,.25,1.15)}
+  ::view-transition-group(rphero){animation-duration:.45s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
+  ::view-transition-old(mpbody){animation:kbOut .24s cubic-bezier(.4,0,.2,1) both}
+  ::view-transition-new(mpbody){animation:kbIn .4s cubic-bezier(.2,.8,.2,1) both}
+  html[data-vt=back]::view-transition-old(mpbody){animation-name:kbOutB}
+  html[data-vt=back]::view-transition-new(mpbody){animation-name:kbInB}
+  .rpanim .rpcard,.rpanim .rphero{animation:rpRise .5s cubic-bezier(.2,.8,.2,1) both}
+  .rpanim .rpcard:nth-of-type(2){animation-delay:.04s}.rpanim .rpcard:nth-of-type(3){animation-delay:.08s}.rpanim .rpcard:nth-of-type(4){animation-delay:.12s}.rpanim .rpcard:nth-of-type(5){animation-delay:.16s}.rpanim .rpcard:nth-of-type(n+6){animation-delay:.2s}
+  .rpanim .rpdraw{stroke-dasharray:1;stroke-dashoffset:1;animation:rpDraw 1.1s .15s cubic-bezier(.3,.7,.2,1) forwards}
+  .rpanim .rpdash{opacity:0;animation:rpFade .6s .1s forwards}
+  .rpanim .rpareaf{opacity:0;animation:rpFade .9s .55s forwards}
+  .rpanim .rpseg{stroke-dasharray:1;stroke-dashoffset:1;animation:rpDraw .7s cubic-bezier(.3,.7,.2,1) forwards}
+  .rpanim .rpsweep{animation:rpSweep 1s .15s cubic-bezier(.2,.8,.2,1) both}
+  .rpanim .rpgrow{transform-origin:left;animation:rpGrow .8s .1s cubic-bezier(.2,.8,.2,1) both}
+  .rpanim .rppop{animation:rpPop .45s cubic-bezier(.2,.9,.3,1.3) both}
+  .rpanim .rplist div,.rpanim .rpins{animation:rpRise .45s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes kbOut{to{opacity:0;transform:translateX(-26px) scale(.985);filter:blur(5px)}}
+  @keyframes kbIn{from{opacity:0;transform:translateX(34px) scale(.985);filter:blur(5px)}}
+  @keyframes kbOutB{to{opacity:0;transform:translateX(26px) scale(.985);filter:blur(5px)}}
+  @keyframes kbInB{from{opacity:0;transform:translateX(-34px) scale(.985);filter:blur(5px)}}
+  @keyframes rpRise{from{opacity:0;transform:translateY(14px)}}
+  @keyframes rpDraw{to{stroke-dashoffset:0}}
+  @keyframes rpFade{to{opacity:1}}
+  @keyframes rpSweep{from{stroke-dasharray:0 var(--c)}to{stroke-dasharray:var(--p) var(--c)}}
+  @keyframes rpGrow{from{transform:scaleX(0)}}
+  @keyframes rpPop{from{opacity:0;transform:scale(.6)}}
+  @media (prefers-reduced-motion:reduce){.rpanim *{animation:none!important;stroke-dashoffset:0!important;opacity:1!important}}
+  /* 31.2 report look */
+  .rphero{background:radial-gradient(120% 140% at 100% 0%,#2b3a67 0%,#141a2a 45%,#0d111b 100%);color:#fff;border-radius:24px;padding:18px 18px 14px;margin:6px 0 12px;box-shadow:0 14px 34px rgba(13,17,27,.28)}
+  .rph1{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .rphero small{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:#aab2c5;font-weight:700}
+  .rpbig{font:800 32px/1.05 var(--fh);letter-spacing:-.02em;margin:4px 0 8px}
+  .rpchip{display:inline-block;font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px}.rpchip.up{background:rgba(255,107,107,.18);color:#ff9b8a}.rpchip.down{background:rgba(62,224,161,.16);color:#3ee0a1}
+  .rpfc{margin:8px 0 0;font-size:12.5px;color:#cfd5e3}
+  .rpring{flex:none}.rpringv{font:800 20px var(--fh);fill:#fff}.rprings{font:600 9.5px var(--fb);fill:#aab2c5}
+  .rpkpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.1)}
+  .rpkpis b{display:block;font:800 17px/1.2 var(--fh);margin-top:3px}.rpkpis b.neg{color:#ff9b8a}
+  .rpcard{background:var(--card);border-radius:20px;padding:16px;margin-bottom:12px;box-shadow:0 1px 0 var(--line),0 8px 24px rgba(15,20,32,.06)}
+  .rpcard h5{margin:0 0 12px;font:800 15px var(--fh);letter-spacing:-.01em}
+  .rpscore{display:flex;gap:14px;align-items:center}.rpscore small{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);font-weight:700}.rpscore b{display:block;font:800 20px var(--fh);margin:2px 0}.rpscore p{margin:0;font-size:12.5px;color:var(--mute);line-height:1.4}
+  .rpscv{font:800 18px var(--fh);fill:var(--ink)}
+  .rpins{display:flex;gap:10px;margin:0 0 10px;font-size:14px;line-height:1.45}.rpins:last-child{margin:0}.rpins i{flex:none;width:22px;height:22px;border-radius:50%;background:color-mix(in srgb,#ff5a36 14%,transparent);color:#ff5a36;font:800 11.5px/22px var(--fb);text-align:center;font-style:normal}
+  .rpwatch{box-shadow:inset 3px 0 0 #f5a524,0 8px 24px rgba(15,20,32,.06)}
+  .rprow{display:flex;justify-content:space-between;gap:12px;font-size:14px;padding:5px 0}.rprow b{font-variant-numeric:tabular-nums;white-space:nowrap}.rprow .neg{color:#e5484d}.rprow .pos{color:#1fb37a}
+  .rpmute{color:var(--mute);font-size:12px}.rpnote{margin:8px 0 0}
+  .rpchart{width:100%;height:auto;display:block}.rpgrid{stroke:var(--line);stroke-width:1}.rpax{font:500 9px var(--fb);fill:var(--mute)}
+  .rpkey{display:flex;gap:16px;justify-content:center;font-size:12px;color:var(--mute);margin-top:6px}.rpkey i{display:inline-block;width:14px;height:8px;border-radius:3px;margin-right:6px;vertical-align:middle}
+  .rpdonut{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:center}.rpdv{font:800 22px var(--fh);fill:var(--ink)}.rpds{font:600 10px var(--fb);fill:var(--mute)}
+  .rplist{flex:1;min-width:170px}.rplist div{display:flex;align-items:center;gap:8px;font-size:13px;padding:4px 0}.rplist i{width:10px;height:10px;border-radius:50%;flex:none}.rplist span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rplist b{font-variant-numeric:tabular-nums}.rplist em{font-style:normal;color:var(--mute);width:34px;text-align:right}
+  .rpbul{margin-bottom:12px}.rpbt{display:flex;justify-content:space-between;font-size:13.5px;margin-bottom:5px}.rpbt span{font-weight:600}
+  .rpbtrack{position:relative;height:8px;border-radius:8px;background:color-mix(in srgb,var(--ink) 9%,transparent);overflow:visible;margin:2px 0}.rpbtrack i{position:absolute;left:0;top:0;bottom:0;border-radius:8px}.rpbtrack u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);opacity:.55;border-radius:2px}
+  .rpbul small{font-size:11.5px;color:var(--mute)}
+  .rpsplit{display:flex;gap:3px;height:16px;border-radius:9px;overflow:hidden}.rpsplit i{display:block}
+  .rpsplitk{display:flex;justify-content:space-between;margin:8px 0 4px}.rpsplitk div{display:flex;align-items:center;gap:6px;font-size:12.5px}.rpsplitk i{width:9px;height:9px;border-radius:3px}.rpsplitk b{font-weight:800}
+  .rpsub{margin:14px 0 8px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);font-weight:800}
+  .rpheat{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.rpheat div{text-align:center}.rpheat i{display:block;height:34px;border-radius:9px}.rpheat span{display:block;font-size:11px;font-weight:800;margin-top:4px}.rpheat small{font-size:10px;color:var(--mute)}
+  .rpstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:8px;margin-top:14px}.rpstats div{background:color-mix(in srgb,var(--ink) 4%,transparent);border-radius:14px;padding:10px}.rpstats small{display:block;font-size:10.5px;color:var(--mute);font-weight:700;letter-spacing:.04em;text-transform:uppercase}.rpstats b{font:800 17px/1.3 var(--fh)}.rpstats b.neg{color:#e5484d}
+  .rppdf{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:50px;border-radius:16px;background:var(--ink);color:var(--bg);font-weight:800;margin:4px 0 10px}
   .mpbtns .pri{background:var(--red);color:var(--on-acc,#111);box-shadow:none}`;
   document.head.appendChild(css);
   const P = document.createElement('section'); P.id = 'mp'; P.hidden = true; P.setAttribute('role', 'dialog'); P.setAttribute('aria-label', 'Money plan');
   P.innerHTML = '<header><b>Money plan</b><button id="mp-x" aria-label="Close">✕</button></header><div class="mptabs" id="mp-tabs"></div><div class="mpbody" id="mp-body"></div>';
   document.body.appendChild(P);
-  let tab = 'bills', rym = null, edit = null;
+  let tab = 'bills', rp = { kind: 'month', ref: null }, edit = null;
   const TABS = [['bills', 'Bills'], ['goals', 'Goals'], ['fuliza', 'Fuliza'], ['report', 'Report']];
-  function open(t, arg) { tab = t || tab; if (t === 'report') rym = arg || addM(ymNow(), -1); edit = null; P.hidden = false; draw(); }
+  function open(t, arg) { tab = t || tab; if (t === 'report') { rp = arg && /^\d{4}-\d{2}$/.test(arg) ? { kind: 'month', ref: arg + '-01' } : arg && /^(day|week|month|year|all)$/.test(arg) ? { kind: arg, ref: null } : rp; } showAll = false; edit = null; P.hidden = false; draw(); }
   function close() { if (edit) { edit = null; draw(); return; } P.hidden = true; }
   $('mp-x').onclick = close;
+  const ORD = ['bills', 'goals', 'fuliza', 'report'], PER = ['day', 'week', 'month', 'year', 'all'];
+  function morph(fn, dir) {   // 31.2: the selected pill glides to its new place, the content slides in the direction you moved
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !document.startViewTransition) return fn();
+    document.documentElement.dataset.vt = dir < 0 ? 'back' : 'fwd';
+    const v = document.startViewTransition(fn); v.finished.finally(() => delete document.documentElement.dataset.vt);
+  }
   function draw() {
     $('mp-tabs').innerHTML = TABS.map(([k, l]) => '<button data-t="' + k + '" aria-pressed="' + (k === tab) + '">' + l + '</button>').join('');
-    $('mp-tabs').querySelectorAll('[data-t]').forEach(b => b.onclick = () => { tab = b.dataset.t; edit = null; if (tab === 'report' && !rym) rym = addM(ymNow(), -1); draw(); });
-    const B = $('mp-body'); B.innerHTML = tab === 'bills' ? billsHtml() : tab === 'goals' ? goalsHtml() : tab === 'fuliza' ? fulizaHtml() : reportTab();
+    $('mp-tabs').querySelectorAll('[data-t]').forEach(b => b.onclick = () => { if (b.dataset.t === tab) return; const d = ORD.indexOf(b.dataset.t) - ORD.indexOf(tab); morph(() => { tab = b.dataset.t; edit = null; showAll = false; draw(); }, d); });
+    const B = $('mp-body'); B.classList.remove('rpanim'); void B.offsetWidth; B.classList.add('rpanim'); B.innerHTML = tab === 'bills' ? billsHtml() : tab === 'goals' ? goalsHtml() : tab === 'fuliza' ? fulizaHtml() : reportTab();
     bind(B); B.scrollTop = 0;
   }
   const cats = () => (K().APP.cats || {}).Expenses || [];
@@ -275,9 +577,13 @@
       + '<p class="mpmute">Kibubu reads Fuliza messages as they arrive. The fee goes to M-Pesa on hold for you to approve (under Fuliza). Repayments are not new spending, because the original payment is already logged, so they only lower what you owe.</p>';
   }
   function reportTab() {
-    const ym = rym || addM(ymNow(), -1), R = report(ym), opts = [0, -1, -2, -3, -4, -5].map(n => addM(ymNow(), n));
-    return '<div class="mpbtns" style="margin-top:0"><select id="rp-m" style="flex:2;min-height:44px;border-radius:12px;border:0;background:var(--card);color:var(--ink);padding:0 12px;font:600 15px var(--fb);box-shadow:inset 0 0 0 1px var(--line)">' + opts.map(m => '<option value="' + m + '"' + (m === ym ? ' selected' : '') + '>' + monthLabel(m) + (m === ymNow() ? ' (so far)' : '') + '</option>').join('') + '</select><button class="pri" id="rp-pdf">Save PDF</button></div>' + reportHtml(R);
+    if (!WBR) { wbRows().then(() => { if (tab === 'report' && !P.hidden) draw(); }); return '<p class="mpmute">Loading your history…</p>'; }
+    const Pd = periodOf(rp.kind, rp.ref || today()), X = analyse(Pd); curX = X;
+    return '<div class="mpseg">' + [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year'], ['all', 'All']].map(([k, l]) => '<button data-rk="' + k + '" aria-pressed="' + (k === rp.kind) + '">' + l + '</button>').join('') + '</div>'
+      + '<div class="mpnav">' + (rp.kind === 'all' ? '<span></span>' : '<button id="rp-prev" aria-label="Earlier">‹</button>') + '<b>' + esc(Pd.label) + '</b>' + (rp.kind === 'all' || Pd.to >= today() ? '<span></span>' : '<button id="rp-next" aria-label="Later">›</button>') + '</div>'
+      + analysisHtml(X) + '<button class="rppdf" id="rp-pdf"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg>Save as PDF</button>';
   }
+  let curX = null;
   function saveList(key, list, note) { K().setSetting(key, list); K().toast(note); }
   function bind(B) {
     B.querySelectorAll('[data-bi]').forEach(b => b.onclick = () => { const i = +b.dataset.bi; edit = { kind: 'bill', i, v: Object.assign({}, bills()[i]) }; draw(); });
@@ -302,9 +608,14 @@
       };
       if ($('gf-del')) $('gf-del').onclick = () => { const L = goals().slice(); L.splice(edit.i, 1); edit = null; saveList('goals', L, 'Goal removed'); draw(); };
     }
-    if ($('rp-m')) $('rp-m').onchange = () => { rym = $('rp-m').value; draw(); };
-    if ($('rp-pdf')) $('rp-pdf').onclick = () => savePdf(report(rym || addM(ymNow(), -1)));
+    B.querySelectorAll('[data-rk]').forEach(b => b.onclick = () => { if (b.dataset.rk === rp.kind) return; const d = PER.indexOf(b.dataset.rk) - PER.indexOf(rp.kind); morph(() => { rp = { kind: b.dataset.rk, ref: null }; showAll = false; draw(); }, d); });
+    const mv = n => morph(() => { const Pd = shift(periodOf(rp.kind, rp.ref || today()), n); rp = { kind: rp.kind, ref: Pd.from > today() ? today() : Pd.from }; showAll = false; draw(); }, n);
+    if ($('rp-prev')) $('rp-prev').onclick = () => mv(-1);
+    if ($('rp-next')) $('rp-next').onclick = () => mv(1);
+    if ($('mp-more')) $('mp-more').onclick = () => { showAll = true; const y = B.scrollTop; draw(); B.scrollTop = y; };
+    const big = B.querySelector('.rpbig[data-v]'); if (big && !matchMedia('(prefers-reduced-motion: reduce)').matches) { const to = +big.dataset.v, t0 = performance.now(); const step = t => { const k = Math.min(1, (t - t0) / 700), e = 1 - Math.pow(1 - k, 3); big.textContent = kes(Math.round(to * e)); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }
+    if ($('rp-pdf')) $('rp-pdf').onclick = () => curX && savePdf(curX);
   }
   addEventListener('keydown', e => { if (e.key === 'Escape' && !P.hidden) close(); });
-  window.KM = { open, close, isOpen: () => !P.hidden, bills, billStatus, billCatFor, cycle, goals, goalStatus, parseFuliza, applyFuliza, fzState, checkBudget, report, reportPdf };
+  window.KM = { analyse, periodOf, analysisPdf, wbRows, open, close, isOpen: () => !P.hidden, bills, billStatus, billCatFor, cycle, goals, goalStatus, parseFuliza, applyFuliza, fzState, checkBudget, report, reportPdf: X => analysisPdf(X) };
 })();

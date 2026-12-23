@@ -647,7 +647,7 @@ header.top #hidebal,header.top #aibtn{width:38px;height:38px;font-size:18px;flex
 
 <!-- ============ DIALOG ============ -->
 <style>
-#dlg{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.5)}
+#dlg{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:20px;background:color-mix(in srgb,var(--bg) 30%,rgba(0,0,0,.55));-webkit-backdrop-filter:blur(14px) saturate(.7);backdrop-filter:blur(14px) saturate(.7)}
 #dlg .box{background:var(--bg);border-radius:26px;padding:22px;width:min(420px,100%);display:grid;gap:12px;max-height:calc(100dvh - 40px);overflow-y:auto}
 #dlg h3{font-size:30px}
 #dlg p{margin:0;color:var(--mute)}
@@ -928,6 +928,21 @@ header.top #hidebal,header.top #aibtn{width:38px;height:38px;font-size:18px;flex
 .bchg{margin-top:12px;width:100%}
 ::view-transition-group(budpc){animation-duration:.45s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.3s}
+/* 31.2: no pull-to-refresh (it reloads the page and locks Kibubu) */
+html,body{overscroll-behavior-y:none}
+/* 31.2 modern motion */
+html[data-vtm] main{view-transition-name:kbpage}
+html[data-vtm] #tabs [aria-current]{view-transition-name:kbtab}
+::view-transition-old(kbpage){animation:kbOut .26s cubic-bezier(.4,0,.2,1) both}
+::view-transition-new(kbpage){animation:kbIn .42s cubic-bezier(.2,.8,.2,1) both}
+html[data-vt=back]::view-transition-old(kbpage){animation-name:kbOutB}
+html[data-vt=back]::view-transition-new(kbpage){animation-name:kbInB}
+::view-transition-group(kbtab){animation-duration:.45s;animation-timing-function:cubic-bezier(.2,.9,.25,1.12)}
+@keyframes kbOut{to{opacity:0;transform:translateX(-26px) scale(.985);filter:blur(5px)}}
+@keyframes kbIn{from{opacity:0;transform:translateX(34px) scale(.985);filter:blur(5px)}}
+@keyframes kbOutB{to{opacity:0;transform:translateX(26px) scale(.985);filter:blur(5px)}}
+@keyframes kbInB{from{opacity:0;transform:translateX(-34px) scale(.985);filter:blur(5px)}}
+@media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
 #hidebal .eye{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;animation:eyein .28s cubic-bezier(.2,.8,.2,1)}
 @keyframes eyein{from{transform:scaleY(.2);opacity:.3}to{transform:none;opacity:1}}
 #hidebal{color:var(--ink)}
@@ -1048,9 +1063,9 @@ const QUOTES = [
  {"k":"Modern","t":"Small daily improvements over time lead to stunning results.","e":"","s":"Robin Sharma"}
 ]
 ;
-const APP_VERSION = 31.0; window.KIBUBU_VERSION = APP_VERSION;
+const APP_VERSION = 31.2; window.KIBUBU_VERSION = APP_VERSION;
 const APP_RELEASED = '22 December 2026';
-const WHATS_NEW = ['Money plan in the side tab: bills with due dates, savings goals, Fuliza and a monthly report with PDF', 'Bills: reminders on the days you choose until paid. Pay early and they stop; pay part and they continue with the balance. M-Pesa payments are matched to the bill', 'Overspend alerts at 80% and 100% of a budget line, a warning if M-Pesa messages stop arriving for 2 days, and Fuliza fees tracked'];
+const WHATS_NEW = ['A new-look report: bold summary card, budget ring, Kibubu score, highlights, a watch list, a forecast and cleaner charts that draw themselves in', 'Smooth morph transitions between tabs and periods; pages slide the way you move', 'Pulling down no longer reloads or locks Kibubu, and pop-ups (like M-Pesa) open over a blurred background'];
 const PEOPLE = { henry: { name: 'Henry', i: 'H', cls: '' }, essie: { name: 'Essie', i: 'E', cls: 'e' } };
 const DEFAULT_PIN = '2027';
 const $ = id => document.getElementById(id);
@@ -1312,7 +1327,14 @@ function go(tab, fromBack) {
   document.querySelectorAll('#tabs [data-go]').forEach(b => b.dataset.go === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   render(); window.scrollTo(0, 0); snap();
 }
-document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) go(g.dataset.go); });
+const TAB_ORDER = ['home', 'budget', 'savings', 'history', 'me'];
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches || !document.startViewTransition;
+function goMorph(tab) {   // 31.2: pages slide and fade in the direction you move, the active tab glides
+  if (calm() || tab === S.tab) return go(tab);
+  const de = document.documentElement; de.dataset.vt = TAB_ORDER.indexOf(tab) < TAB_ORDER.indexOf(S.tab) ? 'back' : 'fwd'; de.dataset.vtm = '1';
+  const v = document.startViewTransition(() => go(tab)); v.finished.finally(() => { delete de.dataset.vt; delete de.dataset.vtm; });
+}
+document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) goMorph(g.dataset.go); });
 $('meav').addEventListener('click', () => {
   if (S.tab === 'me') { try { closeSet(); } catch (e) {} const back = S.prevTab && S.prevTab !== 'me' ? S.prevTab : 'home', sh = S.prevSheet; S.prevTab = null; S.prevSheet = false; go(back); if (sh) openSheet(); }
   else { S.prevTab = S.tab; S.prevSheet = !$('sheet').hidden; if (S.prevSheet) closeSheet(); go('me'); }

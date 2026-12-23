@@ -382,3 +382,14 @@ Google Apps Script's free limits are far above what two people logging spending 
 - Fuliza: `KM.parseFuliza` (draw: amount, access fee, outstanding, due; repay: fully/partially, limit). Draws and repayments update `fuliza:<who>`; only the access fee becomes an M-Pesa on hold item (category Fuliza <Name>). 9am reminder when due within 3 days.
 - Monthly report: Report tab (budget vs actual, biggest spends, over budget, bills, goals, Fuliza fees) with a hand-made one-page PDF; the server sends 'Your <Month> in one page' at 8am on the 1st.
 - Code.gs changed (op alert, moneyHourly_, setting_, SMSLAST_): redeploy.
+
+## Kibubu 31.1
+- Report tab is now `KM.analyse(periodOf(kind, ref))` for day / week (Mon–Sun) / month / year / all (from the first workbook row, 26 Apr 2026). Rows = hist.json (workbook) + Kibubu entries; budget is pro-rated by day from planOf. Sections: headline, insights, donut by category, trend columns (daily for week/month, monthly income vs spending for year/all), budget vs actual, biggest changes vs the previous period, day of week, largest spends, all transactions (first 100 on screen, all in the PDF), who logged, income, bills, goals, Fuliza fees.
+- `analysisPdf` draws a multi-page A4 PDF with a pie and bar charts by hand.
+
+## Kibubu 31.2
+- Report redesign (money.js `analysisHtml`/`analysisPdf`): dark hero card with budget ring and change chip, KPI tiles, Kibubu score (budget pace 40 + income kept 30 + savings 15 + lines not over 15), top 4 highlights, watch list (lines projected over budget), forecast, SVG line chart (cumulative spending vs budget pace for week/month; income/spending/budget by month for year/all), donut, bullet bars, habits (fixed/needs/wants split, weekday heat strip, stats), average month. PDF follows the same look.
+- All pop-ups (#dlg) open over a blurred background.
+- `html,body{overscroll-behavior-y:none}` turns off Chrome's pull-to-refresh, which reloaded the page and locked the app.
+- Motion: main tabs use `goMorph` (View Transitions, directional slide + blur, active tab glides); Money plan tabs and report periods use `morph`; report charts draw in (line paths, donut, rings, bars, weekday tiles) and the hero number counts up. All off with reduced-motion.
+- Report: the all-transactions list is removed (screen and PDF). New `deep` block in `analyse`: fixed (bill categories) / everyday needs / wants (WANT regex on category names), top-3 share, median spend, spend-size bands, most frequent lines, savings rate (pots ÷ income), and for year/all the average month, months with a surplus, months over budget and how much spending swings. Extra insights about wants and small spends.
