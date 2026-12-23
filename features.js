@@ -668,6 +668,24 @@
       $('im-go').onclick = () => { const t = $('im-t').value; if (!splitMpesa(t).some(x => parseAny(x))) { $('im-e').textContent = 'No M-Pesa messages found. They should mention Ksh and Confirmed.'; return; } const from = $('im-from').value || ''; close(); intakeMany(t, { bulk: true, from }); };
     });
   }
+  /* 30.1: one phone notification that mirrors M-Pesa on hold: updated when it changes, cleared when it is empty */
+  let notifSig = null;
+  async function mqNotif() {
+    try {
+      if (!('serviceWorker' in navigator) || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+      const L = mqParsed(), sig = L.map(x => [].concat(x.m.ids || x.m.id).join('+')).join(',');
+      if (sig === notifSig) return; const prev = notifSig; notifSig = sig;
+      const reg = await navigator.serviceWorker.ready, shown = await reg.getNotifications({ tag: 'kibubu-mpesa' });
+      if (!L.length) { shown.forEach(n => n.close()); return; }
+      const grew = prev !== null && L.length > (prev ? prev.split(',').length : 0);
+      const n = L.length, top = L.slice(-3).reverse().map(x => mqLine(x.p));
+      const title = n === 1 ? mqLine(L[0].p).replace(/^[−+⇄] /, '') : n + ' M-Pesa moves are waiting';
+      const body = (n === 1 ? 'Parked and waiting for your nod. Approve or delete in Kibubu.' : top.join('\n') + (n > 3 ? '\n+ ' + (n - 3) + ' more' : '') + '\nApprove or delete in Kibubu.');
+      if (!grew && !shown.length && prev !== null) return;          // you swiped it away and nothing new came in
+      await reg.showNotification(title, { body, tag: 'kibubu-mpesa', icon: 'icon-192.png', badge: 'badge-96.png', requireInteraction: true, renotify: grew, silent: !grew,
+        data: { url: './?smsq=1', kind: 'mpesa' }, actions: [{ action: 'open', title: 'Review' }] });
+    } catch (e) {}
+  }
   const whenTxt = ms => new Date(ms).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   /* one front door for an M-Pesa SMS you share or paste */
   function intake(text) {
@@ -811,6 +829,6 @@
     render();
   }
 
-  window.KF = { parseAny, parseBank, groupHour, importDialog, intake, intakeMany, splitMpesa, mqIds: () => { try { return mqParsed().flatMap(x => [].concat(x.m.ids || x.m.id)); } catch (e) { return []; } }, mqCount: () => { try { return mqParsed().length; } catch (e) { return 0; } }, histPeriod: () => { const ym = S().month, d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 1); return HF.per === 'month' ? d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : HF.per === 'year' ? 'All of ' + ym.slice(0, 4) : HF.per === 'all' ? 'All time' : (HF.from || '…') + ' to ' + (HF.to || '…'); }, smsReview, sheetOpened() { sheetFor = null; drawSheetExtras(); }, render, histMatch, afterSave, onUnlock, parseMpesa, reconcile, reportText, _test: { occurrences, dueRecurring, chState, goalState, HF } };
+  window.KF = { mqNotif, parseAny, parseBank, groupHour, importDialog, intake, intakeMany, splitMpesa, mqIds: () => { try { return mqParsed().flatMap(x => [].concat(x.m.ids || x.m.id)); } catch (e) { return []; } }, mqCount: () => { try { return mqParsed().length; } catch (e) { return 0; } }, histPeriod: () => { const ym = S().month, d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 1); return HF.per === 'month' ? d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : HF.per === 'year' ? 'All of ' + ym.slice(0, 4) : HF.per === 'all' ? 'All time' : (HF.from || '…') + ' to ' + (HF.to || '…'); }, smsReview, sheetOpened() { sheetFor = null; drawSheetExtras(); }, render, histMatch, afterSave, onUnlock, parseMpesa, reconcile, reportText, _test: { occurrences, dueRecurring, chState, goalState, HF } };
   if (S().who) render();
 })();

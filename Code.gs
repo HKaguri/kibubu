@@ -371,14 +371,14 @@ function notifyPartner_(fresh, actor) {
   const note = one
     ? { kind: 'entry', title: name + ' ' + (one.type === 'Income' ? 'received ' : one.type === 'Savings' ? 'saved ' : 'spent ') + money_(Math.abs(one.amt)), body: one.cat + (one.note ? ' · ' + one.note : '') + ' · ' + Utilities.formatDate(new Date(), TZ, 'HH:mm'), url: './' }
     : { kind: 'entry', title: name + ' logged ' + fresh.length + ' entries', body: fresh.slice(0, 3).map(t => money_(Math.abs(t.amt)) + ' ' + t.cat).join(' · ') + (fresh.length > 3 ? ' · and ' + (fresh.length - 3) + ' more' : ''), url: './' };
-  if (inWindow_()) pushTo_(other, [note]);
-  else { const P = PropertiesService.getScriptProperties(), k = 'Q_' + other.toUpperCase(), q = JSON.parse(P.getProperty(k) || '[]'); q.push({ by: actor, n: fresh.length, sum: fresh.reduce((a, t) => a + Math.abs(t.amt), 0) }); P.setProperty(k, JSON.stringify(q.slice(-50))); }
+  pushTo_(other, [note]);   // 30.2: alerts come through at any hour
 }
 
-/* Runs every hour (setupNotifications installs it). Quiet outside 7am–9pm Nairobi time. */
+/* Runs every hour (setupNotifications installs it). Alerts (M-Pesa waiting, new version) go out at any hour; the routine log-something nudges stay 7am–9pm. */
 function kibubuHourly() {
   PropertiesService.getScriptProperties().setProperty('LAST_HOURLY', String(Date.now()));
-  if (!inWindow_()) return;
+  checkUpdate_();
+  const inW = inWindow_();
   const h = Number(Utilities.formatDate(new Date(), TZ, 'H')), today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
   const yest = Utilities.formatDate(new Date(Date.now() - 864e5), TZ, 'yyyy-MM-dd');
   const sh = sheet_(), n = sh.getLastRow(), vals = n > 1 ? sh.getRange(2, 1, n - 1, HEAD.length).getValues() : [];
@@ -395,7 +395,7 @@ function kibubuHourly() {
     P.deleteProperty(k);
     const qs = JSON.parse(P.getProperty('QS_' + who.toUpperCase()) || '[]');
     if (qs.length) { notes.push(qs.length === 1 ? qs[0] : { kind: 'entry', title: 'The shopping lists changed ' + qs.length + ' times', body: qs[qs.length - 1].body, url: './?shop=1' }); P.deleteProperty('QS_' + who.toUpperCase()); }
-    if (pf.remind) {
+    if (pf.remind && inW) {
       const mine = rows.filter(r => String(r[C.by]).toLowerCase() === who);
       const tSp = mine.filter(r => day(r[C.date]) === today && r[C.type] === 'Expenses'), ySp = mine.filter(r => day(r[C.date]) === yest && r[C.type] === 'Expenses');
       const last = mine.reduce((a, r) => Math.max(a, r[C.at] instanceof Date ? r[C.at].getTime() : 0), 0);
@@ -406,6 +406,8 @@ function kibubuHourly() {
       else if (ago >= 45) notes.push({ kind: 'reminder', title: tSp.length ? 'Today so far: ' + money_(tot) : 'Nothing logged yet today', body: tSp.length ? 'Last entry ' + (ago < 120 ? ago + ' minutes' : Math.round(ago / 60) + ' hours') + ' ago. Spent, earned or saved anything since?' : 'Fare, airtime, lunch? Logging takes five seconds.', url: './?add=Expenses' });
     }
     if (Number(Utilities.formatDate(new Date(), TZ, 'd')) === 1 && h === 9) notes.push({ kind: 'reminder', title: 'New month: check your balances', body: 'Compare each account in Kibubu with your M-Pesa and bank balances. Two minutes keeps the books true.', url: './?recon=1' });
+    const waiting = smsPending_(who).length;   // 30.1: keep the M-Pesa notification alive every hour while anything waits
+    if (waiting) notes.push({ kind: 'mpesa', quiet: true, title: waiting + (waiting === 1 ? ' M-Pesa move is' : ' M-Pesa moves are') + ' still waiting', body: waiting === 1 ? pick_(['It will keep. Approve or delete when you get a minute.', 'No rush, but it is not going anywhere on its own.', 'Kibubu is holding it. Your call when you are ready.']) : pick_(['They will keep. Approve or delete when you get a minute.', 'No rush, but they are not going anywhere on their own.', 'Kibubu is holding them. Your call when you are ready.']), url: './?smsq=1' });
     if (notes.length) pushTo_(who, notes);
   });
 }
@@ -450,8 +452,29 @@ function smsIn_(p) {
   const amt = (text.match(/(?:Ksh|KES)\s?([\d,]+(?:\.\d{1,2})?)/i) || [])[1] || '';
   const party = ((text.match(/(?:paid to|sent to|received Ksh\s?[\d,.]+ from)\s+(.+?)(?:\s+\d{9,12})?\.?\s+on \d/i) || [])[1] || (/airtime/i.test(text) ? 'Airtime' : '') || ((text.match(/MPESA transfer of KES\s?[\d,.]+ to (.+?)-\d/i) || [])[1] || '')).trim();
   const verb = bankSms ? 'Bank to M-Pesa' : /received/i.test(text) ? 'Received' : /withdraw/i.test(text) ? 'Withdrew' : /M-?Shwari/i.test(text) ? 'M-Shwari' : 'Paid';
-  try { if (inWindow_()) pushTo_(who, [{ kind: 'mpesa', title: verb + ' KES ' + amt + (party ? (verb === 'Received' ? ' from ' : ' · ') + party : ''), body: 'From M-Pesa. Tap to check the category and log it.', url: './?smsq=1' }]); } catch (e) {}
+  try { const n = smsPending_(who).length; pushTo_(who, [mpesaNote_(verb, amt, party, n)]); } catch (e) {}
   return { ok: true, queued: id };
+}
+/* 30.1: friendly, not cheesy */
+const pick_ = a => a[Math.floor(Math.random() * a.length)];
+function mpesaNote_(verb, amt, party, n) {
+  const to = verb === 'Received' || verb === 'Bank to M-Pesa' ? (verb === 'Received' ? ' from ' : ' to ') : ' · ';
+  const title = money_(Number(String(amt).replace(/,/g, '')) || 0) + to + (party || 'M-Pesa');
+  const line = pick_(['Kibubu caught it and is holding it for you.', 'Parked and waiting for your nod.', 'Approve it or bin it, your call.', 'Two taps and it is in the books.', 'Noted. It will wait until you are ready.']);
+  return { kind: 'mpesa', title: title, body: line + (n > 1 ? ' ' + n + ' waiting in total.' : ''), url: './?smsq=1' };
+}
+function siteUrl_() { return PropertiesService.getScriptProperties().getProperty('SITE_URL') || 'https://hkaguri.github.io/kibubu/'; }
+/* 30.1: tell both phones when a new Kibubu version is on GitHub */
+function checkUpdate_() {
+  try {
+    const r = UrlFetchApp.fetch(siteUrl_() + 'sw.js?t=' + Date.now(), { muteHttpExceptions: true }); if (r.getResponseCode() !== 200) return;
+    const v = (r.getContentText().match(/VERSION = 'kibubu-([\d.]+)'/) || [])[1]; if (!v) return;
+    const P = PropertiesService.getScriptProperties(), last = P.getProperty('APP_VER'); P.setProperty('APP_VER', v);
+    if (!last || last === v) return;
+    const t = pick_(['Kibubu ' + v + ' has landed', 'A fresher Kibubu is ready', 'Kibubu got an upgrade']);
+    const b = pick_(['Open the app to switch over. It takes a second.', 'Same piggy bank, new tricks. Open Kibubu to get it.', 'It happened while you were busy. Open Kibubu to update.']);
+    ['henry', 'essie'].forEach(w => pushTo_(w, [{ kind: 'update', title: t, body: b, url: './?updated=1' }]));
+  } catch (e) {}
 }
 function smsPending_(who) {
   const sh = SpreadsheetApp.getActive().getSheetByName(SMSIN); if (!sh || sh.getLastRow() < 2) return [];
@@ -502,7 +525,5 @@ function notifyShop_(actor, raw) {
   const other = actor === 'henry' ? 'essie' : 'henry';
   if (!prefs_(other).partner) return;
   const note = { kind: 'entry', title: PEOPLE_[actor] + ' updated the shopping lists', body: String(v.note || 'Open Kibubu to see what changed.').slice(0, 220), url: './?shop=1' };
-  if (inWindow_()) { pushTo_(other, [note]); return; }
-  const P = PropertiesService.getScriptProperties(), k = 'QS_' + other.toUpperCase(), q = JSON.parse(P.getProperty(k) || '[]');
-  q.push(note); P.setProperty(k, JSON.stringify(q.slice(-5)));
+  pushTo_(other, [note]);   // 30.2: at any hour
 }

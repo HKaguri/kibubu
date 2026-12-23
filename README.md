@@ -365,3 +365,11 @@ Google Apps Script's free limits are far above what two people logging spending 
 
 ## Kibubu 30.0
 - Approved groupable transfers are remembered in setting `mqgrp:<who>` ({entryId: {grp, t0, t1, n}}). A new queue item with the same `grp` whose time is within 60 minutes of that entry's first transfer is marked `mergeInto`; Approve opens the earlier entry in the edit sheet with amount + new amount and the note `N × … · M-Pesa code1, code2…`, and Save changes marks the SMS as logged. Only the entry's author (or Henry) can merge; otherwise it logs separately.
+
+## Kibubu 30.1
+- M-Pesa notification: one notification with tag `kibubu-mpesa`, requireInteraction, not closed on tap. Server pushes it when an SMS arrives (with the waiting count) and re-posts it quietly every hour while anything waits (7am–9pm). The app (`KF.mqNotif`, called with the side-tab badge) updates it when the queue changes and closes it when the queue is empty, including messages parked on the phone.
+- Update notification: the hourly job fetches `SITE_URL` sw.js (default https://hkaguri.github.io/kibubu/), and when VERSION changes it pushes `kind: update` to both phones. Script Property `APP_VER` stores the last seen version.
+- Code.gs changed: redeploy. The first hourly run after redeploy only records the version.
+
+## Kibubu 30.2
+- No quiet hours for alerts: M-Pesa arrivals, the hourly M-Pesa still-waiting re-post, partner entries, shopping changes and update notices go out at any hour. Only the routine reminders (7am morning, hourly nudge, 8pm wrap-up) keep to 7am–9pm via `inW` in kibubuHourly. Old night queues (Q_, QS_) are still flushed if present.

@@ -201,7 +201,7 @@
     buzzOwed = !ok; return ok;
   }
   addEventListener('pointerdown', () => { if (buzzOwed) buzz(); }, true);
-  function edgeBadge() { const m = Date.now() < testUntil ? Math.max(1, mqN()) : mqN(); tabBtn.classList.toggle('dot', m > 0); tabBtn.dataset.n = m > 9 ? '9+' : String(m); setBlink(m > 0 && !tabBtn.hidden);
+  function edgeBadge() { try { window.KF && KF.mqNotif && KF.mqNotif(); } catch (e) {} const m = Date.now() < testUntil ? Math.max(1, mqN()) : mqN(); tabBtn.classList.toggle('dot', m > 0); tabBtn.dataset.n = m > 9 ? '9+' : String(m); setBlink(m > 0 && !tabBtn.hidden);
     const ids = window.KF && KF.mqIds ? KF.mqIds() : [], seen = new Set(LS.get(BUZZED, []));
     if (ids.some(id => !seen.has(id))) { buzz(); LS.set(BUZZED, ids.concat([...seen]).slice(0, 200)); } tabBtn.setAttribute('aria-label', 'Open shortcuts: shopping, calculator and M-Pesa' + (m ? ' (' + m + ' M-Pesa waiting)' : '')); if (!panel.hidden) drawPanel(); }
   const openEdge = () => { drawPanel(); panel.hidden = false; scrim.hidden = false; };
