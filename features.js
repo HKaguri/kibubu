@@ -152,6 +152,8 @@
     }
     d.smsParty = (p.party || '').toUpperCase(); d.smsFee = p.fee > 0 ? p.fee : 0;
     if (smsId) d.smsId = smsId;
+    if (p.grp) { d.smsGrp = p.grp; d.smsT0 = p.t0 || p.ts; d.smsT1 = p.t1 || p.ts; d.smsN = p.n || 1; }
+    const mg = p.grp && findMerge(p); if (mg) return mergeApprove(p, smsId, mg);
     K.openNew(d);
     K.toast(p.fee > 0 ? 'Filled in from the SMS. The KES ' + fmt(p.fee) + ' fee will be logged too.' : 'Filled in from the SMS. Check and tap Log it.');
   }
@@ -562,6 +564,7 @@
     if (D && D.receipt) await rcPut(id, D.receipt); else if (D && D.receiptRemoved) await rcDel(id);
     if (D && D.smsParty && D.cat) { const L = LS.get('kibubu-smscat', {}); L[D.smsParty] = { type: D.type === 'Income' ? 'Income' : 'Expenses', cat: D.cat, acct: D.acct || '' }; LS.set('kibubu-smscat', L); }
     if (D && D.cat && D.note && !D.smsParty && (D.type === 'Expenses' || D.type === 'Income')) { const k = noteKey(D.note); if (k) { const N = LS.get('kibubu-notecat', {}); N[D.type + '|' + k] = { cat: D.cat, acct: D.acct || '' }; LS.set('kibubu-notecat', N); } }
+    if (D && D.smsGrp && id) rememberGroup(id, D);
     if (D && D.smsId) { [].concat(D.smsId).forEach(id => markMq(id, 'logged')); if (mqParsed().length) setTimeout(() => smsReview(), 900); }
     if (D && D.smsFee > 0 && !S().editId) {
       const feeCat = catsOf('Expenses').find(c => /transaction charges/i.test(c)) || catsOf('Expenses').find(c => /charge|fee/i.test(c)) || 'Transaction Charges';
@@ -699,7 +702,39 @@
       if (!twin) return true;
       used.add(twin); markMq(x.m.id, 'duplicate'); return false;
     });
-    return groupHour(keep);
+    const G = groupHour(keep);
+    G.forEach(x => { const mg = findMerge(x.p); if (mg) { x.p.mergeInto = mg.id; x.p.mergeOld = Math.abs(+mg.e.amt); } });
+    return G;
+  }
+  /* 30.0: approved bank ↔ M-Pesa transfers stay open for 1 hour, so later ones can be added to the same entry */
+  const grpKey = () => 'mqgrp:' + S().who;
+  const grpMap = () => ((S().set || {})[grpKey()] || {}).v || {};
+  function findMerge(p) {
+    if (!p || !p.grp) return null;
+    const t = p.t0 || p.ts || 0, M = grpMap();
+    for (const id of Object.keys(M)) {
+      const r = M[id]; if (r.grp !== p.grp || t < r.t0 - 60e3 || t - r.t0 > 3600e3) continue;
+      const e = tx().find(x => x.id === id); if (!e || e.del || (e.by !== S().who && !S().owner)) continue;
+      return { id, e, r };
+    }
+    return null;
+  }
+  function rememberGroup(id, D) {
+    const M = Object.assign({}, grpMap()), old = D.smsMergeOf ? M[D.smsMergeOf] : null;
+    M[id] = { grp: D.smsGrp, t0: old ? old.t0 : D.smsT0, t1: Math.max(old ? old.t1 : 0, D.smsT1 || 0), n: (old ? old.n : 0) + (D.smsN || 1) };
+    const keep = Object.keys(M).sort((a, b) => M[b].t0 - M[a].t0).slice(0, 40), out = {}; keep.forEach(k => out[k] = M[k]);
+    K.setSetting(grpKey(), out);
+  }
+  function mergeApprove(p, ids, mg) {
+    const e = mg.e, oldCodes = ((e.note || '').match(/M-Pesa ([A-Z0-9, ]+)$/) || [, ''])[1].split(',').map(x => x.trim()).filter(Boolean);
+    const codes = oldCodes.concat(p.codes || (p.code ? [p.code] : [])).filter((c, i, a) => c && a.indexOf(c) === i);
+    const n = (mg.r.n || 1) + (p.n || 1), add = p.amt;
+    K.openSheet(e); const D = K.S.draft;
+    D.amt = String(Math.round((Math.abs(+e.amt) + add) * 100) / 100);
+    D.note = n + ' × ' + (p.how ? p.how + ' ' : '') + (p.party || '') + ' · M-Pesa ' + codes.join(', ');
+    D.smsId = ids; D.smsGrp = p.grp; D.smsT0 = p.t0 || p.ts; D.smsT1 = p.t1 || p.ts; D.smsN = p.n || 1; D.smsMergeOf = mg.id;
+    K.drawSheet();
+    K.toast('Adds KES ' + fmt(add) + ' to the transfer you approved earlier. New total KES ' + fmt(+D.amt) + '. Tap Save changes.');
   }
   /* 29.8: small bank ↔ M-Pesa transfers that arrive within 1 hour of the first one become one item */
   function groupHour(list) {
@@ -716,7 +751,7 @@
       const it = g.items, f = it[0].p, amt = Math.round(it.reduce((a, x) => a + x.p.amt, 0) * 100) / 100;
       const hm = ms => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
       return { m: { id: it[0].m.id, ids: it.map(x => x.m.id), at: it[0].m.at, local: it.some(x => x.m.local) }, items: it,
-        p: Object.assign({}, f, { amt, n: it.length, codes: it.map(x => x.p.code).filter(Boolean), code: f.code, fee: it.reduce((a, x) => a + (x.p.fee || 0), 0), span: hm(it[0].p.ts) + '–' + hm(it[it.length - 1].p.ts) }) };
+        p: Object.assign({}, f, { t0: it[0].p.ts, t1: it[it.length - 1].p.ts, amt, n: it.length, codes: it.map(x => x.p.code).filter(Boolean), code: f.code, fee: it.reduce((a, x) => a + (x.p.fee || 0), 0), span: hm(it[0].p.ts) + '–' + hm(it[it.length - 1].p.ts) }) };
     });
   }
   const mqLine = p => (p.kind === 'Income' ? '+ ' : p.kind === 'Transfer' ? '⇄ ' : '− ') + 'KES ' + fmt(p.amt) + ' · ' + (p.n > 1 ? p.n + ' × ' : '') + (p.how ? p.how + ' ' : '') + (p.party && p.party !== 'Airtime' ? p.party : p.party || '') + (p.span ? ' (' + p.span + ')' : '');
@@ -727,7 +762,7 @@
   function smsReview() {
     const L = mqParsed();
     if (!L.length) { K.dialog('<h3>M-Pesa on hold</h3><p>No M-Pesa messages waiting. When your phone forwards an M-Pesa SMS, it waits here until you approve or delete it. Nothing is logged without you.</p><div class="btns"><button class="btn red" id="mq-imp">Import several</button><button class="btn ghost" id="mq-set">Set up forwarding</button><button class="btn ghost" id="mq-t">Test the alert</button><button class="btn ghost" id="mq-c">Close</button></div>', c => { $('mq-c').onclick = c; $('mq-imp').onclick = () => { c(); importDialog(); }; $('mq-t').onclick = () => { c(); window.KS && KS.testAlert && KS.testAlert(); K.toast('Test: the side tab blinks and the phone buzzes for 2.5 seconds'); }; $('mq-set').onclick = () => { c(); K.go('me'); setTimeout(() => K.openSet('mpesa'), 80); }; }); render(); return; }
-    K.dialog('<h3>M-Pesa on hold</h3><p>' + L.length + (L.length === 1 ? ' message is' : ' messages are') + ' waiting. Nothing is logged until you approve. Approve opens it ready-filled so you can check the category and account, then save. Delete removes it from the queue.</p><div class="fx-mql">' + L.map((x, i) => '<div class="fx-al"><div class="x"><b>' + esc(mqLine(x.p)) + '</b><small>' + esc(x.p.d) + (x.p.fee ? ' · fee KES ' + fmt(x.p.fee) : '') + (x.m.local ? ' · parked by you' : '') + (x.p.n > 1 ? ' · grouped: ' + esc(x.p.codes.join(', ')) : '') + '</small></div><div class="go"><button data-ml="' + i + '">Approve</button><button data-ms="' + i + '" class="g">Delete</button></div></div>').join('') + '</div><div class="btns"><button class="btn ghost" id="mq-x">Later</button><button class="btn ghost" id="mq-imp">Import several</button>' + (L.length > 1 ? '<button class="btn ghost" id="mq-all">Delete all</button>' : '') + '</div>', close => {
+    K.dialog('<h3>M-Pesa on hold</h3><p>' + L.length + (L.length === 1 ? ' message is' : ' messages are') + ' waiting. Nothing is logged until you approve. Approve opens it ready-filled so you can check the category and account, then save. Delete removes it from the queue.</p><div class="fx-mql">' + L.map((x, i) => '<div class="fx-al"><div class="x"><b>' + esc(mqLine(x.p)) + '</b><small>' + esc(x.p.d) + (x.p.fee ? ' · fee KES ' + fmt(x.p.fee) : '') + (x.m.local ? ' · parked by you' : '') + (x.p.n > 1 ? ' · grouped: ' + esc(x.p.codes.join(', ')) : '') + (x.p.mergeInto ? '<br><b style="color:var(--red)">Adds to the KES ' + fmt(x.p.mergeOld) + ' transfer you approved earlier → KES ' + fmt(x.p.mergeOld + x.p.amt) + '</b>' : '') + '</small></div><div class="go"><button data-ml="' + i + '">Approve</button><button data-ms="' + i + '" class="g">Delete</button></div></div>').join('') + '</div><div class="btns"><button class="btn ghost" id="mq-x">Later</button><button class="btn ghost" id="mq-imp">Import several</button>' + (L.length > 1 ? '<button class="btn ghost" id="mq-all">Delete all</button>' : '') + '</div>', close => {
       $('mq-x').onclick = close; $('mq-imp').onclick = () => { close(); importDialog(); };
       if ($('mq-all')) $('mq-all').onclick = () => { close(); K.dialog('<h3>Delete all ' + L.length + '?</h3><p>They will not be logged. The SMS stays on your phone.</p><div class="btns"><button class="btn red" id="mq-ay">Yes, delete all</button><button class="btn ghost" id="mq-an">No</button></div>', c2 => { $('mq-an').onclick = () => { c2(); smsReview(); }; $('mq-ay').onclick = () => { rememberDeleted(L); L.forEach(x => [].concat(x.m.ids || x.m.id).forEach(id => markMq(id, 'skipped'))); c2(); render(); K.toast('Deleted ' + L.length + ' messages'); }; }); };
       document.querySelectorAll('[data-ml]').forEach(b => b.onclick = () => { const x = L[+b.dataset.ml]; close(); applySms(x.p, x.m.ids || x.m.id); });

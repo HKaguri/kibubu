@@ -1047,9 +1047,9 @@ const QUOTES = [
  {"k":"Modern","t":"Small daily improvements over time lead to stunning results.","e":"","s":"Robin Sharma"}
 ]
 ;
-const APP_VERSION = 29.9; window.KIBUBU_VERSION = APP_VERSION;
+const APP_VERSION = 30.0; window.KIBUBU_VERSION = APP_VERSION;
 const APP_RELEASED = '22 December 2026';
-const WHATS_NEW = ['Yea (bank) messages are understood: money from CO-OP BANK into your M-Pesa, and Yea transfers to Essie or anyone else', 'Many small bank-to-M-Pesa transfers within 1 hour become one item to approve, with every M-Pesa code kept', 'No double entries: when one transfer sends two SMS (bank and M-Pesa), or Essie forwards her copy, Kibubu keeps only one'];
+const WHATS_NEW = ['Bank to M-Pesa transfers keep grouping after you approve: a new one within 1 hour of an approved transfer is added to that same entry (you confirm the new total)', 'Each added transfer keeps its M-Pesa code in the entry for tracing', 'Shop, soko and other payments stay one by one'];
 const PEOPLE = { henry: { name: 'Henry', i: 'H', cls: '' }, essie: { name: 'Essie', i: 'E', cls: 'e' } };
 const DEFAULT_PIN = '2027';
 const $ = id => document.getElementById(id);
@@ -2570,7 +2570,7 @@ $('odopen').onclick = () => { const u = KibubuGo.Cloud.state().sheet; if (u) win
 
 window.K = {
   get S() { return S; }, get db() { return db; }, get APP() { return APP; }, PEOPLE, MONTHS,
-  allTx, render, go, openSet, openSheet, closeSheet, dialog, toast, fmt, esc, setSetting, savedBy, planOf, agg, burst, isLinked, linkOf, mainOf,
+  allTx, render, go, openSet, openSheet, closeSheet, drawSheet, dialog, toast, fmt, esc, setSetting, savedBy, planOf, agg, burst, isLinked, linkOf, mainOf,
   monthName, todayStr, pad2, ACCTS, addEntry, removeTx, drawBubble, sfx, sfxFor, sfxGraph,
   openNew(d) { S.editId = null; S.draft = { type: 'Expenses', amt: '', cat: '', d: todayStr(), note: '', story: '', sign: 1, acct: undefined, ...d }; openSheet(); drawSheet(); try { window.KF && KF.sheetOpened(); } catch (e) {} }
 };

@@ -403,3 +403,6 @@ Workbook: v8 (Things to figure out), v9 (gas and Sokoni fixes), v10 (Ref column)
 ## Kibubu 29.9
 - One transfer to yourself sends two SMS (bank: MPESA transfer … to HENRY; M-Pesa: received … from CO-OP BANK). Same M-Pesa code → the second is a duplicate. If the codes ever differ, a bank SMS to me is paired with an M-Pesa From bank SMS of the same amount within 10 minutes and dropped.
 - Essie's M-Pesa copy of a Yea transfer Henry already logged is caught by its code (entries are shared).
+
+## Kibubu 30.0
+- Approved groupable transfers are remembered in setting `mqgrp:<who>` ({entryId: {grp, t0, t1, n}}). A new queue item with the same `grp` whose time is within 60 minutes of that entry's first transfer is marked `mergeInto`; Approve opens the earlier entry in the edit sheet with amount + new amount and the note `N × … · M-Pesa code1, code2…`, and Save changes marks the SMS as logged. Only the entry's author (or Henry) can merge; otherwise it logs separately.
