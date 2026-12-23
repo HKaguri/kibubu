@@ -373,3 +373,12 @@ Google Apps Script's free limits are far above what two people logging spending 
 
 ## Kibubu 30.2
 - No quiet hours for alerts: M-Pesa arrivals, the hourly M-Pesa still-waiting re-post, partner entries, shopping changes and update notices go out at any hour. Only the routine reminders (7am morning, hourly nudge, 8pm wrap-up) keep to 7am–9pm via `inW` in kibubuHourly. Old night queues (Q_, QS_) are still flushed if present.
+
+## Kibubu 31.0 — Money plan (new file money.js, window.KM)
+- Side tab › Money plan: Bills, Goals, Fuliza, Report. Shared settings: `bills`, `goals`, `fuliza:<who>`.
+- Bills: {name, cat, amt, due, days[], match[], who}. A payment counts for a bill from 15 days before its due date to 15 days after (so rent paid on the 28th counts for the 5th). Reminders (Code.gs `moneyHourly_`, 9am on the listed days) stop once paid in full and show the balance after a part payment. M-Pesa payments whose text contains a bill's match words are filed under its category (`KM.billCatFor` in guessCat). Henry's phone saves the default bills once after its first sync.
+- Overspend: `KM.checkBudget` every 20 s: 80% and 100% (and over) per budget line; bill lines only when over. The first look each month on a phone learns quietly. Sends op `alert` (server dedupes by key AL_…, pushes to both).
+- Forwarder watch: smsIn_ stores SMSLAST_<WHO>; at 10am, 2+ days of silence sends a warning.
+- Fuliza: `KM.parseFuliza` (draw: amount, access fee, outstanding, due; repay: fully/partially, limit). Draws and repayments update `fuliza:<who>`; only the access fee becomes an M-Pesa on hold item (category Fuliza <Name>). 9am reminder when due within 3 days.
+- Monthly report: Report tab (budget vs actual, biggest spends, over budget, bills, goals, Fuliza fees) with a hand-made one-page PDF; the server sends 'Your <Month> in one page' at 8am on the 1st.
+- Code.gs changed (op alert, moneyHourly_, setting_, SMSLAST_): redeploy.

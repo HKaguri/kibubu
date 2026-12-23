@@ -1004,6 +1004,7 @@ header.top #hidebal,header.top #aibtn{width:38px;height:38px;font-size:18px;flex
 <script src="assistant.js" defer></script>
 <script src="calc.js" defer></script>
 <script src="shop.js" defer></script>
+<script src="money.js" defer></script>
 <script src="xlsxfill.js"></script>
 <script>
 {
@@ -1047,9 +1048,9 @@ const QUOTES = [
  {"k":"Modern","t":"Small daily improvements over time lead to stunning results.","e":"","s":"Robin Sharma"}
 ]
 ;
-const APP_VERSION = 30.2; window.KIBUBU_VERSION = APP_VERSION;
+const APP_VERSION = 31.0; window.KIBUBU_VERSION = APP_VERSION;
 const APP_RELEASED = '22 December 2026';
-const WHATS_NEW = ['M-Pesa and Co-op transactions show in your notification panel at any hour, even with Kibubu closed, and stay until you approve or delete them', 'Partner entries, shopping changes and new versions also notify you straight away, day or night', 'The hourly log-something nudges still keep to daytime'];
+const WHATS_NEW = ['Money plan in the side tab: bills with due dates, savings goals, Fuliza and a monthly report with PDF', 'Bills: reminders on the days you choose until paid. Pay early and they stop; pay part and they continue with the balance. M-Pesa payments are matched to the bill', 'Overspend alerts at 80% and 100% of a budget line, a warning if M-Pesa messages stop arriving for 2 days, and Fuliza fees tracked'];
 const PEOPLE = { henry: { name: 'Henry', i: 'H', cls: '' }, essie: { name: 'Essie', i: 'E', cls: 'e' } };
 const DEFAULT_PIN = '2027';
 const $ = id => document.getElementById(id);
@@ -1922,7 +1923,7 @@ $('devkit').onclick = () => {
   });
 };
 async function buildDevKit() {
-  const APPFILES = ['index.html', 'sync.js', 'features.js', 'assistant.js', 'xlsxfill.js', 'calc.js', 'shop.js', 'hist.json', 'sw.js', 'config.js', 'manifest.webmanifest', 'Code.gs', 'README.md', 'HANDOVER.md', 'meals.json', 'workbook.json', 'jszip.min.js', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'badge-96.png', 'notif-reminder.jpg', 'notif-entry.jpg', 'notif-morning.jpg', 'notif-evening.jpg'];
+  const APPFILES = ['index.html', 'sync.js', 'features.js', 'assistant.js', 'xlsxfill.js', 'calc.js', 'shop.js', 'money.js', 'hist.json', 'sw.js', 'config.js', 'manifest.webmanifest', 'Code.gs', 'README.md', 'HANDOVER.md', 'meals.json', 'workbook.json', 'jszip.min.js', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'badge-96.png', 'notif-reminder.jpg', 'notif-entry.jpg', 'notif-morning.jpg', 'notif-evening.jpg'];
   const get = async f => { try { const r = await fetch(f + '?kit=' + Date.now(), { cache: 'no-store' }); if (r.ok) return r; } catch (e) {} try { return await caches.match(f, { ignoreSearch: true }) || null; } catch (e) { return null; } };
   const zip = new JSZip(), root = zip.folder('Kibubu ' + APP_VERSION + ' developer kit'), app = root.folder('app'), missing = [];
   let n = 0;
@@ -2467,6 +2468,7 @@ function armBack() { try { if (!(history.state && history.state.kb)) history.pus
 function stepBack() {
   if (window.KS && KS.edgeOpen()) { KS.closeEdge(); return; }
   if (!$('dlg').hidden) { $('dlg').hidden = true; $('dlgbox').innerHTML = ''; return; }
+  if (window.KM && KM.isOpen()) { KM.close(); return; }
   if (window.KS && KS.isOpen()) { KS.close(); return; }
   if (!$('dlg').hidden) { $('dlg').hidden = true; $('dlgbox').innerHTML = ''; return; }
   if ($('calcp') && !$('calcp').hidden) { $('calcp').hidden = true; return; }

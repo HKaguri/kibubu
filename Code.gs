@@ -71,6 +71,15 @@ function doPost(e) {
     me.sh.getRange(me.row, D.inbox + 1).setValue('[]');
     return out({ ok: true, items: box });
   }
+  if (req.op === 'alert') {   // 31.0: overspend alerts from the app, sent once per key to both phones
+    if (!me) return out({ ok: false, error: 'device' });
+    const P = PropertiesService.getScriptProperties(), k = 'AL_' + String(req.akey || '').replace(/[^A-Za-z0-9|-]+/g, '_').slice(0, 90);
+    if (k === 'AL_') return out({ ok: false, error: 'akey' });
+    if (P.getProperty(k)) return out({ ok: true, dup: true });
+    P.setProperty(k, String(Date.now())); try { pruneAlerts_(); } catch (e) {}
+    (req.to === 'both' ? ['henry', 'essie'] : [me.who]).forEach(w => pushTo_(w, [{ kind: 'alert', title: String(req.title || '').slice(0, 120), body: String(req.body || '').slice(0, 300), url: String(req.url || './').slice(0, 60), tag: 'kibubu-' + k.slice(0, 60) }]));
+    return out({ ok: true });
+  }
   if (req.op === 'push_test') { if (!me) return out({ ok: false, error: 'device' }); return out({ ok: true, reached: pushTo_(me.who, [{ kind: 'reminder', title: 'Notifications are on', body: 'Kibubu will remind you hourly from 7am to 9pm and tell you when ' + PEOPLE_[me.who === 'henry' ? 'essie' : 'henry'] + ' logs an entry.', url: './' }], { urgent: true }) }); }
   if (req.op === 'ask') { try { return out(ask_(req)); } catch (x) { return out({ ok: false, error: 'ai', detail: String(x && x.message || x).slice(0, 160) }); } }
   const lock = LockService.getScriptLock();
@@ -410,6 +419,7 @@ function kibubuHourly() {
     if (waiting) notes.push({ kind: 'mpesa', quiet: true, title: waiting + (waiting === 1 ? ' M-Pesa move is' : ' M-Pesa moves are') + ' still waiting', body: waiting === 1 ? pick_(['It will keep. Approve or delete when you get a minute.', 'No rush, but it is not going anywhere on its own.', 'Kibubu is holding it. Your call when you are ready.']) : pick_(['They will keep. Approve or delete when you get a minute.', 'No rush, but they are not going anywhere on their own.', 'Kibubu is holding them. Your call when you are ready.']), url: './?smsq=1' });
     if (notes.length) pushTo_(who, notes);
   });
+  try { moneyHourly_(rows, h, today, day); } catch (e) {}   // 31.0
 }
 function setupNotifications() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'kibubuHourly').forEach(t => ScriptApp.deleteTrigger(t));
@@ -449,6 +459,7 @@ function smsIn_(p) {
   if (code && last > 1) { const prev = sh.getRange(Math.max(2, last - 300), 3, Math.min(300, last - 1), 1).getValues(); if (prev.some(r => String(r[0]).indexOf(code) === 0)) return { ok: true, ignored: 'duplicate' }; }
   const id = 's' + Date.now().toString(36) + Utilities.getUuid().slice(0, 4);
   sh.appendRow([new Date(), who, text, 'new', id]);
+  P.setProperty('SMSLAST_' + who.toUpperCase(), String(Date.now()));   // 31.0: for the forwarder-gone-quiet warning
   const amt = (text.match(/(?:Ksh|KES)\s?([\d,]+(?:\.\d{1,2})?)/i) || [])[1] || '';
   const party = ((text.match(/(?:paid to|sent to|received Ksh\s?[\d,.]+ from)\s+(.+?)(?:\s+\d{9,12})?\.?\s+on \d/i) || [])[1] || (/airtime/i.test(text) ? 'Airtime' : '') || ((text.match(/MPESA transfer of KES\s?[\d,.]+ to (.+?)-\d/i) || [])[1] || '')).trim();
   const verb = bankSms ? 'Bank to M-Pesa' : /received/i.test(text) ? 'Received' : /withdraw/i.test(text) ? 'Withdrew' : /M-?Shwari/i.test(text) ? 'M-Shwari' : 'Paid';
@@ -462,6 +473,63 @@ function mpesaNote_(verb, amt, party, n) {
   const title = money_(Number(String(amt).replace(/,/g, '')) || 0) + to + (party || 'M-Pesa');
   const line = pick_(['Kibubu caught it and is holding it for you.', 'Parked and waiting for your nod.', 'Approve it or bin it, your call.', 'Two taps and it is in the books.', 'Noted. It will wait until you are ready.']);
   return { kind: 'mpesa', title: title, body: line + (n > 1 ? ' ' + n + ' waiting in total.' : ''), url: './?smsq=1' };
+}
+/* ---------- 31.0: bills, forwarder watch, Fuliza due, monthly report ---------- */
+function setting_(key) {
+  const sh = SpreadsheetApp.getActive().getSheetByName(SETTINGS); if (!sh || sh.getLastRow() < 2) return null;
+  const r = sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues().filter(x => x[0] === key)[0];
+  try { return r ? JSON.parse(r[1]) : null; } catch (e) { return null; }
+}
+function pruneAlerts_() {
+  const P = PropertiesService.getScriptProperties(), cut = Date.now() - 70 * 864e5;
+  P.getKeys().filter(k => k.indexOf('AL_') === 0 && Number(P.getProperty(k)) < cut).forEach(k => P.deleteProperty(k));
+}
+const ord_ = n => n + ([, 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) ? 0 : n % 10] || 'th');
+const utc_ = s => { const a = s.split('-').map(Number); return Date.UTC(a[0], a[1] - 1, a[2]); };
+const iso_ = ms => new Date(ms).toISOString().slice(0, 10);
+function billCycle_(due, today) {   // a payment counts from 15 days before the due date to 15 days after (early rent counts)
+  const t = utc_(today), a = today.split('-').map(Number); let d = Date.UTC(a[0], a[1] - 1, due);
+  if (t - d > 15 * 864e5) d = Date.UTC(a[0], a[1], due);
+  return { due: d, from: iso_(d - 15 * 864e5), to: iso_(d + 15 * 864e5) };
+}
+function moneyHourly_(rows, h, today, day) {
+  const P = PropertiesService.getScriptProperties(), dom = Number(today.slice(8, 10));
+  // bills: on their reminder days at 9am until paid; a part payment shows the balance
+  if (h === 9) {
+    const L = setting_('bills');
+    (Array.isArray(L) ? L : []).forEach(b => {
+      if (!(b.days || []).map(Number).includes(dom)) return;
+      const c = billCycle_(Number(b.due) || 1, today), amt = Number(b.amt) || 0;
+      const paid = rows.filter(r => r[C.type] === 'Expenses' && r[C.cat] === b.cat && day(r[C.date]) >= c.from && day(r[C.date]) < c.to).reduce((a, r) => a + Math.abs(Number(r[C.amt]) || 0), 0);
+      const left = Math.max(0, Math.round((amt - paid) * 100) / 100);
+      if (amt > 0 ? left <= 0 : paid > 0) return;
+      const dueTxt = 'the ' + ord_(new Date(c.due).getUTCDate());
+      const note = paid > 0
+        ? { kind: 'bill', title: b.name + ': ' + money_(left) + ' still to pay', body: money_(paid) + ' of ' + money_(amt) + ' paid so far. The rest is due by ' + dueTxt + '.', url: './?bills', tag: 'kibubu-bill-' + b.id }
+        : { kind: 'bill', title: b.name + ' is due by ' + dueTxt, body: (amt ? money_(amt) + ', not paid yet. ' : 'Not paid yet. ') + pick_(['Pay it and Kibubu ticks it off.', 'Kibubu will match the M-Pesa payment for you.', 'Sort it today and tomorrow\'s reminder never comes.']), url: './?bills', tag: 'kibubu-bill-' + b.id };
+      (b.who === 'both' ? ['henry', 'essie'] : [b.who || 'henry']).forEach(w => pushTo_(w, [note]));
+    });
+    // Fuliza due within 3 days
+    ['henry', 'essie'].forEach(w => {
+      const f = setting_('fuliza:' + w); if (!f || !(Number(f.out) > 0) || !f.due) return;
+      const n = Math.round((utc_(f.due) - utc_(today)) / 864e5); if (n < 0 || n > 3) return;
+      pushTo_(w, [{ kind: 'alert', title: 'Fuliza: ' + money_(Number(f.out)) + ' due ' + (n === 0 ? 'today' : 'in ' + n + (n === 1 ? ' day' : ' days')), body: pick_(['Clearing it early saves on the daily charges.', 'Top up M-Pesa and it clears itself.', 'Small now, cheaper than later.']), url: './?fuliza', tag: 'kibubu-fuliza-' + w }]);
+    });
+  }
+  // the SMS forwarder went quiet: no M-Pesa message for 2+ days
+  if (h === 10) ['henry', 'essie'].forEach(w => {
+    const last = Number(P.getProperty('SMSLAST_' + w.toUpperCase()) || 0); if (!last) return;
+    const days = Math.floor((Date.now() - last) / 864e5); if (days < 2) return;
+    pushTo_(w, [{ kind: 'alert', title: 'No M-Pesa messages for ' + days + ' days', body: 'If you have used M-Pesa since, your phone may have put the SMS forwarder to sleep. Open it, check the rule is on, and set its battery to Unrestricted.', url: './', tag: 'kibubu-fwd-' + w }]);
+  });
+  // monthly report on the 1st at 8am
+  if (dom === 1 && h === 8) {
+    const prev = iso_(utc_(today) - 864e5).slice(0, 7), ex = rows.filter(r => r[C.type] === 'Expenses' && day(r[C.date]).slice(0, 7) === prev);
+    const total = ex.reduce((a, r) => a + Math.abs(Number(r[C.amt]) || 0), 0), by = {};
+    ex.forEach(r => by[r[C.cat]] = (by[r[C.cat]] || 0) + Math.abs(Number(r[C.amt]) || 0));
+    const top = Object.keys(by).sort((a, b) => by[b] - by[a])[0], mname = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][Number(prev.slice(5, 7)) - 1];
+    ['henry', 'essie'].forEach(w => pushTo_(w, [{ kind: 'report', title: 'Your ' + mname + ' in one page', body: money_(total) + ' spent across ' + ex.length + ' entries' + (top ? '. Biggest: ' + top : '') + '. Tap for the full report and a PDF.', url: './?report=' + prev, tag: 'kibubu-report-' + prev }]));
+  }
 }
 function siteUrl_() { return PropertiesService.getScriptProperties().getProperty('SITE_URL') || 'https://hkaguri.github.io/kibubu/'; }
 /* 30.1: tell both phones when a new Kibubu version is on GitHub */

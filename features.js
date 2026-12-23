@@ -112,8 +112,14 @@
     const party = m[2].replace(/\s+/g, ' ').trim(), to = whoByName(party);
     return { code, amt: +m[1].replace(/,/g, ''), d, fee: 0, bal: null, kind: to ? 'Transfer' : 'Expenses', party, how: to ? 'Bank to M-Pesa' : 'Bank to', to, ts, grp: 'bank>' + (to || party.toUpperCase()), src: 'bank', raw: t };
   }
-  const parseAny = text => parseMpesa(text) || parseBank(text);
+  const parseAny = text => {
+    const fz = window.KM && KM.parseFuliza(text);   // 31.0: Fuliza updates the tracker; only its fee becomes something to approve
+    if (fz) { try { KM.applyFuliza(fz); } catch (e) {} return fz.fz === 'draw' && fz.fee > 0 ? { kind: 'Expenses', amt: fz.fee, party: 'Fuliza access fee', how: '', code: fz.code, d: K.todayStr(), fee: 0, bal: null, fuliza: true, raw: text } : null; }
+    return parseMpesa(text) || parseBank(text);
+  };
   function guessCat(p) {
+    if (p.fuliza) { const c = catsOf('Expenses').find(x => x === 'Fuliza ' + ((K.PEOPLE[S().who] || {}).name || '')) || catsOf('Expenses').find(x => /fuliza/i.test(x)); if (c) return c; }
+    if (p.kind !== 'Income' && window.KM) { const bc = KM.billCatFor(p); if (bc) return bc; }   // 31.0: matches a bill (KPLC, rent…)
     const learned = LS.get('kibubu-smscat', {});
     const key = (p.party || '').toUpperCase();
     if (learned[key] && learned[key].type === (p.kind === 'Income' ? 'Income' : 'Expenses')) return learned[key].cat;
@@ -616,7 +622,7 @@
     const seen = new Set(), waiting = new Set(mqParsed().map(x => x.p.code).filter(Boolean)), dm = delMap();
     const R = { parked: [], approved: [], parked0: [], deleted: [], unread: 0, repeat: 0, old: 0 };
     parts.forEach(txt => {
-      const p = parseAny(txt); if (!p) { R.unread++; return; }
+      const p = parseAny(txt); if (!p) { if (window.KM && KM.parseFuliza(txt)) R.fz = (R.fz || 0) + 1; else R.unread++; return; }
       if (opt.from && p.d && p.d < opt.from) { R.old++; return; }
       if (p.code && seen.has(p.code)) { R.repeat++; return; } if (p.code) seen.add(p.code);
       if (p.code && tx().some(t => (t.note || '').includes(p.code))) R.approved.push(p);
@@ -632,7 +638,7 @@
     K.dialog('<h3>' + total + ' M-Pesa messages</h3><p>' + (R.parked.length ? '<b>' + R.parked.length + ' parked</b> in M-Pesa on hold for you to review. ' : 'Nothing new to park. ') + 'Nothing was logged yet.</p>'
       + sec('Parked now', R.parked, x => x.p) + sec('Already approved, skipped', R.approved, x => x) + sec('Already parked, skipped', R.parked0, x => x)
       + sec('Previously deleted', R.deleted, x => x.p)
-      + (R.unread || R.repeat || R.old ? '<p style="font-size:13px;color:var(--mute)">' + [R.old ? R.old + ' older than ' + esc(opt.from) + ', left out' : '', R.unread ? R.unread + ' part' + (R.unread > 1 ? 's' : '') + ' did not look like M-Pesa' : '', R.repeat ? R.repeat + ' repeated' : ''].filter(Boolean).join(' · ') + '.</p>' : '')
+      + (R.unread || R.repeat || R.old || R.fz ? '<p style="font-size:13px;color:var(--mute)">' + [R.fz ? R.fz + ' Fuliza update' + (R.fz > 1 ? 's' : '') + ' noted in Money plan' : '', R.old ? R.old + ' older than ' + esc(opt.from) + ', left out' : '', R.unread ? R.unread + ' part' + (R.unread > 1 ? 's' : '') + ' did not look like M-Pesa' : '', R.repeat ? R.repeat + ' repeated' : ''].filter(Boolean).join(' · ') + '.</p>' : '')
       + '<div class="btns">' + (R.deleted.length ? '<button class="btn ghost" id="im-pd">Park deleted ones too</button><button class="btn ghost" id="im-kd">Keep deleted</button>' : '') + (R.parked.length ? '<button class="btn red" id="im-rv">Review now</button>' : '') + '<button class="btn ghost" id="im-ok">' + (R.parked.length ? 'Later' : 'OK') + '</button></div>', c => {
       $('im-ok').onclick = c; if ($('im-rv')) $('im-rv').onclick = () => { c(); smsReview(); };
       if ($('im-pd')) $('im-pd').onclick = () => { const m = Object.assign({}, delMap()); R.deleted.forEach(x => delete m[x.p.code]); K.setSetting(delKey(), m); park(R.deleted); c(); K.toast('Parked ' + R.deleted.length + ' previously deleted'); };
@@ -689,7 +695,8 @@
   const whenTxt = ms => new Date(ms).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   /* one front door for an M-Pesa SMS you share or paste */
   function intake(text) {
-    const p = parseAny(text); if (!p) return smsDialog(text);
+    const p = parseAny(text);
+    if (!p) { const fz = window.KM && KM.parseFuliza(text); if (fz) { const st = KM.fzState(); return K.dialog('<h3>Fuliza noted</h3><p>' + (fz.fz === 'repay' ? 'Repayment of KES ' + fmt(fz.amt) + ' recorded. ' : '') + (st.out ? 'You now owe KES ' + fmt(st.out) + ' on Fuliza.' : 'Nothing owed on Fuliza now.') + ' Repayments are not new spending, so nothing is added to the tracker.</p><div class="btns"><button class="btn red" id="fz-o">Open Fuliza</button><button class="btn ghost" id="fz-x">OK</button></div>', c => { $('fz-x').onclick = c; $('fz-o').onclick = () => { c(); KM.open('fuliza'); }; }); } return smsDialog(text); }
     const code = p.code, line = esc(mqLine(p)) + (code ? '<br><small style="color:var(--mute)">M-Pesa ' + esc(code) + ' · ' + esc(p.d) + '</small>' : '');
     const done = code && tx().find(t => (t.note || '').includes(code));
     if (done) return K.dialog('<h3>Already approved</h3><p>' + line + '</p><p>This transaction is already in Kibubu: ' + esc(done.cat) + ', KES ' + fmt(Math.abs(done.amt)) + ', ' + esc(done.d) + ', logged by ' + esc((K.PEOPLE[done.by] || {}).name || '') + '. Nothing was added.</p><div class="btns"><button class="btn ghost" id="in-ok">OK</button></div>', c => { $('in-ok').onclick = c; });
@@ -823,6 +830,9 @@
     if (q.get('sms') !== null) { used = true; K.openNew({}); setTimeout(() => smsDialog(''), 250); }
     if (q.get('shop') !== null) { used = true; setTimeout(() => window.KS && KS.open(null, false, q.get('shop') === '1' ? 'plan' : null), 300); }
     if (q.get('calc') !== null) { used = true; setTimeout(() => window.KC && KC.open(), 300); }
+    ['bills', 'goals', 'fuliza'].forEach(k => { if (q.get(k) !== null) { used = true; setTimeout(() => window.KM && KM.open(k), 300); } });
+    if (q.get('report') !== null) { used = true; setTimeout(() => window.KM && KM.open('report', q.get('report') || ''), 300); }
+    if (q.get('budget') !== null) { used = true; setTimeout(() => K.go('budget'), 300); }
     if (q.get('smsq') !== null) { used = true; setTimeout(smsReview, 400); }
     if (q.get('recon') !== null) { used = true; setTimeout(() => { const p = $('svpanel'); if (p && p.hidden) $('svbub').click(); K.toast('Tap an account to check its balance'); }, 500); }
     if (used) history.replaceState(null, '', location.pathname);

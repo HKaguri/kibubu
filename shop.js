@@ -177,6 +177,7 @@
   const SVG = {
     shop: '<svg viewBox="0 0 24 24"><path d="M3 4h2.2l2.1 10.2a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 2-1.5L20.5 8H6.2"/><circle cx="10" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></svg>',
     mpesa: '<svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10 5.5h4M9 11.5l2 2 4-4M10 18.5h4"/></svg>',
+    money: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4M8 14h3M8 17h6"/></svg>',
     calc: '<svg viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M8.5 6.5h7M8.5 11h.01M12 11h.01M15.5 11h.01M8.5 14.5h.01M12 14.5h.01M15.5 14.5v3.5M8.5 18h.01M12 18h.01"/></svg>'
   };
   const tabBtn = document.createElement('button'); tabBtn.id = 'edgetab'; tabBtn.hidden = true; tabBtn.setAttribute('aria-label', 'Open shortcuts: shopping lists and calculator');
@@ -186,7 +187,7 @@
   const serious = () => document.documentElement.hasAttribute('data-ui');
   function drawPanel() {
     const n = ticked().length, m = mqN();
-    panel.innerHTML = '<button role="menuitem" data-e="shop"><span class="eic">' + (serious() ? SVG.shop : '🛒') + '</span>Shopping' + (n ? '<i class="ebadge">' + n + '</i>' : '') + '</button><button role="menuitem" data-e="calc"><span class="eic">' + (serious() ? SVG.calc : '🧮') + '</span>Calculator</button><button role="menuitem" data-e="mpesa"' + (m ? ' class="alert"' : '') + '><span class="eic">' + (serious() ? SVG.mpesa : '📩') + '</span>M-Pesa' + (m ? '<i class="ebadge">' + m + '</i>' : '') + '</button>';
+    panel.innerHTML = '<button role="menuitem" data-e="shop"><span class="eic">' + (serious() ? SVG.shop : '🛒') + '</span>Shopping' + (n ? '<i class="ebadge">' + n + '</i>' : '') + '</button><button role="menuitem" data-e="calc"><span class="eic">' + (serious() ? SVG.calc : '🧮') + '</span>Calculator</button><button role="menuitem" data-e="money"><span class="eic">' + (serious() ? SVG.money : '📅') + '</span>Money plan</button><button role="menuitem" data-e="mpesa"' + (m ? ' class="alert"' : '') + '><span class="eic">' + (serious() ? SVG.mpesa : '📩') + '</span>M-Pesa' + (m ? '<i class="ebadge">' + m + '</i>' : '') + '</button>';
   }
   const mqN = () => { try { return window.KF && KF.mqCount ? KF.mqCount() : 0; } catch (e) { return 0; } };
   /* 29.1: blink like a car indicator (about 90 flashes a minute) and buzz 2.5 s for new M-Pesa messages */
@@ -209,7 +210,7 @@
   tabBtn.onclick = openEdge; scrim.onclick = closeEdge;
   let sx = null; tabBtn.addEventListener('pointerdown', e => { sx = e.clientX; });
   addEventListener('pointerup', e => { if (sx !== null && sx - e.clientX > 20) openEdge(); sx = null; });
-  panel.addEventListener('click', e => { const b = e.target.closest('[data-e]'); if (!b) return; closeEdge(); if (b.dataset.e === 'calc') window.KC && KC.open(); else if (b.dataset.e === 'mpesa') window.KF && KF.smsReview(); else open(); });
+  panel.addEventListener('click', e => { const b = e.target.closest('[data-e]'); if (!b) return; closeEdge(); if (b.dataset.e === 'calc') window.KC && KC.open(); else if (b.dataset.e === 'money') window.KM && KM.open('bills'); else if (b.dataset.e === 'mpesa') window.KF && KF.smsReview(); else open(); });
   function sync() { tabBtn.hidden = !S().who || !$('lock').hidden; if (tabBtn.hidden) { closeEdge(); setBlink(false); } else edgeBadge(); }
   setInterval(() => { if (!document.hidden && S().who) sync(); }, 4000);
 
