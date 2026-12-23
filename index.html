@@ -974,6 +974,7 @@ header.top #hidebal,header.top #aibtn{width:38px;height:38px;font-size:18px;flex
 <script src="sync.js"></script>
 <script src="features.js" defer></script>
 <script src="assistant.js" defer></script>
+<script src="calc.js" defer></script>
 <script src="xlsxfill.js"></script>
 <script>
 {
@@ -1017,9 +1018,9 @@ const QUOTES = [
  {"k":"Modern","t":"Small daily improvements over time lead to stunning results.","e":"","s":"Robin Sharma"}
 ]
 ;
-const APP_VERSION = 25;
+const APP_VERSION = 26;
 const APP_RELEASED = '22 December 2026';
-const WHATS_NEW = ['Automatic M-Pesa: your phone forwards each M-Pesa SMS to Kibubu (free, with MacroDroid). It waits on Home ready-filled; check the category and log it. Settings › Auto M-Pesa', 'Smarter defaults: notes and M-Pesa names you have used before pick their category and account by themselves', 'Weekly automatic backups of the family sheet, a balance-check reminder on the 1st of each month, and a System health check for Henry'];
+const WHATS_NEW = ['Calculators: a handy everyday calculator, plus Compound growth, Retirement, Simple interest, Loan and Savings goal planners. Compare up to 3 scenarios on one chart. Find it in Plan tools › Calculator', 'Use my Kibubu numbers fills a plan with what you have actually saved', 'Log this amount sends a calculator answer straight into a new entry'];
 const PEOPLE = { henry: { name: 'Henry', i: 'H', cls: '' }, essie: { name: 'Essie', i: 'E', cls: 'e' } };
 const DEFAULT_PIN = '2027';
 const $ = id => document.getElementById(id);
@@ -1819,7 +1820,7 @@ $('devkit').onclick = () => {
   });
 };
 async function buildDevKit() {
-  const APPFILES = ['index.html', 'sync.js', 'features.js', 'assistant.js', 'xlsxfill.js', 'sw.js', 'config.js', 'manifest.webmanifest', 'Code.gs', 'README.md', 'HANDOVER.md', 'meals.json', 'workbook.json', 'jszip.min.js', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'badge-96.png', 'notif-reminder.jpg', 'notif-entry.jpg', 'notif-morning.jpg', 'notif-evening.jpg'];
+  const APPFILES = ['index.html', 'sync.js', 'features.js', 'assistant.js', 'xlsxfill.js', 'calc.js', 'sw.js', 'config.js', 'manifest.webmanifest', 'Code.gs', 'README.md', 'HANDOVER.md', 'meals.json', 'workbook.json', 'jszip.min.js', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'badge-96.png', 'notif-reminder.jpg', 'notif-entry.jpg', 'notif-morning.jpg', 'notif-evening.jpg'];
   const get = async f => { try { const r = await fetch(f + '?kit=' + Date.now(), { cache: 'no-store' }); if (r.ok) return r; } catch (e) {} try { return await caches.match(f, { ignoreSearch: true }) || null; } catch (e) { return null; } };
   const zip = new JSZip(), root = zip.folder('Kibubu ' + APP_VERSION + ' developer kit'), app = root.folder('app'), missing = [];
   let n = 0;
@@ -2023,7 +2024,7 @@ const ICONS = {
   logout: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/>',
   rec: '<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>', goals: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
   debts: '<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/>', ch: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M10 17h4"/>',
-  report: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', mpesa: '<path d="M4 5h16v11H8l-4 4z"/><path d="M9 10.5l2 2 4-4"/>', sms: '<path d="M4 5h16v11H8l-4 4z"/><path d="M8 10h8"/>'
+  report: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', calc: '<rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M8.5 6.5h7M8.5 11h.01M12 11h.01M15.5 11h.01M8.5 14.5h.01M12 14.5h.01M15.5 14.5v3.5M8.5 18h.01M12 18h.01"/>', mpesa: '<path d="M4 5h16v11H8l-4 4z"/><path d="M9 10.5l2 2 4-4"/>', sms: '<path d="M4 5h16v11H8l-4 4z"/><path d="M8 10h8"/>'
 };
 let uiNow = 'developer';
 const EMOJI_SWAP = [['#aibtn', '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.7 1.8 1.8.7-1.8.7L19 20l-.7-1.8-1.8-.7 1.8-.7z"/>'], ['#storybtn', '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'], ['label[for=fx-rccam]', '<path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'], ['label[for=fx-rcfile]', '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 16l-5-5-8.5 8.5"/>']];

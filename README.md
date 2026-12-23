@@ -13,6 +13,15 @@ Kibubu works with no internet. Entries are saved on the phone. When the phone is
 
 
 
+
+## New in Kibubu 26: calculators
+Go to Plan tools › **Calculator**. It has two parts:
+- **Calculator:** an everyday calculator that handles percentages (e.g. 1,500 × 12% or 200 − 25%). **Log this amount** puts the answer into a new entry.
+- **Planners:** Compound growth, Retirement, Simple interest, Loan (reducing balance or flat rate, with the true yearly cost) and Savings goal.
+  - Each planner compares up to 3 scenarios on one chart.
+  - **Use my Kibubu numbers** fills in your real savings.
+  - Your planners are saved to your profile.
+
 ## New in Kibubu 25
 - **Automatic M-Pesa:** see your photo › Auto M-Pesa. MacroDroid forwards each M-Pesa SMS to your private link, and Kibubu shows it on Home ready-filled. Duplicates (same M-Pesa code) are ignored.
 - **Smart defaults:** a note or M-Pesa name you have used before picks its category and account by itself.

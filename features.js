@@ -464,7 +464,7 @@
   }
   function homeHtml() {
     const al = alerts();
-    const tools = '<div class="fx-tools" role="group" aria-label="Plan tools"><button data-tool="rec"><span>🔁</span>Recurring</button><button data-tool="goals"><span>🎯</span>Goals</button><button data-tool="debts"><span>🧾</span>Bills & debts</button><button data-tool="ch"><span>🏆</span>Challenges</button><button data-tool="report"><span>📊</span>Report</button><button data-tool="sms"><span>📩</span>M-Pesa SMS</button></div>';
+    const tools = '<div class="fx-tools" role="group" aria-label="Plan tools"><button data-tool="rec"><span>🔁</span>Recurring</button><button data-tool="goals"><span>🎯</span>Goals</button><button data-tool="debts"><span>🧾</span>Bills & debts</button><button data-tool="ch"><span>🏆</span>Challenges</button><button data-tool="report"><span>📊</span>Report</button><button data-tool="calc"><span>🧮</span>Calculator</button><button data-tool="sms"><span>📩</span>M-Pesa SMS</button></div>';
     const alHtml = al.length ? '<div class="fx-card"><h3>Heads up<small>' + al.length + '</small></h3>' + al.map((a, i) => '<div class="fx-al' + (a.bad ? ' bad' : '') + '"><i>' + a.i + '</i><div class="x"><b>' + esc(a.t) + '</b><small>' + esc(a.s) + '</small></div>' + (a.rec ? '<div class="go"><button data-rl="' + i + '">Log</button></div>' : a.debt ? '<div class="go"><button data-dp="' + i + '">Pay</button></div>' : a.report ? '<div class="go"><button data-rp="1">Open</button></div>' : '') + '</div>').join('') + '</div>' : '';
     const ch = challengesHtml(false), gl = listOf('goals').length ? '<div class="fx-card"><h3>Goals<small><button class="linkish" data-tool="goals" style="min-height:auto">Manage</button></small></h3>' + goalsHtml(false) + '</div>' : '';
     return { html: mqHtml() + tools + alHtml + (ch ? '<div class="fx-card"><h3>Challenges</h3>' + ch + '</div>' : '') + mealsHtml(), al, gl };
@@ -528,13 +528,13 @@
     if (tab === 'budget' && $('fx-trends')) $('fx-trends').innerHTML = trendsHtml();
     if (tab === 'savings' && $('fx-goals')) { const g = goalsHtml(false); $('fx-goals').innerHTML = '<div class="fx-card"><h3>Goals<small><button class="linkish" data-tool="goals" style="min-height:auto">' + (g ? 'Manage' : '+ Set a goal') + '</button></small></h3>' + (g || '<p style="margin:0;color:var(--mute)">Give your savings a target and a deadline. Kibubu tells you how much to put away each month.</p>') + '</div>'; }
     if (tab === 'history' && $('fx-hfilter')) { const key = JSON.stringify(HF); if (hfDrawn !== key) { $('fx-hfilter').innerHTML = hfHtml(); bindHf(); hfDrawn = key; } }
-    if (tab === 'me' && $('fx-me') && !$('fx-me').innerHTML) $('fx-me').innerHTML = '<div class="card"><h3>Plan tools</h3><div class="fx-tools" style="padding-bottom:4px"><button data-tool="rec"><span>🔁</span>Recurring</button><button data-tool="goals"><span>🎯</span>Goals</button><button data-tool="debts"><span>🧾</span>Bills & debts</button><button data-tool="ch"><span>🏆</span>Challenges</button><button data-tool="report"><span>📊</span>Report</button><button data-tool="sms"><span>📩</span>M-Pesa SMS</button></div></div>';
+    if (tab === 'me' && $('fx-me') && !$('fx-me').innerHTML) $('fx-me').innerHTML = '<div class="card"><h3>Plan tools</h3><div class="fx-tools" style="padding-bottom:4px"><button data-tool="rec"><span>🔁</span>Recurring</button><button data-tool="goals"><span>🎯</span>Goals</button><button data-tool="debts"><span>🧾</span>Bills & debts</button><button data-tool="ch"><span>🏆</span>Challenges</button><button data-tool="report"><span>📊</span>Report</button><button data-tool="calc"><span>🧮</span>Calculator</button><button data-tool="sms"><span>📩</span>M-Pesa SMS</button></div></div>';
     const ids = new Set(rcIds());
     document.querySelectorAll('.tx[data-id]').forEach(r => { if (ids.has(r.dataset.id) && !r.querySelector('.rc')) { const b = r.querySelector('.t b'); if (b) b.insertAdjacentHTML('beforeend', '<span class="rc" title="Has a receipt">📎</span>'); } });
   }
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-tool]'); if (!b) return;
-    ({ rec: recurringManager, goals: goalsManager, debts: debtsManager, ch: challengesManager, report: () => reportDialog(), sms: () => { K.openNew({}); setTimeout(() => smsDialog(''), 250); } })[b.dataset.tool]();
+    ({ rec: recurringManager, goals: goalsManager, debts: debtsManager, ch: challengesManager, report: () => reportDialog(), calc: () => window.KC && KC.open(), sms: () => { K.openNew({}); setTimeout(() => smsDialog(''), 250); } })[b.dataset.tool]();
   });
 
   async function afterSave(id, D) {
@@ -597,6 +597,7 @@
     const add = q.get('add');
     if (add && ['Expenses', 'Income', 'Savings', 'Transfer'].includes(add)) { used = true; K.openNew({ type: add }); }
     if (q.get('sms') !== null) { used = true; K.openNew({}); setTimeout(() => smsDialog(''), 250); }
+    if (q.get('calc') !== null) { used = true; setTimeout(() => window.KC && KC.open(), 300); }
     if (q.get('smsq') !== null) { used = true; setTimeout(smsReview, 400); }
     if (q.get('recon') !== null) { used = true; setTimeout(() => { const p = $('svpanel'); if (p && p.hidden) $('svbub').click(); K.toast('Tap an account to check its balance'); }, 500); }
     if (used) history.replaceState(null, '', location.pathname);
