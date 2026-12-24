@@ -18,7 +18,7 @@
   function defBills() {
     const p = K().planOf(ymNow(), 'Expenses');
     return [
-      { id: 'rent', name: 'Rent', cat: 'Rent', amt: +p.Rent || 0, due: 5, days: [1, 2, 3, 4], match: ['RENT'], who: 'henry' },
+      { id: 'rent', name: 'Rent', cat: 'Rent', amt: +p.Rent || 0, due: 5, days: [1, 2, 3, 4], match: ['RENT', 'B O B KENYA', '95840100002681'], who: 'henry' },
       { id: 'water', name: 'Water', cat: 'Water', amt: +p.Water || 0, due: 5, days: [1, 2, 3, 4], match: ['WATER'], who: 'henry' },
       { id: 'kplc', name: 'KPLC', cat: 'Electricity', amt: +p.Electricity || 0, due: 5, days: [1, 2, 3, 4], match: ['KPLC', 'KENYA POWER', '888880'], who: 'henry' },
       { id: 'wifi', name: 'Wifi', cat: 'Wifi', amt: +p.Wifi || 0, due: 10, days: [7, 8, 9], match: ['SAFARICOM HOME', 'ZUKU', 'FAIBA', 'WIFI', 'FIBRE'], who: 'henry' }
@@ -48,6 +48,20 @@
     const st = billStatus(rw.r, d), rentLeft = Math.max(0, +rw.r.amt - st.paid), rent = Math.min(amt, rentLeft), water = Math.round((amt - rent) * 100) / 100;
     if (water <= 0) return null;
     return { rentCat: rw.r.cat, waterCat: rw.w.cat, rent: Math.round(rent * 100) / 100, water, fixed: +rw.r.amt, paidBefore: st.paid };
+  }
+  /* 35.7: the landlord's bill SMS ("Your Rent Of KSHS. 14050 ...") sets this month's rent + water: rent stays fixed, the rest is water */
+  function parseRentBill(text) {
+    // both landlord formats: "Your Rent Of KSHS. 14050 ..." and "Rent Payable in The Month Of July Is Kshs. 14050 Which Is Due By 5th ..."
+    const t = String(text || '').replace(/\s+/g, ' '); if (/confirmed/i.test(t) || !/due|pay|penalty/i.test(t)) return null;
+    const m = t.match(/\brent\b[^.]{0,80}?\bKSH?S?\.?\s*([\d,]+(?:\.\d{1,2})?)/i);
+    return m ? { total: +m[1].replace(/,/g, '') } : null;
+  }
+  function rentBillSplit(total) { const rw = rentWater(), rent = rw ? +rw.r.amt : 13000; return { total, rent: Math.min(total, rent), water: Math.max(0, Math.round((total - rent) * 100) / 100) }; }
+  function applyRentBill(total) {
+    const L = bills().map(b => Object.assign({}, b)), sp = rentBillSplit(total), w = L.find(b => b.id === 'water' || /^water$/i.test(b.cat || ''));
+    if (w) w.amt = sp.water;
+    K().setSetting('bills', L); K().setSetting('rentbill', { total, rent: sp.rent, water: sp.water, at: Date.now() });
+    return sp;
   }
   function billCatFor(p) {
     const hay = ((p.party || '') + ' ' + (p.how || '') + ' ' + (p.raw || '')).toUpperCase();
@@ -107,6 +121,10 @@
     try {
       if (!S().who || !$('lock') || !$('lock').hidden || !window.KibubuGo) return;
       if (S().who === 'henry' && !Array.isArray(setv('bills')) && KibubuGo.Cloud.state().last) K().setSetting('bills', defBills());   // only after a sync, so a fresh phone never overwrites saved bills   // so the server can send the reminders
+      if (S().who === 'henry' && Array.isArray(setv('bills')) && KibubuGo.Cloud.state().last) {   // 35.7: rent is paid to the Bank of Baroda paybill
+        const L = setv('bills'), r = L.find(b => b.id === 'rent');
+        if (r && !(r.match || []).some(m => /B O B KENYA/i.test(m))) K().setSetting('bills', L.map(b => b.id === 'rent' ? Object.assign({}, b, { match: (b.match || []).concat(['B O B KENYA', '95840100002681']) }) : b));
+      }
       const ym = ymNow(), plan = K().planOf(ym, 'Expenses'), act = K().agg(ym, 'Expenses'), billCats = new Set(bills().map(b => b.cat));
       const seen = LS.get('kibubu-al', {}), first = LS.get('kibubu-al-init', '') !== ym;
       const now = dOf(today()), left = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate();
@@ -868,5 +886,5 @@
     B.querySelectorAll('[data-recbill]').forEach(x => x.onclick = () => { const b = bills().find(y => y.id === x.dataset.recbill); if (!b) return; close(); K().openNew({ type: 'Expenses', cat: b.cat, amt: String(Math.round(+x.dataset.amt || 0)), d: x.dataset.due, note: b.name + ' (recorded later)', acct: '' }); });
   }
   addEventListener('keydown', e => { if (e.key === 'Escape' && !P.hidden) close(); });
-  window.KM = { splitFor, rentWater, writeSnap, allGoals, ownerOf, dueOf, analyse, periodOf, analysisPdf, wbRows, open, close, isOpen: () => !P.hidden, bills, billStatus, billCatFor, cycle, goals, goalStatus, parseFuliza, applyFuliza, fzState, checkBudget, report, reportPdf: X => analysisPdf(X) };
+  window.KM = { parseRentBill, rentBillSplit, applyRentBill, splitFor, rentWater, writeSnap, allGoals, ownerOf, dueOf, analyse, periodOf, analysisPdf, wbRows, open, close, isOpen: () => !P.hidden, bills, billStatus, billCatFor, cycle, goals, goalStatus, parseFuliza, applyFuliza, fzState, checkBudget, report, reportPdf: X => analysisPdf(X) };
 })();

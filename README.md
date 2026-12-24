@@ -441,3 +441,7 @@ Google Apps Script's free limits are far above what two people logging spending 
 - The savings panel opens over a blurred background. Tap the blur to close it.
 - Notification pictures match the time of day. No more stand-in notifications, and each hourly run sends a single push.
 - A soft notification sound, "Kibubu chime.ogg", to choose in Android's settings.
+
+### 35.7
+- The landlord's monthly rent SMS (pasted, shared or forwarded) sets that month's Rent (13,000) and Water (the rest).
+- Bank of Baroda paybill payments are filed as Rent, split into Rent and Water, with the M-Pesa transaction cost logged separately.

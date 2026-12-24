@@ -697,6 +697,13 @@
   const whenTxt = ms => new Date(ms).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   /* one front door for an M-Pesa SMS you share or paste */
   function intake(text) {
+    const rb = window.KM && KM.parseRentBill(text);
+    if (rb) {   // 35.7: the landlord's monthly bill
+      const sp = KM.rentBillSplit(rb.total);
+      return K.dialog('<h3>Rent bill: KES ' + fmt(rb.total) + '</h3><p>That is <b>Rent KES ' + fmt(sp.rent) + '</b> + <b>Water KES ' + fmt(sp.water) + '</b>, due by the 5th (a 10% penalty after that).</p><p>Use these amounts for this month’s reminders? When you pay the Bank of Baroda paybill, Kibubu splits the payment the same way.</p><div class="btns"><button class="btn red" id="rb-y">Use these amounts</button><button class="btn ghost" id="rb-n">Not now</button></div>', c => {
+        $('rb-n').onclick = c; $('rb-y').onclick = () => { c(); KM.applyRentBill(rb.total); K.toast('Got it: Rent ' + fmt(sp.rent) + ' + Water ' + fmt(sp.water) + ' this month'); };
+      });
+    }
     const p = parseAny(text);
     if (!p) { const fz = window.KM && KM.parseFuliza(text); if (fz) { const st = KM.fzState(); return K.dialog('<h3>Fuliza noted</h3><p>' + (fz.fz === 'repay' ? 'Repayment of KES ' + fmt(fz.amt) + ' recorded. ' : '') + (st.out ? 'You now owe KES ' + fmt(st.out) + ' on Fuliza.' : 'Nothing owed on Fuliza now.') + ' Repayments are not new spending, so nothing is added to the tracker.</p><div class="btns"><button class="btn red" id="fz-o">Open Fuliza</button><button class="btn ghost" id="fz-x">OK</button></div>', c => { $('fz-x').onclick = c; $('fz-o').onclick = () => { c(); KM.open('fuliza'); }; }); } return smsDialog(text); }
     const code = p.code, line = esc(mqLine(p)) + (code ? '<br><small style="color:var(--mute)">M-Pesa ' + esc(code) + ' · ' + esc(p.d) + '</small>' : '');

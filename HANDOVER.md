@@ -496,3 +496,8 @@ Workbook: v8 (Things to figure out), v9 (gas and Sokoni fixes), v10 (Ref column)
 - No more stand-in notifications: `fetchInbox()` retries 3 times (15 s timeout, 1.5 s and 4 s waits). When the inbox is empty because a parallel push already showed the items, nothing extra is shown. A neutral "Kibubu has news for you" appears only if the inbox could not be reached and nothing is on screen.
 - `kibubuHourly` gathers every notification of a run in `PUSHQ_` and sends one push per person at the end (the inbox keeps 8). One push now carries everything.
 - Sound: web notifications use the sound of the app's notification channel, which can't be set from the page. "Kibubu chime.ogg" (1.25 s, soft three-note kalimba, peak about −4.4 dB) is provided for the user to choose in Android › Apps › Kibubu › Notifications › Sound.
+
+## 35.7
+- Landlord's bill SMS ("Dear … Your Rent Of KSHS. 14050 …"): `KM.parseRentBill`. When pasted or shared, `intake` shows "Rent bill: KES x" with Rent (fixed, from the Rent bill) + Water (the rest). "Use these amounts" sets the Water bill's amount and the setting `rentbill`.
+- When forwarded, Code.gs `smsIn_` recognises the message before the M-Pesa check and calls `rentBill_(who, total)`. That updates `bills` (Water amount) and `rentbill` through `settings_` (by 'server'), then pushes a bill notification to whoever pays rent.
+- Rent is paid to the Bank of Baroda paybill ("sent to B O B KENYA for account 95840100002681"). The default Rent bill matches it, and Henry's phone adds the match words to the saved Rent bill once. The payment is then filed as Rent, split into Rent + Water (`splitFor`), with the transaction cost as its own expense.

@@ -470,6 +470,8 @@ function smsIn_(p) {
   const who = tok.length >= 16 ? ['henry', 'essie'].filter(w => P.getProperty('SMSTOK_' + w.toUpperCase()) === tok)[0] : null;
   if (!who) return { ok: false, error: 'token' };
   const text = String(p.text || '').replace(/\s+/g, ' ').trim().slice(0, 1200);
+  const rb = !/confirmed/i.test(text) && /due|pay|penalty/i.test(text) ? text.match(/\brent\b[^.]{0,80}?\bKSH?S?\.?\s*([\d,]+(?:\.\d{1,2})?)/i) : null;
+  if (rb) return { ok: true, rentBill: rentBill_(who, Number(rb[1].replace(/,/g, ''))) };   // 35.7: the landlord's monthly bill
   const bankSms = /MPESA transfer of KES/i.test(text);   // 29.8: bank app transfers to M-Pesa (e.g. Yea)
   if (!bankSms && (!/ksh/i.test(text) || !/confirm/i.test(text))) return { ok: true, ignored: 'not an M-Pesa confirmation' };
   const C = CacheService.getScriptCache(), n = Number(C.get('smsn:' + who) || 0); if (n > 150) return { ok: false, error: 'toomany' };
@@ -484,6 +486,17 @@ function smsIn_(p) {
   const verb = bankSms ? 'Bank to M-Pesa' : /received/i.test(text) ? 'Received' : /withdraw/i.test(text) ? 'Withdrew' : /M-?Shwari/i.test(text) ? 'M-Shwari' : 'Paid';
   try { const n = smsPending_(who).length; pushTo_(who, [mpesaNote_(verb, amt, party, n)]); } catch (e) {}
   return { ok: true, queued: id };
+}
+/* 35.7: the landlord's bill sets this month's Water amount (rent is fixed; the rest is water) and tells whoever pays rent */
+function rentBill_(who, total) {
+  const L = setting_('bills'); if (!Array.isArray(L)) return null;
+  const r = L.find(b => b.id === 'rent'), w = L.find(b => b.id === 'water'), rent = r ? Number(r.amt) || 13000 : 13000, water = Math.max(0, Math.round((total - rent) * 100) / 100);
+  if (w) w.amt = water;
+  settings_([{ key: 'bills', v: JSON.stringify(L), at: Date.now(), by: 'server' }, { key: 'rentbill', v: JSON.stringify({ total: total, rent: Math.min(total, rent), water: water, at: Date.now() }), at: Date.now(), by: 'server' }]);
+  const to = r && r.who === 'both' ? ['henry', 'essie'] : [(r && r.who) || who];
+  const t = fill_(funPick_('rentbillT', ['Rent bill is in: {total} 🏠', 'The landlord says: {total}', 'New rent bill: {total}', 'Rent + water for the month: {total}']), { total: money_(total) });
+  to.forEach(w2 => pushTo_(w2, [{ kind: 'bill', title: t, body: 'Rent ' + money_(rent) + ' + Water ' + money_(water) + '. Pay by the 5th to dodge the 10% penalty. Kibubu will split the payment for you.', url: './?bills', tag: 'kibubu-bill-rent' }]));
+  return { total: total, water: water };
 }
 /* 30.1: friendly, not cheesy */
 const pick_ = a => a[Math.floor(Math.random() * a.length)];
