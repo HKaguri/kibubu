@@ -424,3 +424,6 @@ Google Apps Script's free limits are far above what two people logging spending 
 - The report animates as you scroll, with a sticky summary bar.
 - The home card has a "money tank" showing what is left to spend. Tap it to drop a coin in.
 - The bottom bar stays solid during tab changes.
+
+### 35.3
+- M-Pesa messages with a transaction cost (forwarded, shared or pasted) are logged as two expenses, for example Electricity KES 200 and Transaction Charges KES 5. Each comes out of the same M-Pesa account. The entry screen shows the cost before you save, and you can remove it.

@@ -589,6 +589,11 @@ html.sheeting main,html.sheeting header.top{pointer-events:none}
 .acctl{color:var(--red)!important;font-size:14px!important;display:flex;align-items:center;gap:8px}
 .acctl b{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--red);color:#fff;font-size:15px}
 .acctnote{font-size:13px;color:var(--mute);margin:0 0 6px;min-height:18px}
+.feerow{display:flex;align-items:center;gap:10px;margin:0 0 8px;padding:8px 10px;border-radius:14px;background:color-mix(in srgb,var(--red) 9%,var(--card));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--red) 25%,transparent);animation:feeIn .4s cubic-bezier(.22,1,.36,1) both}
+.feerow[hidden]{display:none}.feerow .fi{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;background:var(--red);color:var(--on-acc,#111);font-weight:900;flex:none}
+.feerow div{flex:1;min-width:0;font-size:12.5px;line-height:1.3}.feerow b{display:block;font-size:13.5px}.feerow small{color:var(--mute)}
+.feerow button{width:30px;height:30px;border-radius:50%;flex:none;color:var(--mute);font-size:14px}
+@keyframes feeIn{from{opacity:0;transform:translateY(-6px)}}
 #accts .chip[aria-pressed=true]{background:var(--red)!important;color:#fff!important;border-color:var(--red)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--red) 30%,transparent)}
 #svbub{position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:30;border:0;border-radius:22px 0 0 22px;background:var(--ink);color:var(--bg);padding:10px 12px 10px 14px;display:grid;justify-items:center;gap:2px;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer;min-width:64px}
 #svbub .i{font-size:20px;line-height:1}#svbub .v{font:900 17px/1 var(--fh)}#svbub .k{font-size:10px;font-weight:700;opacity:.75;text-transform:uppercase;letter-spacing:.05em}
@@ -671,6 +676,7 @@ header.top #hidebal,header.top #aibtn{width:38px;height:38px;font-size:18px;flex
   <div class="acctl" id="catlbl" hidden><b aria-hidden="true">→</b><span>To which account?</span></div>
   <div class="cats" id="cats" role="group" aria-label="Category"></div>
   <div class="acctbox" id="acctbox"><div class="acctl"><b aria-hidden="true">⇄</b><span id="acctlbl">Paid from</span></div><p class="acctnote" id="acctnote"></p><div class="cats" id="accts" role="group" aria-label="Account"></div></div>
+  <div class="feerow" id="feerow" hidden></div>
   <div class="fields"><input id="fdate" type="date" aria-label="Date"><input id="fnote" type="text" maxlength="120" placeholder="What was it? (optional)" aria-label="Details"><button id="storybtn" class="icn" aria-label="Narrate this transaction" title="Narrate">📝</button></div>
   <div class="story" id="storybox" hidden><textarea id="fstory" maxlength="500" placeholder="Narrate it: what happened, why, who it was for. It goes into Details in Budget Tracking." aria-label="Narration"></textarea><button class="mic" id="mic" hidden aria-label="Dictate the narration"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><div class="live" id="miclive"></div></div>
   <div class="kp" id="kp"></div>
@@ -1115,9 +1121,9 @@ const QUOTES = [
  {"k":"Modern","t":"Small daily improvements over time lead to stunning results.","e":"","s":"Robin Sharma"}
 ]
 ;
-const APP_VERSION = 35.2; window.KIBUBU_VERSION = APP_VERSION;
+const APP_VERSION = 35.3; window.KIBUBU_VERSION = APP_VERSION;
 const APP_RELEASED = '22 December 2026';
-const WHATS_NEW = ['Goals got a glow-up: progress rings, milestones, your daily pace and a fresh cheer every time you look', 'Changing or deleting a goal, or a logged entry, now asks first and shows what changes', 'The report now comes alive as you scroll', 'Deleting a shopping entry now takes its items off the shopping list too (and tidies up earlier deletions)', 'Changing a budget now asks you to confirm first and shows what changes', 'A new budget that is not in the workbook is marked New for its first month', 'Tap an open budget line again to close it', 'Hold and drag the savings bubble or the side tab up, down, or to the left or right edge. Kibubu remembers where you put them'];
+const WHATS_NEW = ['M-Pesa transaction costs now show on the entry and are logged as their own expense from the same account', 'Goals got a glow-up: progress rings, milestones, your daily pace and a fresh cheer every time you look', 'Changing or deleting a goal, or a logged entry, now asks first and shows what changes', 'The report now comes alive as you scroll', 'Deleting a shopping entry now takes its items off the shopping list too (and tidies up earlier deletions)', 'Changing a budget now asks you to confirm first and shows what changes', 'A new budget that is not in the workbook is marked New for its first month', 'Tap an open budget line again to close it', 'Hold and drag the savings bubble or the side tab up, down, or to the left or right edge. Kibubu remembers where you put them'];
 const PEOPLE = { henry: { name: 'Henry', i: 'H', cls: '' }, essie: { name: 'Essie', i: 'E', cls: 'e' } };
 const DEFAULT_PIN = '2027';
 const $ = id => document.getElementById(id);
@@ -1756,6 +1762,7 @@ function drawSheet() {
   $('accts').innerHTML = D.acct ? chip(D.acct) + chip('') + al.slice(1).map(chip).join('') : chip('') + al.map(chip).join('');
   if (!drawSheet.keepScroll) $('accts').scrollLeft = 0;
   const amtTxt = +D.amt > 0 ? 'KES ' + fmt(+D.amt) : 'the amount';
+  try { drawFee(); } catch (e) {}
   $('acctnote').textContent = XF ? (D.acct && D.cat ? 'Moves ' + amtTxt + ' from ' + D.acct + ' to ' + D.cat + '. Not counted as spending, income or saving.' : 'Pick where the money comes from and where it goes.') : !D.acct ? 'Second side of the entry: pick an account so its balance stays right.' : D.type === 'Expenses' ? D.acct + ' goes down by ' + amtTxt + '.' : D.type === 'Income' ? D.acct + ' goes up by ' + amtTxt + '.' : D.sign < 0 ? D.acct + ' goes up by ' + amtTxt + '.' : D.acct + ' goes down by ' + amtTxt + '.';
   $('savebtn').disabled = !(+D.amt > 0 && D.cat && D.d && (!XF || (D.acct && D.acct !== D.cat)));
   $('savebtn').textContent = S.editId ? 'Save changes' : D.type === 'Savings' ? (D.sign < 0 ? 'Log withdrawal' : 'Stash it') : D.type === 'Income' ? 'Cash in' : 'Log it';
@@ -1903,6 +1910,14 @@ function txChanges(old, D, amt) {
   if ((old.story || '') !== (D.story || '').trim()) L.push(['Story', old.story ? 'changed' : '—', (D.story || '').trim() ? 'new text' : 'removed']);
   return L;
 }
+/* 35.3: an M-Pesa transaction cost shows under the account and is logged as a second expense from the same account */
+function drawFee() {
+  const D = S.draft || {}, fee = +D.smsFee || 0, on = fee > 0 && (!S.editId || D.smsMergeOf) && D.type !== 'Income', box = $('feerow'); if (!box) return;
+  box.hidden = !on; if (!on) return;
+  const fc = window.KF && KF.feeCat ? KF.feeCat() : 'Transaction Charges', acct = D.acct || 'the same account';
+  box.innerHTML = '<span class="fi" aria-hidden="true">+</span><div><b>KES ' + fmt(fee) + ' transaction cost</b><small>Logged as a second expense: ' + esc(fc) + ', also from ' + esc(acct) + '</small></div><button id="feex" aria-label="Do not log the transaction cost">✕</button>';
+  $('feex').onclick = () => { S.draft.smsFee = 0; drawFee(); toast('The transaction cost will not be logged'); };
+}
 $('savebtn').onclick = async () => {
   const D = normDraft(S.draft), amt = +D.amt * (D.type === 'Savings' ? D.sign : 1);
   if (S.editId && !S.editOk) {
@@ -1933,7 +1948,7 @@ $('savebtn').onclick = async () => {
       const ld = linkedData(data, D); if (ld) outbox.push({ id: id + 'L', data: ld });
       saveOutbox(); render(); flushOutbox();
       try { window.KF && KF.afterSave(id, S.draft); } catch (e) {}
-      sfx(sfxFor(D.type, S.draft.type === 'Transfer')); burst(D.type); toast((D.type === 'Savings' ? (amt < 0 ? 'Withdrawal logged' : 'Stashed. Nice one!') : D.type === 'Income' ? 'Money in!' : 'Logged') + (D.acct ? ' · ' + D.acct + ' updated' : ''));
+      sfx(sfxFor(D.type, S.draft.type === 'Transfer')); burst(D.type); toast((S.draft.smsFee > 0 ? 'Logged KES ' + fmt(Math.abs(amt)) + ' ' + D.cat + ' + KES ' + fmt(S.draft.smsFee) + ' transaction cost' + (D.acct ? ' · ' + D.acct + ' down by KES ' + fmt(Math.abs(amt) + +S.draft.smsFee) : '') : '') || (D.type === 'Savings' ? (amt < 0 ? 'Withdrawal logged' : 'Stashed. Nice one!') : D.type === 'Income' ? 'Money in!' : 'Logged') + (D.acct ? ' · ' + D.acct + ' updated' : ''));
     }
     S.editId = null; S.draft = { type: S.draft.type, amt: '', cat: '', d: todayStr(), note: '', story: '', sign: 1, acct: lastAcct(D.type) };
     closeSheet();

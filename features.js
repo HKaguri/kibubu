@@ -161,7 +161,7 @@
     if (p.grp) { d.smsGrp = p.grp; d.smsT0 = p.t0 || p.ts; d.smsT1 = p.t1 || p.ts; d.smsN = p.n || 1; }
     const mg = p.grp && findMerge(p); if (mg) return mergeApprove(p, smsId, mg);
     K.openNew(d);
-    K.toast(p.fee > 0 ? 'Filled in from the SMS. The KES ' + fmt(p.fee) + ' fee will be logged too.' : 'Filled in from the SMS. Check and tap Log it.');
+    K.toast(p.fee > 0 ? 'Filled in from the SMS: KES ' + fmt(p.amt) + ' plus a KES ' + fmt(p.fee) + ' transaction cost, logged as two expenses.' : 'Filled in from the SMS. Check and tap Log it.');
   }
 
   /* =====================================================================
@@ -567,15 +567,16 @@
     ({ rec: recurringManager, goals: () => window.KM ? KM.open('goals') : goalsManager(), debts: debtsManager, ch: challengesManager, report: () => reportDialog(), calc: () => window.KC && KC.open(), sms: () => { K.openNew({}); setTimeout(() => smsDialog(''), 250); } })[b.dataset.tool]();
   });
 
+  const feeCat = () => catsOf('Expenses').find(c => /transaction charges/i.test(c)) || catsOf('Expenses').find(c => /charge|fee/i.test(c)) || 'Transaction Charges';
   async function afterSave(id, D) {
     if (D && D.receipt) await rcPut(id, D.receipt); else if (D && D.receiptRemoved) await rcDel(id);
     if (D && D.smsParty && D.cat) { const L = LS.get('kibubu-smscat', {}); L[D.smsParty] = { type: D.type === 'Income' ? 'Income' : 'Expenses', cat: D.cat, acct: D.acct || '' }; LS.set('kibubu-smscat', L); }
     if (D && D.cat && D.note && !D.smsParty && (D.type === 'Expenses' || D.type === 'Income')) { const k = noteKey(D.note); if (k) { const N = LS.get('kibubu-notecat', {}); N[D.type + '|' + k] = { cat: D.cat, acct: D.acct || '' }; LS.set('kibubu-notecat', N); } }
     if (D && D.smsGrp && id) rememberGroup(id, D);
     if (D && D.smsId) { [].concat(D.smsId).forEach(id => markMq(id, 'logged')); if (mqParsed().length) setTimeout(() => smsReview(), 900); }
-    if (D && D.smsFee > 0 && !S().editId) {
-      const feeCat = catsOf('Expenses').find(c => /transaction charges/i.test(c)) || catsOf('Expenses').find(c => /charge|fee/i.test(c)) || 'Transaction Charges';
-      await K.addEntry({ type: 'Expenses', cat: feeCat, amt: String(D.smsFee), d: D.d, acct: D.acct || mpesaAcct(), note: 'M-Pesa fee' + (D.note ? ' · ' + D.note : '') });
+    if (D && D.smsFee > 0 && (!S().editId || D.smsMergeOf)) {   // 35.3: the M-Pesa transaction cost is its own expense, taken from the same account
+      await K.addEntry({ type: 'Expenses', cat: feeCat(), amt: String(D.smsFee), d: D.d, acct: D.acct || mpesaAcct(), note: 'Transaction cost' + (D.note ? ' · ' + D.note.replace(/^\d+ × /, '') : '') });
+      D.smsFeeDone = D.smsFee;
     }
   }
 
@@ -758,7 +759,7 @@
     K.openSheet(e); const D = K.S.draft;
     D.amt = String(Math.round((Math.abs(+e.amt) + add) * 100) / 100);
     D.note = n + ' × ' + (p.how ? p.how + ' ' : '') + (p.party || '') + ' · M-Pesa ' + codes.join(', ');
-    D.smsId = ids; D.smsGrp = p.grp; D.smsT0 = p.t0 || p.ts; D.smsT1 = p.t1 || p.ts; D.smsN = p.n || 1; D.smsMergeOf = mg.id;
+    D.smsId = ids; D.smsGrp = p.grp; D.smsT0 = p.t0 || p.ts; D.smsT1 = p.t1 || p.ts; D.smsN = p.n || 1; D.smsMergeOf = mg.id; D.smsFee = p.fee > 0 ? p.fee : 0;
     K.drawSheet();
     K.toast('Adds KES ' + fmt(add) + ' to the transfer you approved earlier. New total KES ' + fmt(+D.amt) + '. Tap Save changes.');
   }
@@ -840,6 +841,6 @@
     render();
   }
 
-  window.KF = { mqNotif, parseAny, parseBank, groupHour, importDialog, intake, intakeMany, splitMpesa, mqIds: () => { try { return mqParsed().flatMap(x => [].concat(x.m.ids || x.m.id)); } catch (e) { return []; } }, mqCount: () => { try { return mqParsed().length; } catch (e) { return 0; } }, histPeriod: () => { const ym = S().month, d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 1); return HF.per === 'month' ? d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : HF.per === 'year' ? 'All of ' + ym.slice(0, 4) : HF.per === 'all' ? 'All time' : (HF.from || '…') + ' to ' + (HF.to || '…'); }, smsReview, sheetOpened() { sheetFor = null; drawSheetExtras(); }, render, histMatch, afterSave, onUnlock, parseMpesa, reconcile, reportText, _test: { occurrences, dueRecurring, chState, goalState, HF } };
+  window.KF = { feeCat, mqNotif, parseAny, parseBank, groupHour, importDialog, intake, intakeMany, splitMpesa, mqIds: () => { try { return mqParsed().flatMap(x => [].concat(x.m.ids || x.m.id)); } catch (e) { return []; } }, mqCount: () => { try { return mqParsed().length; } catch (e) { return 0; } }, histPeriod: () => { const ym = S().month, d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 1); return HF.per === 'month' ? d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : HF.per === 'year' ? 'All of ' + ym.slice(0, 4) : HF.per === 'all' ? 'All time' : (HF.from || '…') + ' to ' + (HF.to || '…'); }, smsReview, sheetOpened() { sheetFor = null; drawSheetExtras(); }, render, histMatch, afterSave, onUnlock, parseMpesa, reconcile, reportText, _test: { occurrences, dueRecurring, chState, goalState, HF } };
   if (S().who) render();
 })();
