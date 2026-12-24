@@ -142,6 +142,14 @@ main{max-width:760px;margin:0 auto}
 #v-me .card.frame .btn{background:var(--dark);color:var(--dark-ink)}#v-me .card.frame .btn.ghost{background:transparent;color:var(--on-acc);border:2px solid #111}
 .about dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:8px 0 12px}.about dt{font-weight:700}.about dd{margin:0;color:var(--mute)}
 .about h4{margin:14px 0 4px;font-size:15px}.about p{margin:0 0 6px}
+.bud .tag.newtag{background:var(--red);color:var(--on-acc,#111);letter-spacing:.04em;text-transform:uppercase;animation:bnewp 2.4s ease-in-out infinite}
+.bud.bnew{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--red) 70%,transparent)}
+@keyframes bnewp{50%{box-shadow:0 0 0 4px color-mix(in srgb,var(--red) 25%,transparent)}}
+@media (prefers-reduced-motion:reduce){.bud .tag.newtag{animation:none}}
+#svbub{touch-action:none}
+#svbub.dock-l{border-radius:0 22px 22px 0;padding:10px 14px 10px 12px}
+[data-ui] #svbub.dock-l{border-right:1px solid var(--line);border-left:0}
+.docking{transition:none!important;scale:1.08;opacity:.94;z-index:60!important;cursor:grabbing}
 .bud.edit{cursor:pointer}.bud .tag{font-size:11px;font-weight:700;background:#ffe1d6;color:#c2300c;border-radius:999px;padding:1px 8px;margin-left:6px;vertical-align:middle}
 .budhint{color:var(--mute);font-size:14px;margin:12px 0}
 .dlg-in{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:20px;margin:6px 0 10px}
@@ -1078,9 +1086,9 @@ const QUOTES = [
  {"k":"Modern","t":"Small daily improvements over time lead to stunning results.","e":"","s":"Robin Sharma"}
 ]
 ;
-const APP_VERSION = 34.0; window.KIBUBU_VERSION = APP_VERSION;
+const APP_VERSION = 35.0; window.KIBUBU_VERSION = APP_VERSION;
 const APP_RELEASED = '22 December 2026';
-const WHATS_NEW = ['Savings goals now remind you 5 times a day (9am, 12pm, 3pm, 6pm, 9pm), with a different message every time', 'Each goal has an owner: Henry, Essie or both. Only the owner gets its reminders; shared goals remind you both', 'Plan › Goals and Money plan › Goals are now the same goals'];
+const WHATS_NEW = ['Changing a budget now asks you to confirm first and shows what changes', 'A new budget that is not in the workbook is marked New for its first month', 'Tap an open budget line again to close it', 'Hold and drag the savings bubble or the side tab up, down, or to the left or right edge. Kibubu remembers where you put them'];
 const PEOPLE = { henry: { name: 'Henry', i: 'H', cls: '' }, essie: { name: 'Essie', i: 'E', cls: 'e' } };
 const DEFAULT_PIN = '2027';
 const $ = id => document.getElementById(id);
@@ -1447,9 +1455,10 @@ function render() {
     const dim = new Date(+S.month.slice(0, 4), +S.month.slice(5, 7), 0).getDate(), daysLeft = S.month === nowYm ? dim - +todayStr().slice(8, 10) + 1 : 0;
     const bkey = S.month + T, anim = S.budKey !== bkey; S.budKey = bkey;
     if (!rows.some(r => r.n === S.budOpen)) S.budOpen = null;
+    const wbP = ((APP.plan[S.month] || {})[T] || {});
     $('budlist').innerHTML = rows.length ? rows.map((r, i) => {
       const pc = r.p ? r.a / r.p * 100 : (r.a ? 100 : 0), over = T === 'Expenses' && r.a > r.p;
-      const fromList = T === 'Expenses' && window.KS && KS.covers(S.month, r.n), adj = !fromList && (budOv(S.month)[T] || {})[r.n] !== undefined, open = S.budOpen === r.n;
+      const fromList = T === 'Expenses' && window.KS && KS.covers(S.month, r.n), ovv = (budOv(S.month)[T] || {})[r.n], nb = fromList ? null : budNewOf(T, r.n, wbP), isNew = !!(nb && nb.fresh), adj = !fromList && !isNew && ovv !== undefined && !(nb && nb.amt === ovv), open = S.budOpen === r.n;
       const pcs = r.p ? Math.round(pc) + '%' : '—';
       let det = '';
       if (open) {
@@ -1462,7 +1471,7 @@ function render() {
           + (ent.length ? '<div class="blast">' + ent.slice(0, 3).map(t => '<div><span>' + esc(new Date(t.d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })) + ' · ' + esc(t.note || (PEOPLE[t.by] || {}).name || '') + '</span><b>' + fmt(Math.abs(t.amt)) + '</b></div>').join('') + '</div>' : '')
           + (fromList ? '<button class="btn ghost bchg" data-bedit="' + esc(r.n) + '">Edit the shopping list</button>' : S.owner ? '<button class="btn ghost bchg" data-bedit="' + esc(r.n) + '">Change this budget</button>' : '') + '</div>';
       }
-      return '<div class="bud' + (over ? ' over' : '') + (open ? ' open' : '') + (anim ? ' anim' : '') + '" style="--w:' + Math.max(0, Math.min(100, pc)) + '%;--i:' + Math.min(i, 14) + '" role="button" tabindex="0" aria-expanded="' + open + '" data-bopen="' + esc(r.n) + '"><div class="h"><span class="bn">' + esc(r.n) + (adj ? '<span class="tag">adjusted</span>' : fromList ? '<span class="tag">from list</span>' : '') + '</span><span>' + fmt(r.a) + (r.p ? ' / ' + fmt(r.p) : ' · not planned') + '</span><i class="bpill' + (over ? ' over' : '') + '"' + (open ? '' : ' data-n="' + (r.p ? Math.round(pc) : '') + '"') + '>' + (open ? '' : pcs) + '</i></div><div class="track"><u></u></div>' + det + '</div>';
+      return '<div class="bud' + (over ? ' over' : '') + (isNew ? ' bnew' : '') + (open ? ' open' : '') + (anim ? ' anim' : '') + '" style="--w:' + Math.max(0, Math.min(100, pc)) + '%;--i:' + Math.min(i, 14) + '" role="button" tabindex="0" aria-expanded="' + open + '" data-bopen="' + esc(r.n) + '"><div class="h"><span class="bn">' + esc(r.n) + (isNew ? '<span class="tag newtag" title="Added in Kibubu ' + esc(nb.when) + '. Marked new until ' + esc(nb.until) + '">New</span>' : adj ? '<span class="tag">adjusted</span>' : fromList ? '<span class="tag">from list</span>' : '') + '</span><span>' + fmt(r.a) + (r.p ? ' / ' + fmt(r.p) : ' · not planned') + '</span><i class="bpill' + (over ? ' over' : '') + '"' + (open ? '' : ' data-n="' + (r.p ? Math.round(pc) : '') + '"') + '>' + (open ? '' : pcs) + '</i></div><div class="track"><u></u></div>' + det + '</div>';
     }).join('') : '<div class="empty">No plan or entries for this month.</div>';
     $('budlist').innerHTML += S.owner ? '<p class="budhint">Tap any line for its details and to change its budget.</p><button class="btn ghost" id="budadd">+ Budget another category</button>' : '<p class="budhint">Tap any line for its details. Only Henry can change the budget.</p>';
     if (anim) countUp($('budlist'));
@@ -1607,10 +1616,10 @@ $('budtype').addEventListener('click', e => { const c = e.target.closest('.chip'
 $('budlist').addEventListener('click', e => {
   if (e.target.closest('#budadd')) return S.owner && editBudget(null);
   const ed = e.target.closest('[data-bedit]'); if (ed) { e.stopPropagation(); return editBudget(ed.dataset.bedit); }
-  const b = e.target.closest('[data-bopen]'); if (!b || e.target.closest('.bdet')) return;
+  const b = e.target.closest('[data-bopen]'); if (!b || e.target.closest('.bdet button,.bdet a,.bdet input,.bdet select')) return;   // 35.0: tapping an open line anywhere closes it
   const name = b.dataset.bopen, go = () => { S.budOpen = S.budOpen === name ? null : name; render(); };
   const el = b.querySelector('.bpill'); if (el) el.style.viewTransitionName = 'budpc';
-  if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(() => { go(); const r = document.querySelector('.bud.open .bpc'); if (r) r.style.viewTransitionName = 'budpc'; });
+  if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) { const vt = document.startViewTransition(() => { go(); const r = document.querySelector('.bud.open .bpc'); if (r) r.style.viewTransitionName = 'budpc'; }); vt.ready.catch(() => {}); vt.finished.catch(() => {}); vt.updateCallbackDone.catch(() => {}); }
   else go();
 });
 function countUp(root) {
@@ -1622,7 +1631,15 @@ function countUp(root) {
   });
 }
 $('budlist').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset.bopen) { e.preventDefault(); e.target.click(); } });
-function editBudget(cat) {
+/* 35.0: budgets added in Kibubu that the workbook does not have: marked New for a month (setting budnew {"Type|Cat": {at, amt}}) */
+const BNEW_MS = 30 * 864e5;
+const budNewMap = () => { const x = (S.set || {}).budnew; return (x && x.v && typeof x.v === 'object') ? x.v : {}; };
+function budNewOf(T, cat, wbP) {
+  const x = budNewMap()[T + '|' + cat]; if (!x || (wbP && +wbP[cat] > 0)) return null;
+  const d = n => new Date(n).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return { amt: x.amt, fresh: Date.now() - x.at < BNEW_MS, when: d(x.at), until: d(x.at + BNEW_MS) };
+}
+function editBudget(cat, pre) {
   if (cat && window.KS && KS.covers(S.month, cat)) { dialog('<h3>' + esc(cat) + '</h3><p>This budget is made of the budgeted shopping items. Change it under Shopping › Budget items; each change asks you first and notifies the other person.</p><div class="btns"><button class="btn red" id="bl-o">Open budget items</button><button class="btn ghost" id="bl-x">Close</button></div>', c => { $('bl-x').onclick = c; $('bl-o').onclick = () => { c(); KS.open(cat === 'Soko Shopping' ? 'soko' : cat === 'Medication' ? 'meds' : 'super', false, 'plan'); }; }); return; }
   if (!S.owner) return;
   const T = S.budType, ym = S.month, y = ym.slice(0, 4), mo = +ym.slice(5);
@@ -1631,23 +1648,49 @@ function editBudget(cat) {
   const cats = ((APP.cats || {})[T] || []).filter(c => !(c in planOf(ym, T)) || !planOf(ym, T)[c]);
   const pickHtml = cat ? '' : '<label for="b-cat" style="font-weight:600">Category</label><select id="b-cat" class="dlg-in" style="font-size:17px">' + cats.map(c => '<option>' + esc(c) + '</option>').join('') + '<option value="__new">Something new…</option></select><input id="b-new" class="dlg-in" placeholder="Name the new category" hidden style="font-size:17px">';
   dialog('<h3>' + (cat ? esc(cat) : 'Budget another category') + '</h3><p>' + monthName(ym) + ' · ' + T.toLowerCase() + (cat && wbPlan[cat] !== undefined ? '. Workbook plan: KES ' + fmt(wbPlan[cat]) + '.' : '.') + '</p>' + pickHtml +
-    '<label for="b-amt" style="font-weight:600">Monthly budget (KES)</label><input id="b-amt" class="dlg-in" type="number" inputmode="decimal" min="0" step="1" value="' + cur + '">' +
-    (mo < 12 ? '<label class="chk"><input type="checkbox" id="b-rest"> Also use it for the rest of ' + y + ' (' + MONTHS[mo].slice(0, 3) + '–Dec)</label>' : '') +
+    '<label for="b-amt" style="font-weight:600">Monthly budget (KES)</label><input id="b-amt" class="dlg-in" type="number" inputmode="decimal" min="0" step="1" value="' + (pre ? pre.a : cur) + '">' +
+    (mo < 12 ? '<label class="chk"><input type="checkbox" id="b-rest"' + (pre && pre.rest ? ' checked' : '') + '> Also use it for the rest of ' + y + ' (' + MONTHS[mo].slice(0, 3) + '–Dec)</label>' : '') +
     '<div class="err" id="b-e"></div><div class="btns"><button class="btn red" id="b-save">Save</button>' + (hasOv ? '<button class="btn ghost" id="b-reset">Back to workbook plan</button>' : '') + '<button class="btn ghost" id="b-x">Cancel</button></div>', close => {
     $('b-x').onclick = close;
     if ($('b-cat')) $('b-cat').onchange = () => { $('b-new').hidden = $('b-cat').value !== '__new'; };
+    if (pre && pre.c && $('b-cat')) { if ([...$('b-cat').options].some(o => o.value === pre.c)) $('b-cat').value = pre.c; else { $('b-cat').value = '__new'; $('b-new').hidden = false; $('b-new').value = pre.c; } }
     const months = () => { const L = [ym]; if ($('b-rest') && $('b-rest').checked) for (let m = mo + 1; m <= 12; m++) L.push(y + '-' + pad2(m)); return L; };
     $('b-save').onclick = async () => {
       let c = cat || ($('b-cat').value === '__new' ? $('b-new').value.trim() : $('b-cat').value);
       const a = +$('b-amt').value;
       if (!c) { $('b-e').textContent = 'Choose or name a category.'; return; }
       if (!(a >= 0) || $('b-amt').value === '') { $('b-e').textContent = 'Type an amount of 0 or more.'; return; }
-      for (const m of months()) { const v = JSON.parse(JSON.stringify(budOv(m))); v[T] = v[T] || {}; v[T][c] = Math.round(a * 100) / 100; await setSetting('budget:' + m, v); }
-      close(); toast(months().length > 1 ? 'Budget saved for ' + months().length + ' months' : 'Budget saved'); render();
+      const ms = months(), amt = Math.round(a * 100) / 100, was = planOf(ym, T)[c] || 0, inWb = +wbPlan[c] > 0, rest = !!($('b-rest') && $('b-rest').checked);
+      if (amt === was && ms.length === 1) { close(); toast('No change: ' + c + ' is already KES ' + fmt(amt)); return; }
+      const isNew = !inWb && !was && !budNewMap()[T + '|' + c];
+      const span = ms.length > 1 ? monthName(ym) + ' to December ' + y + ' (' + ms.length + ' months)' : monthName(ym);
+      const what = isNew
+        ? '<p>Add <b>' + esc(c) + '</b> as a new ' + T.toLowerCase() + ' budget of <b>KES ' + fmt(amt) + '</b> a month for ' + esc(span) + '?</p><p>It is not in the workbook yet. It will be marked <b>New</b> for its first month, and it goes into Budget Planning when you download the Excel workbook.</p>'
+        : '<p>Change <b>' + esc(c) + '</b> for ' + esc(span) + ' from <b>KES ' + fmt(was) + '</b> to <b>KES ' + fmt(amt) + '</b>' + (amt > was ? ' (KES ' + fmt(amt - was) + ' more)' : amt < was ? ' (KES ' + fmt(was - amt) + ' less)' : '') + '?</p>'
+          + (inWb ? '<p>The workbook plan stays at KES ' + fmt(wbPlan[c]) + '. The line will show as <b>adjusted</b>, and you can go back to the workbook plan at any time.</p>' : '')
+          + (amt === 0 ? '<p>A budget of 0 means any spending on it shows as over.</p>' : '');
+      close();
+      dialog('<h3>' + (isNew ? 'Add a new budget?' : 'Change this budget?') + '</h3>' + what + '<p class="muted">Essie sees the change on her phone too.</p><div class="btns"><button class="btn red" id="bc-y">' + (isNew ? 'Yes, add it' : 'Yes, change it') + '</button><button class="btn ghost" id="bc-n">Go back</button></div>', c2 => {
+        $('bc-n').onclick = () => { c2(); editBudget(cat, { c, a: $('b-amt') ? $('b-amt').value : a, rest }); };
+        $('bc-y').onclick = async () => {
+          c2();
+          for (const m of ms) { const v = JSON.parse(JSON.stringify(budOv(m))); v[T] = v[T] || {}; v[T][c] = amt; await setSetting('budget:' + m, v); }
+          if (isNew) { const nm = Object.assign({}, budNewMap()); nm[T + '|' + c] = { at: Date.now(), amt }; await setSetting('budnew', nm); }
+          toast(isNew ? c + ' added as a new budget' : ms.length > 1 ? 'Budget changed for ' + ms.length + ' months' : 'Budget changed'); render();
+        };
+      });
     };
-    if ($('b-reset')) $('b-reset').onclick = async () => {
-      for (const m of months()) { const v = JSON.parse(JSON.stringify(budOv(m))); if (v[T]) { delete v[T][cat]; if (!Object.keys(v[T]).length) delete v[T]; } await setSetting('budget:' + m, v); }
-      close(); toast('Back to the workbook plan'); render();
+    if ($('b-reset')) $('b-reset').onclick = () => {
+      const ms = months(), rest = !!($('b-rest') && $('b-rest').checked);
+      close();
+      dialog('<h3>Back to the workbook plan?</h3><p>Put <b>' + esc(cat) + '</b> for ' + esc(ms.length > 1 ? monthName(ym) + ' to December ' + y : monthName(ym)) + ' back to the workbook plan of <b>KES ' + fmt(wbPlan[cat] || 0) + '</b>? Your change of KES ' + fmt(cur) + ' is removed.</p><div class="btns"><button class="btn red" id="bc-y">Yes, use the workbook plan</button><button class="btn ghost" id="bc-n">Go back</button></div>', c2 => {
+        $('bc-n').onclick = () => { c2(); editBudget(cat, { a: cur, rest }); };
+        $('bc-y').onclick = async () => { c2(); await resetTo(ms); };
+      });
+    };
+    const resetTo = async ms => {
+      for (const m of ms) { const v = JSON.parse(JSON.stringify(budOv(m))); if (v[T]) { delete v[T][cat]; if (!Object.keys(v[T]).length) delete v[T]; } await setSetting('budget:' + m, v); }
+      toast('Back to the workbook plan'); render();
     };
   });
 }
@@ -2254,6 +2297,58 @@ $('biobtn').onclick = async () => {
   } catch (e) { lockMsg(e && e.name === 'NotAllowedError' ? 'Fingerprint cancelled. Try again or use your PIN.' : 'Fingerprint did not work. Use your PIN.'); }
 };
 
+/* ---------- 35.0: movable docks (savings bubble, side tab) ----------
+   Hold, or drag up or down, to move. Drop on either half of the screen to stick to that edge.
+   The spot is kept in this phone's storage (kibubu-dock-<name>), which logging out does not clear. */
+const KDock = (() => {
+  const KEY = 'kibubu-dock-', docks = {};
+  const get = k => { try { return JSON.parse(localStorage.getItem(KEY + k)) || null; } catch (e) { return null; } };
+  const put = (k, v) => { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch (e) {} };
+  const clampTop = (t, h) => Math.max(56, Math.min(innerHeight - h - 84, t));
+  function setSide(el, L) { el.classList.toggle('dock-l', L); el.style.left = L ? '0' : 'auto'; el.style.right = L ? 'auto' : '0'; }
+  function apply(k) {
+    const d = docks[k]; if (!d) return; const p = get(k), el = d.el;
+    if (p) { const h = el.offsetHeight || d.h || 80; setSide(el, p.side === 'L'); el.style.top = clampTop(p.y * innerHeight - h / 2, h) + 'px'; el.style.bottom = 'auto'; el.style.transform = 'none'; }
+    else { el.classList.remove('dock-l'); ['left', 'right', 'top', 'bottom', 'transform'].forEach(x => el.style.removeProperty(x)); }
+    d.after && d.after(el.classList.contains('dock-l'));
+  }
+  function attach(el, k, opt) {
+    opt = opt || {}; docks[k] = { el, after: opt.after, h: opt.h };
+    let st = null;
+    const begin = () => {
+      if (!st || st.drag) return; st.drag = true; clearTimeout(st.t);
+      el.classList.add('docking'); el.style.top = st.top + 'px'; el.style.bottom = 'auto'; el.style.transform = 'none';
+      try { navigator.vibrate && localStorage.getItem('kibubu-haptics') !== 'off' && navigator.vibrate(12); } catch (e) {}
+      opt.onStart && opt.onStart();
+    };
+    el.addEventListener('pointerdown', e => {
+      if (e.button > 0) return; const r = el.getBoundingClientRect();
+      st = { x: e.clientX, y: e.clientY, top: r.top, h: r.height, drag: false, t: setTimeout(begin, 380) };
+      try { el.setPointerCapture(e.pointerId); } catch (x) {}
+    });
+    el.addEventListener('pointermove', e => {
+      if (!st) return; const dx = e.clientX - st.x, dy = e.clientY - st.y;
+      if (!st.drag) { if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) begin(); else if (Math.abs(dx) > 14) { clearTimeout(st.t); st = null; } return; }
+      e.preventDefault(); el.style.top = clampTop(st.top + dy, st.h) + 'px'; setSide(el, e.clientX < innerWidth / 2);
+      opt.after && opt.after(el.classList.contains('dock-l'));
+    });
+    const end = () => {
+      if (!st) return; clearTimeout(st.t);
+      if (st.drag) {
+        const r = el.getBoundingClientRect(); put(k, { side: el.classList.contains('dock-l') ? 'L' : 'R', y: (r.top + r.height / 2) / innerHeight });
+        el.classList.remove('docking'); el.dataset.dragged = '1'; setTimeout(() => delete el.dataset.dragged, 450); apply(k);
+      }
+      st = null;
+    };
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+    el.addEventListener('click', e => { if (el.dataset.dragged) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+    apply(k);
+  }
+  addEventListener('resize', () => Object.keys(docks).forEach(apply));
+  return { attach, apply, get, reset: k => { try { localStorage.removeItem(KEY + k); } catch (e) {} apply(k); } };
+})();
+window.KDock = KDock;
+
 /* ---------- savings bubble ---------- */
 function drawBubble() {
   const show = !!S.who && $('sheet').hidden && $('dlg').hidden;
@@ -2264,7 +2359,15 @@ function drawBubble() {
   $('svbv').textContent = short;
   if (!$('svpanel').hidden) $('svpanel').innerHTML = '<h4>Total savings right now</h4><div class="tot">KES ' + (tot < 0 ? '−' : '') + fmt(Math.abs(tot)) + '</div>' + Object.entries(Object.assign(Object.fromEntries(ACCTS().map(a => [a, 0])), by)).sort((x, y) => y[1] - x[1]).map(([c, a]) => '<div class="r" data-acct="' + esc(c) + '" role="button" tabindex="0" style="cursor:pointer"><span>' + esc(c) + '</span><b class="' + (a < 0 ? 'neg' : '') + '">' + (a < 0 ? '−' : '') + fmt(Math.abs(a)) + '</b></div>').join('') + '<p style="font-size:12px;color:var(--mute);margin:10px 0 8px">All time: workbook history plus every Kibubu entry, whatever period the other tabs show. Tap an account to fix its balance.</p><button class="btn ghost" id="svgo" style="width:100%">Open Savings</button>';
   if ($('svgo')) $('svgo').onclick = () => { $('svpanel').hidden = true; go('savings'); };
+  placeSvPanel();
 }
+function placeSvPanel() {   // 35.0: the savings panel opens beside the bubble, wherever it is
+  const P = $('svpanel'), B = $('svbub'); if (P.hidden || B.hidden) return;
+  const r = B.getBoundingClientRect(), L = B.classList.contains('dock-l'), ph = P.offsetHeight;
+  P.style.transform = 'none'; P.style.top = Math.max(10, Math.min(innerHeight - ph - 10, r.top + r.height / 2 - ph / 2)) + 'px';
+  P.style.left = L ? (r.right + 12) + 'px' : 'auto'; P.style.right = L ? 'auto' : (innerWidth - r.left + 12) + 'px';
+}
+KDock.attach($('svbub'), 'savings', { h: 70, onStart: () => { $('svpanel').hidden = true; }, after: placeSvPanel });
 $('svbub').onclick = () => { $('svpanel').hidden = !$('svpanel').hidden; drawBubble(); };
 document.addEventListener('click', e => { if (!$('svpanel').hidden && !e.target.closest('#svpanel,#svbub')) $('svpanel').hidden = true; });
 setInterval(() => { if (S.who) drawBubble(); }, 1500);

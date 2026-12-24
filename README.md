@@ -407,3 +407,9 @@ Google Apps Script's free limits are far above what two people logging spending 
 - The app writes `goalsnap` {goalId: {cur, at}} (progress, from balances) at most once a minute when it changes.
 - Code.gs `goalHourly_` at 9, 12, 15, 18, 21 h: one notification per goal to its owner(s) (tag per goal, so it replaces the previous one). `goalNote_` builds title + opener + body (+ flavour by goal type) from 20 titles, 20 bodies, 5 shared-goal bodies, 4 openers per time of day and type flavours, using live numbers (left, per day/week/month, days, months, next milestone). Counter GN_<goal>_<who> walks the combinations; GH_ keeps the last 120 texts and any repeat is skipped. A reached goal is celebrated once (GDONE_<id>) and then goes quiet.
 - Code.gs changed: redeploy.
+
+### 35.0
+- Changing a budget now asks you to confirm first. "Back to workbook plan" also asks first.
+- A budget added in Kibubu that the workbook does not have shows **New** for its first month. It still goes into Budget Planning in the Excel download.
+- Tap an open budget line again to close it.
+- Hold and drag the savings bubble or the side tab to move them up, down, or to the left or right edge. Their position is remembered on the phone, including after you log out.

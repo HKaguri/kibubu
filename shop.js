@@ -45,6 +45,11 @@
   #edgetab{position:fixed;right:0;bottom:calc(96px + env(safe-area-inset-bottom));z-index:25;width:16px;height:84px;border-radius:12px 0 0 12px;background:color-mix(in srgb,var(--ink) 78%,transparent);box-shadow:-2px 4px 16px rgba(0,0,0,.25);display:grid;place-items:center;padding:0;touch-action:none}
   #edgetab::before{content:"";width:4px;height:34px;border-radius:4px;background:var(--bg);opacity:.85}
   #edgetab[hidden]{display:none}
+  #edgetab.dock-l{border-radius:0 12px 12px 0;box-shadow:2px 4px 16px rgba(0,0,0,.25)}
+  #edgetab.dot.dock-l::after{left:auto;right:-12px}
+  #edgetab.dot.lit.dock-l{box-shadow:4px 0 22px 4px rgba(255,42,47,.85)}
+  #edgetab.docking{width:28px}
+  #edgepanel.dock-l{transform-origin:left center}
   #edgescrim{position:fixed;inset:0;z-index:57;background:rgba(0,0,0,.25)}
   #edgescrim[hidden]{display:none}
   #edgepanel{position:fixed;right:10px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:58;width:108px;padding:12px 8px;border-radius:24px;background:color-mix(in srgb,var(--card) 92%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 16px 40px rgba(0,0,0,.35),inset 0 0 0 1px var(--line);display:grid;gap:10px;transform-origin:right bottom;animation:edgein .22s cubic-bezier(.2,.8,.2,1)}
@@ -205,11 +210,18 @@
   function edgeBadge() { try { window.KF && KF.mqNotif && KF.mqNotif(); } catch (e) {} const m = Date.now() < testUntil ? Math.max(1, mqN()) : mqN(); tabBtn.classList.toggle('dot', m > 0); tabBtn.dataset.n = m > 9 ? '9+' : String(m); setBlink(m > 0 && !tabBtn.hidden);
     const ids = window.KF && KF.mqIds ? KF.mqIds() : [], seen = new Set(LS.get(BUZZED, []));
     if (ids.some(id => !seen.has(id))) { buzz(); LS.set(BUZZED, ids.concat([...seen]).slice(0, 200)); } tabBtn.setAttribute('aria-label', 'Open shortcuts: shopping, calculator and M-Pesa' + (m ? ' (' + m + ' M-Pesa waiting)' : '')); if (!panel.hidden) drawPanel(); }
-  const openEdge = () => { drawPanel(); panel.hidden = false; scrim.hidden = false; };
+  function placeEdge() {   // 35.0: open the panel beside the tab, on whichever side and height it sits
+    const r = tabBtn.getBoundingClientRect(), L = tabBtn.classList.contains('dock-l'), ph = panel.offsetHeight;
+    panel.classList.toggle('dock-l', L); panel.style.bottom = 'auto';
+    panel.style.top = Math.max(10, Math.min(innerHeight - ph - 10, r.top + r.height / 2 - ph / 2)) + 'px';
+    panel.style.left = L ? '10px' : 'auto'; panel.style.right = L ? 'auto' : '10px';
+  }
+  const openEdge = () => { drawPanel(); panel.hidden = false; scrim.hidden = false; placeEdge(); };
   const closeEdge = () => { panel.hidden = true; scrim.hidden = true; };
   tabBtn.onclick = openEdge; scrim.onclick = closeEdge;
   let sx = null; tabBtn.addEventListener('pointerdown', e => { sx = e.clientX; });
-  addEventListener('pointerup', e => { if (sx !== null && sx - e.clientX > 20) openEdge(); sx = null; });
+  addEventListener('pointerup', e => { if (sx !== null && !tabBtn.dataset.dragged && (tabBtn.classList.contains('dock-l') ? e.clientX - sx : sx - e.clientX) > 20) openEdge(); sx = null; });
+  if (window.KDock) KDock.attach(tabBtn, 'edge', { h: 84, onStart: closeEdge });
   panel.addEventListener('click', e => { const b = e.target.closest('[data-e]'); if (!b) return; closeEdge(); if (b.dataset.e === 'calc') window.KC && KC.open(); else if (b.dataset.e === 'money') window.KM && KM.open('bills'); else if (b.dataset.e === 'mpesa') window.KF && KF.smsReview(); else open(); });
   function sync() { tabBtn.hidden = !S().who || !$('lock').hidden; if (tabBtn.hidden) { closeEdge(); setBlink(false); } else edgeBadge(); }
   setInterval(() => { if (!document.hidden && S().who) sync(); }, 4000);
