@@ -1,5 +1,5 @@
 /* Kibubu offline shell. Change VERSION on every release so phones get the "new revamped update" banner. */
-const VERSION = 'kibubu-33.0';
+const VERSION = 'kibubu-34.0';
 const SHELL = ['./', 'index.html', 'sync.js', 'features.js', 'assistant.js', 'calc.js', 'shop.js', 'money.js', 'meals.json', 'hist.json', 'xlsxfill.js', 'workbook.json', 'jszip.min.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'config.js', 'badge-96.png', 'notif-reminder.jpg', 'notif-entry.jpg', 'notif-morning.jpg', 'notif-evening.jpg'];
 const fillShell = () => caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' }))));
 self.addEventListener('install', e => {
@@ -64,8 +64,8 @@ function optsFor(it) {
   // 30.1: one M-Pesa notification that stays until everything is approved or deleted (the app clears it)
   if (k === 'mpesa') return { body: it.body || '', icon: 'icon-192.png', badge: 'badge-96.png', image: 'notif-entry.jpg', tag: 'kibubu-mpesa', renotify: !it.quiet, silent: !!it.quiet,
     requireInteraction: true, ...(it.quiet ? {} : { vibrate: [2500] }), timestamp: it.ts || Date.now(), actions: KINDS.mpesa.actions, data: { url: it.url || './?smsq=1', kind: 'mpesa' } };
-  if (k === 'alert' || k === 'bill' || k === 'report') return { body: it.body || '', icon: 'icon-192.png', badge: 'badge-96.png', image: k === 'report' ? 'notif-evening.jpg' : 'notif-reminder.jpg', tag: it.tag || ('kibubu-' + k + '-' + (it.ts || Date.now())), renotify: true, vibrate: k === 'alert' ? [200, 100, 200] : [80, 60, 80],
-    timestamp: it.ts || Date.now(), actions: [{ action: 'open', title: k === 'report' ? 'See the report' : k === 'bill' ? 'Open bills' : 'Open Kibubu' }], data: { url: it.url || './', kind: k } };
+  if (k === 'alert' || k === 'bill' || k === 'report' || k === 'goal') return { body: it.body || '', icon: 'icon-192.png', badge: 'badge-96.png', image: k === 'report' ? 'notif-evening.jpg' : k === 'goal' ? 'notif-morning.jpg' : 'notif-reminder.jpg', tag: it.tag || ('kibubu-' + k + '-' + (it.ts || Date.now())), renotify: true, vibrate: k === 'alert' ? [200, 100, 200] : [80, 60, 80],
+    timestamp: it.ts || Date.now(), actions: [{ action: 'open', title: k === 'report' ? 'See the report' : k === 'bill' ? 'Open bills' : k === 'goal' ? 'Open goals' : 'Open Kibubu' }], data: { url: it.url || './', kind: k } };
   if (k === 'update') return { body: it.body || '', icon: 'icon-192.png', badge: 'badge-96.png', image: 'notif-morning.jpg', tag: 'kibubu-update', renotify: true, vibrate: [60, 40, 60],
     timestamp: it.ts || Date.now(), actions: KINDS.update.actions, data: { url: './?updated=1', kind: 'update' } };
   return { body: it.body || '', icon: 'icon-192.png', badge: 'badge-96.png', image: 'notif-' + (k === 'mpesa' ? 'entry' : k) + '.jpg', tag: 'kibubu-' + k + (k === 'entry' || k === 'mpesa' ? '-' + (it.ts || Date.now()) : ''), renotify: true,

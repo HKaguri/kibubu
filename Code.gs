@@ -432,6 +432,7 @@ function kibubuHourly() {
     if (notes.length) pushTo_(who, notes);
   });
   try { moneyHourly_(rows, h, today, day); } catch (e) {}   // 31.0
+  try { goalHourly_(h, today); } catch (e) {}   // 34.0
 }
 function setupNotifications() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'kibubuHourly').forEach(t => ScriptApp.deleteTrigger(t));
@@ -543,6 +544,62 @@ function moneyHourly_(rows, h, today, day) {
     ['henry', 'essie'].forEach(w => pushTo_(w, [{ kind: 'report', title: 'Your ' + mname + ' in one page', body: money_(total) + ' spent across ' + ex.length + ' entries' + (top ? '. Biggest: ' + top : '') + '. Tap for the full report and a PDF.', url: './?report=' + prev, tag: 'kibubu-report-' + prev }]));
   }
 }
+/* ---------- 34.0: savings-goal reminders, 5 a day (9am, 12pm, 3pm, 6pm, 9pm), never the same twice ---------- */
+const GOAL_SLOTS = { 9: 'morning', 12: 'midday', 15: 'afternoon', 18: 'evening', 21: 'night' };
+function goalHourly_(h, today) {
+  const slot = GOAL_SLOTS[h]; if (!slot) return;
+  const G = setting_('goals'); if (!Array.isArray(G) || !G.length) return;
+  const snap = setting_('goalsnap') || {}, P = PropertiesService.getScriptProperties();
+  G.forEach(g => {
+    const owner = g.who || (g.by === 'henry' || g.by === 'essie' ? g.by : 'both'), due = g.due || (/^\d{4}-\d{2}$/.test(g.by || '') ? g.by : '');
+    if (!(Number(g.target) > 0) || !due) return;
+    const people = owner === 'both' ? ['henry', 'essie'] : [owner];
+    const cur = Math.max(0, Number((snap[g.id] || {}).cur) || 0), target = Number(g.target), left = Math.max(0, target - cur), pct = Math.min(100, Math.floor(cur / target * 100));
+    if (left <= 0) {   // reached: celebrate once, then stop
+      if (P.getProperty('GDONE_' + g.id)) return; P.setProperty('GDONE_' + g.id, '1');
+      people.forEach(w => pushTo_(w, [{ kind: 'goal', title: g.name + ' is fully funded!', body: money_(target) + ' saved. Go enjoy it, and when you are ready, pick the next goal in Money plan.', url: './?goals', tag: 'kibubu-goal-' + g.id }]));
+      return;
+    }
+    const endDue = Date.UTC(Number(due.slice(0, 4)), Number(due.slice(5, 7)), 0), days = Math.max(1, Math.round((endDue - utc_(today)) / 864e5) + 1);
+    const months = Math.max(1, (Number(due.slice(0, 4)) - Number(today.slice(0, 4))) * 12 + Number(due.slice(5, 7)) - Number(today.slice(5, 7)) + 1);
+    const d = { goal: g.name, cur, target, left, pct, days, months, perDay: left / days, perWeek: left / days * 7, perMonth: left / months, due, slot, shared: owner === 'both' };
+    people.forEach(w => {
+      const key = g.id + '_' + w, nKey = 'GN_' + key, hKey = 'GH_' + key;
+      let n = Number(P.getProperty(nKey) || 0), seen = []; try { seen = JSON.parse(P.getProperty(hKey) || '[]'); } catch (e) {}
+      let note = null;
+      for (let k = 0; k < 25; k++) { const c = goalNote_(d, w, n + k); const hsh = c.title + '|' + c.body; if (seen.indexOf(hsh) < 0) { note = c; n = n + k + 1; seen.push(hsh); break; } }
+      if (!note) { note = goalNote_(d, w, n); n++; }
+      P.setProperty(nKey, String(n)); P.setProperty(hKey, JSON.stringify(seen.slice(-120)));
+      pushTo_(w, [{ kind: 'goal', title: note.title, body: note.body, url: './?goals', tag: 'kibubu-goal-' + g.id }]);
+    });
+  });
+}
+function goalNote_(d, who, n) {
+  const first = who === 'essie' ? 'Essie' : 'Henry', partner = who === 'essie' ? 'Henry' : 'Essie';
+  const m = x => money_(Math.ceil(x / 10) * 10), dueLabel = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][Number(d.due.slice(5, 7)) - 1] + ' ' + d.due.slice(0, 4);
+  const nextMs = [10, 25, 50, 75, 90, 100].filter(x => x > d.pct)[0] || 100, low = d.goal.toLowerCase();
+  const label = String(d.goal).replace(/^\s*(buy(ing)?|get(ting)?|save(ing)? (up )?for|saving for|pay(ing)? for|purchase)\s+(a|an|the|my|our)?\s*/i, '').replace(/\btv\b/ig, 'TV').replace(/^./, c => c.toUpperCase()) || d.goal;
+  const V = { goal: label, first, partner, pct: d.pct + '%', cur: money_(d.cur), target: money_(d.target), left: money_(d.left), perDay: m(d.perDay), perWeek: m(d.perWeek), perMonth: m(d.perMonth), half: m(d.perDay / 2), days: String(d.days), months: String(d.months), due: dueLabel, next: nextMs + '%' };
+  const fill = s => s.replace(/\{(\w+)\}/g, (_, k) => V[k] !== undefined ? V[k] : '');
+  const titles = ['{goal}: {pct} funded', '{left} to go for {goal}', '{days} days to {goal}', '{goal} check-in', 'One step closer to {goal}', '{first}, your {goal} update', "Today's {goal} move", '{perDay} a day does it', 'Your {goal} countdown', '{months} months to {goal}', 'Quick one about {goal}', '{goal} is waiting for you', 'Keep the {goal} streak going', 'Money with a mission: {goal}', '{goal}: {cur} and counting', 'Next stop: {next} of {goal}', '{goal}, by {due}', 'A small win for {goal}', '{goal} progress report', 'Saving for {goal}? Of course you are'];
+  const bodies = ['Set aside {perDay} today and you stay right on schedule for {due}.', '{perWeek} a week gets {goal} home by {due}.', '{cur} saved, {left} to go. At {perMonth} a month you land it in {months} months.', 'Skip one small treat today and move it to {goal}. Small moves add up fast.', 'Save just {perDay} every day from now and {goal} is yours by {due}.', 'You are {pct} there. The next {perMonth} pushes you past {next}.', '{left} sounds big. {perDay} a day does not. Same thing, friendlier angle.', 'Round up today\'s spends and send the change to {goal}.', 'Every shilling you park now is one less to find in {due}.', 'Small and steady: {perDay} today, {perDay} tomorrow, {goal} by {due}.', 'Before you pay for anything extra today, ask yourself: {goal} or this?', 'Treat {perWeek} a week like a bill you owe your future self.', 'Even KES 100 today moves the bar. Kibubu will notice.', 'Payday move: send {perMonth} to savings the day income lands, before spending starts.', 'Progress check: {cur} of {target}. Keep that rhythm.', 'Count the days: {days}. Count the shillings: {left}. Both are shrinking.', 'A no-spend hour right now is a little gift to {goal}.', 'Three coffees out, or a step closer to {goal}? Your call.', 'If today\'s budget has a little left over, you know where it can go.', 'The gap is {left}. The plan is {perWeek} a week. The deadline is {due}. Easy maths.'];
+  const shared = ['Teamwork: if you and {partner} each put away {half} today, {goal} stays on track.', 'You and {partner} are {pct} of the way to {goal}. Keep passing the baton.', 'Shared goal, shared win: {perWeek} a week between the two of you gets {goal} by {due}.', 'Two people, one {goal}: {left} to go. Split it and it shrinks twice as fast.', 'Check in with {partner} tonight: who adds to {goal} this week?'];
+  const open = { morning: ['Good morning, {first}.', 'Morning, {first}.', 'Rise and save, {first}.', 'New day, {first}.'], midday: ['Midday check, {first}.', 'Lunch-break thought, {first}:', 'Halfway through the day, {first}.', 'Quick one, {first}:'], afternoon: ['Afternoon, {first}.', 'Afternoon nudge, {first}:', 'Tea-time thought, {first}:', 'Hey {first},'], evening: ['Evening, {first}.', 'Before dinner, {first}:', 'Winding down, {first}?', 'End-of-day check, {first}:'], night: ['Night check, {first}.', 'Before you sleep, {first}:', 'Last one today, {first}:', 'Good night soon, {first}.'] };
+  const flavour = /\btv\b|tele|screen|inch/.test(low) ? ['Front-row seats are getting closer.', 'Movie nights in big-screen size are loading.', 'Somewhere, a remote control is waiting for you.', 'Picture quality: improving daily.', 'The couch is already reserved.', 'Popcorn budget not included.']
+    : /car|vehicle|motor/.test(low) ? ['The engine is warming up.', 'Keys are getting closer.', 'Mirror, signal, save.']
+    : /house|home|land|plot|rent|deposit/.test(low) ? ['Brick by brick.', 'Your future front door says hi.', 'Foundations first.']
+    : /school|fees|education|course/.test(low) ? ['Investing in brains always pays.', 'Knowledge compounds too.', 'Future graduates thank you.']
+    : /holiday|trip|travel|vacation|safari|beach/.test(low) ? ['Bags half packed.', 'Sunshine is on layaway.', 'The beach can wait a little.']
+    : /phone|laptop|computer/.test(low) ? ['Upgrade incoming.', 'Loading the next model.', 'Battery: charging, savings: charging.']
+    : /wedding|ring/.test(low) ? ['Save the date, save the money.', 'Something blue, something saved.']
+    : /emergency|rainy|buffer|reserve/.test(low) ? ['Future you says thank you.', 'Calm money is the best money.', 'Umbrella money, sorted.']
+    : ['Future you is cheering.', 'Slow and steady wins this one.', 'Little by little, then all at once.', 'Momentum is a beautiful thing.'];
+  const T = titles.length, pool = d.shared && n % 3 === 2 ? shared : bodies, B = pool.length, O = open[d.slot] || open.morning;
+  const title = fill(titles[(n * 7) % T]);
+  const body = fill(O[(n + Math.floor(n / 4)) % O.length]) + ' ' + fill(pool[(n * 11 + Math.floor(n / T)) % B]) + (n % 2 === 0 ? ' ' + flavour[Math.floor(n / 2) % flavour.length] : '');
+  return { title: title, body: body };
+}
+
 function siteUrl_() { return PropertiesService.getScriptProperties().getProperty('SITE_URL') || 'https://hkaguri.github.io/kibubu/'; }
 /* 30.1: tell both phones when a new Kibubu version is on GitHub */
 function checkUpdate_() {

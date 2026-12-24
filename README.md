@@ -401,3 +401,9 @@ Google Apps Script's free limits are far above what two people logging spending 
 ## Kibubu 33.0
 - Code.gs `ask_`: tries GEMINI_MODEL, then gemini-2.5-flash, gemini-flash-lite-latest, gemini-2.0-flash. Busy answers (429, 5xx, 'high demand', 'overloaded') wait 0.7–1.7 s and move on; 404 skips a missing model; other errors stop. Returns error 'busy' when every model is busy.
 - assistant.js `coach()`: when Gemini fails on a money question, answers from KM.analyse (pay yourself first with 10% of average income, wants share, small spends, biggest flexible line, this month's watch list, months over budget, Fuliza fees, goals).
+
+## Kibubu 34.0 — goal reminders
+- One goal format (setting `goals`): {id, name, target, due 'YYYY-MM', acct ('' = all savings together), by: creator, who: henry|essie|both}. Plan › Goals opens Money plan › Goals. Henry sees all goals, Essie sees hers and shared ones.
+- The app writes `goalsnap` {goalId: {cur, at}} (progress, from balances) at most once a minute when it changes.
+- Code.gs `goalHourly_` at 9, 12, 15, 18, 21 h: one notification per goal to its owner(s) (tag per goal, so it replaces the previous one). `goalNote_` builds title + opener + body (+ flavour by goal type) from 20 titles, 20 bodies, 5 shared-goal bodies, 4 openers per time of day and type flavours, using live numbers (left, per day/week/month, days, months, next milestone). Counter GN_<goal>_<who> walks the combinations; GH_ keeps the last 120 texts and any repeat is skipped. A reached goal is celebrated once (GDONE_<id>) and then goes quiet.
+- Code.gs changed: redeploy.

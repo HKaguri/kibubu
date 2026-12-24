@@ -320,14 +320,15 @@
      5. SAVINGS GOALS
      ===================================================================== */
   function goalState(g) {
+    if (window.KM) { const t = KM.goalStatus(g); return { cur: t.cur, need: t.left, per: t.per, monthsLeft: t.months, pc: t.pct }; }
     const bal = balances(), cur = g.acct ? (bal[g.acct] || 0) : Object.values(bal).reduce((a, b) => a + b, 0);
-    const [y, m] = g.due.split('-').map(Number), now = new Date();
+    const [y, m] = (g.due || (window.KM ? KM.dueOf(g) : '2099-12')).split('-').map(Number), now = new Date();
     const monthsLeft = Math.max(1, (y - now.getFullYear()) * 12 + (m - (now.getMonth() + 1)) + 1);
     const need = Math.max(0, g.target - cur), per = need / monthsLeft;
     return { cur, need, per, monthsLeft, pc: Math.max(0, Math.min(100, cur / g.target * 100)) };
   }
   function goalsHtml(manage) {
-    const L = listOf('goals');
+    const L = window.KM ? KM.goals() : listOf('goals');
     if (!L.length) return manage ? '<p>No goals yet. Set one, for example "Emergency fund KES 100,000 by Dec 2027".</p>' : '';
     return L.map(g => { const s = goalState(g); return '<div class="fx-goal"><b>' + esc(g.name) + (s.need <= 0 ? '<span class="fx-done">reached</span>' : '') + '</b><div class="fx-bar"><u style="width:' + s.pc + '%"></u></div><small>' + money(s.cur) + ' of ' + money(g.target) + ' · ' + (g.acct ? esc(g.acct) : 'all savings') + ' · by ' + K.monthName(g.due) + (s.need > 0 ? ' · save <b>' + money(Math.ceil(s.per)) + '</b> a month to make it' : '') + '</small>' + (manage && canEdit(g) ? '<div class="act" style="margin-top:6px"><button class="btn ghost" data-d="' + g.id + '" style="padding:4px 12px;font-size:13px">Delete</button></div>' : '') + '</div>'; }).join('');
   }
@@ -496,7 +497,7 @@
     const al = alerts();
     const tools = '<div class="fx-tools" role="group" aria-label="Plan tools"><button data-tool="rec"><span>🔁</span>Recurring</button><button data-tool="goals"><span>🎯</span>Goals</button><button data-tool="debts"><span>🧾</span>Bills & debts</button><button data-tool="ch"><span>🏆</span>Challenges</button><button data-tool="report"><span>📊</span>Report</button><button data-tool="sms"><span>📩</span>M-Pesa SMS</button></div>';
     const alHtml = al.length ? '<div class="fx-card"><h3>Heads up<small>' + al.length + '</small></h3>' + al.map((a, i) => '<div class="fx-al' + (a.bad ? ' bad' : '') + '"><i>' + a.i + '</i><div class="x"><b>' + esc(a.t) + '</b><small>' + esc(a.s) + '</small></div>' + (a.rec ? '<div class="go"><button data-rl="' + i + '">Log</button></div>' : a.debt ? '<div class="go"><button data-dp="' + i + '">Pay</button></div>' : a.report ? '<div class="go"><button data-rp="1">Open</button></div>' : '') + '</div>').join('') + '</div>' : '';
-    const ch = challengesHtml(false), gl = listOf('goals').length ? '<div class="fx-card"><h3>Goals<small><button class="linkish" data-tool="goals" style="min-height:auto">Manage</button></small></h3>' + goalsHtml(false) + '</div>' : '';
+    const ch = challengesHtml(false), gl = (window.KM ? KM.goals() : listOf('goals')).length ? '<div class="fx-card"><h3>Goals<small><button class="linkish" data-tool="goals" style="min-height:auto">Manage</button></small></h3>' + goalsHtml(false) + '</div>' : '';
     return { html: mqHtml() + tools + alHtml + (ch ? '<div class="fx-card"><h3>Challenges</h3>' + ch + '</div>' : '') + mealsHtml(), al, gl };
   }
   function trendsHtml() {
@@ -563,7 +564,7 @@
   }
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-tool]'); if (!b) return;
-    ({ rec: recurringManager, goals: goalsManager, debts: debtsManager, ch: challengesManager, report: () => reportDialog(), calc: () => window.KC && KC.open(), sms: () => { K.openNew({}); setTimeout(() => smsDialog(''), 250); } })[b.dataset.tool]();
+    ({ rec: recurringManager, goals: () => window.KM ? KM.open('goals') : goalsManager(), debts: debtsManager, ch: challengesManager, report: () => reportDialog(), calc: () => window.KC && KC.open(), sms: () => { K.openNew({}); setTimeout(() => smsDialog(''), 250); } })[b.dataset.tool]();
   });
 
   async function afterSave(id, D) {

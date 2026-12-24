@@ -44,10 +44,16 @@
   }
 
   /* ---------------- goals ---------------- */
-  const goals = () => { const g = setv('goals'); return Array.isArray(g) ? g : []; };
+  // 34.0: one goal format shared with Plan › Goals: {id, name, target, due: 'YYYY-MM', acct ('' = all savings together), by: creator, who: owner henry|essie|both}
+  const allGoals = () => { const g = setv('goals'); return Array.isArray(g) ? g : []; };
+  const ownerOf = g => g.who || (['henry', 'essie'].includes(g.by) ? g.by : 'both');
+  const dueOf = g => g.due || (/^\d{4}-\d{2}$/.test(g.by || '') ? g.by : addM(ymNow(), 6));
+  const goals = () => allGoals().filter(g => S().who === 'henry' || ownerOf(g) === 'both' || ownerOf(g) === S().who);
   function goalStatus(g) {
-    const cur = g.acct ? (K().savedBy('2000-01-01', today())[g.acct] || 0) : (+g.saved || 0);
-    const target = +g.target || 0, ym = ymNow(), by = g.by || ym;
+    // tracking: an account's balance, '*all' (all savings together; also older goals with no account), or '' = money added to this goal by hand
+    const bal = K().savedBy('2000-01-01', '2999-12-31'), all = g.acct === '*all' || (!g.acct && !g.who);
+    const cur = all ? Object.values(bal).reduce((a, b) => a + b, 0) : g.acct ? (bal[g.acct] || 0) : (+g.saved || 0);
+    const target = +g.target || 0, ym = ymNow(), by = dueOf(g);
     let months = 1; for (let m = ym; m < by && months < 600; m = addM(m, 1)) months++;
     const left = Math.max(0, target - cur), per = left / months, pct = target ? Math.min(100, cur / target * 100) : 0;
     return { cur, target, left, per, pct, months };
@@ -111,7 +117,18 @@
       LS.set('kibubu-al-init', ym);
     } catch (e) {}
   }
-  setInterval(() => { if (!document.hidden) checkBudget(); }, 20000);
+  setInterval(() => { if (!document.hidden) { checkBudget(); writeSnap(false); } }, 20000);
+  /* 34.0: the server sends goal reminders, so it needs each goal's progress (balances live in the app) */
+  let snapAt = 0;
+  function writeSnap(force) {
+    try {
+      if (!S().who || !$('lock').hidden || !window.KibubuGo || !KibubuGo.Cloud.state().last) return;
+      const G = allGoals(); if (!G.length) return;
+      const old = setv('goalsnap') || {}, now = Date.now(), out = {}; let changed = force;
+      G.forEach(g => { const st = goalStatus(g), cur = Math.round(st.cur); out[g.id] = { cur, at: now }; if (!old[g.id] || Math.abs((old[g.id].cur || 0) - cur) >= 1 || now - (old[g.id].at || 0) > 6 * 36e5) changed = true; });
+      if (changed && (force || now - snapAt > 60000)) { snapAt = now; K().setSetting('goalsnap', out); }
+    } catch (e) {}
+  }
 
   /* ---------------- 31.1: in-depth report for a day, week, month, year or all time (since the v11 workbook) ---------------- */
   let WBR = null, wbBusy = false;
@@ -371,7 +388,7 @@
     if (D.months) { yy = card(96, 'The average month'); [['Income', kf(D.months.avgIncome)], ['Spending', kf(D.months.avgSpent)], ['Kept', kf(D.months.avgKept)]].forEach(([l, v], i) => { text(56 + i * 160, yy - 4, l, 8.5, false, '#7a8194'); text(56 + i * 160, yy - 20, v, 13, true); }); text(56, yy - 42, 'Money left over in ' + D.months.surplus + ' of ' + D.months.n + ' months  -  over budget in ' + D.months.overBudget + ' of ' + D.months.n + (D.months.steady !== null ? '  -  monthly swing +/-' + D.months.steady + '%' : ''), 9.5); y -= 96; }
     if (X.movers.length) { const mv = X.movers.slice(0, 4); yy = card(34 + mv.length * 16, 'Biggest changes'); mv.forEach((m, i) => { text(56, yy - 4 - i * 16, m.c, 10); text(540, yy - 4 - i * 16, (m.d > 0 ? '+' : '-') + kes(Math.abs(m.d)), 10, true, m.d > 0 ? '#e5484d' : '#1fb37a', true); }); y -= 34 + mv.length * 16; }
     if (X.bl.length) { yy = card(34 + X.bl.length * 16, 'Bills'); X.bl.forEach(([b, s], i) => { text(56, yy - 4 - i * 16, b.name, 10); text(540, yy - 4 - i * 16, s.done ? 'Paid' : s.paid ? kes(s.paid) + ' of ' + kes(s.amt) : 'Not paid', 10, true, s.done ? '#1fb37a' : '#1a1f2b', true); }); y -= 34 + X.bl.length * 16; }
-    if (X.goals.length && X.P.kind !== 'day' && X.P.kind !== 'week') { yy = card(34 + X.goals.length * 26, 'Goals'); X.goals.forEach(([g, s], i) => { const ly = yy - i * 26; text(56, ly - 4, g.name + ' - ' + kes(s.target) + ' by ' + monthLabel(g.by), 9.5); text(540, ly - 4, Math.round(s.pct) + '%', 10, true, '#1a1f2b', true); rect(56, ly - 16, 484, 5, '#e3e6ee'); rect(56, ly - 16, s.pct / 100 * 484, 5, '#6c8cff'); }); y -= 34 + X.goals.length * 26; }
+    if (X.goals.length && X.P.kind !== 'day' && X.P.kind !== 'week') { yy = card(34 + X.goals.length * 26, 'Goals'); X.goals.forEach(([g, s], i) => { const ly = yy - i * 26; text(56, ly - 4, g.name + ' - ' + kes(s.target) + ' by ' + monthLabel(dueOf(g)), 9.5); text(540, ly - 4, Math.round(s.pct) + '%', 10, true, '#1a1f2b', true); rect(56, ly - 16, 484, 5, '#e3e6ee'); rect(56, ly - 16, s.pct / 100 * 484, 5, '#6c8cff'); }); y -= 34 + X.goals.length * 26; }
     const objs = ['<< /Type /Catalog /Pages 2 0 R >>', null, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'], kids = [];
     pages.forEach((p, i) => { p.push('0.55 0.58 0.65 rg BT /F1 8 Tf 40 28 Td (' + pe('Kibubu  -  ' + X.P.label + '  -  made ' + new Date().toLocaleDateString('en-GB') + '  -  page ' + (i + 1) + ' of ' + pages.length) + ') Tj ET'); const c = p.join('\n'); objs.push('<< /Length ' + c.length + ' >>\nstream\n' + c + '\nendstream'); const cid = objs.length; objs.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' + cid + ' 0 R >>'); kids.push(objs.length); });
     objs[1] = '<< /Type /Pages /Kids [' + kids.map(k => k + ' 0 R').join(' ') + '] /Count ' + kids.length + ' >>';
@@ -503,6 +520,7 @@
   .rpheat{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.rpheat div{text-align:center}.rpheat i{display:block;height:34px;border-radius:9px}.rpheat span{display:block;font-size:11px;font-weight:800;margin-top:4px}.rpheat small{font-size:10px;color:var(--mute)}
   .rpstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:8px;margin-top:14px}.rpstats div{background:color-mix(in srgb,var(--ink) 4%,transparent);border-radius:14px;padding:10px}.rpstats small{display:block;font-size:10.5px;color:var(--mute);font-weight:700;letter-spacing:.04em;text-transform:uppercase}.rpstats b{font:800 17px/1.3 var(--fh)}.rpstats b.neg{color:#e5484d}
   .rppdf{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:50px;border-radius:16px;background:var(--ink);color:var(--bg);font-weight:800;margin:4px 0 10px}
+  .mpaddsv{margin:10px 0 0;min-height:42px;border-style:solid}
   .mpbtns .pri{background:var(--red);color:var(--on-acc,#111);box-shadow:none}`;
   document.head.appendChild(css);
   const P = document.createElement('section'); P.id = 'mp'; P.hidden = true; P.setAttribute('role', 'dialog'); P.setAttribute('aria-label', 'Money plan');
@@ -553,19 +571,20 @@
     const G = goals();
     return (G.length ? G.map((g, i) => { const s = goalStatus(g);
       return '<div class="mpcard" data-gi="' + i + '" role="button"><div class="mprow"><span><b style="font-size:16px">' + esc(g.name) + '</b></span><b>' + Math.round(s.pct) + '%</b></div><span class="mpbar"><i style="width:' + s.pct + '%"></i></span>'
-        + '<div class="mprow"><span>' + kes(s.cur) + ' of ' + kes(s.target) + '</span><b>by ' + esc(monthLabel(g.by)) + '</b></div>'
-        + '<p class="mpmute" style="margin:4px 0 0">' + (s.left <= 0 ? 'Done. Nicely handled.' : 'Set aside ' + kes(Math.ceil(s.per)) + ' a month for ' + s.months + (s.months === 1 ? ' month' : ' months') + ' to get there.') + (g.acct ? ' Tracks ' + esc(g.acct) + '.' : '') + '</p></div>'; }).join('')
+        + '<div class="mprow"><span>' + kes(s.cur) + ' of ' + kes(s.target) + '</span><b>by ' + esc(monthLabel(dueOf(g))) + '</b></div><div class="mprow"><span class="mpmute">' + (ownerOf(g) === 'both' ? 'Shared goal · reminders to both of you' : esc(name(ownerOf(g))) + '\'s goal · reminders to ' + esc(name(ownerOf(g)))) + '</span></div>'
+        + '<p class="mpmute" style="margin:4px 0 0">' + (s.left <= 0 ? 'Done. Nicely handled.' : 'Set aside ' + kes(Math.ceil(s.per)) + ' a month for ' + s.months + (s.months === 1 ? ' month' : ' months') + ' to get there.') + (g.acct === '*all' || (!g.acct && !g.who) ? ' Tracks all savings together.' : g.acct ? ' Tracks ' + esc(g.acct) + '.' : '') + '</p>' + (!g.acct && g.who ? '<button class="mpadd mpaddsv" data-addsv="' + esc(g.id) + '">+ Add saving</button>' : '') + '<p style="display:none">' + '</p></div>'; }).join('')
       : '<p class="mpmute">No goals yet. Give your savings a destination, for example an emergency fund of KES 100,000 by June.</p>')
       + '<button class="mpadd" id="mp-addg">+ Add a savings goal</button>';
   }
   function goalForm(g) {
-    const A = savingsAccts();
+    const A = K().ACCTS(), w = ownerOf(g);
     return '<div class="mpcard"><div class="mpform">'
-      + '<label class="w">Goal<input id="gf-n" value="' + esc(g.name || '') + '" placeholder="Emergency fund"></label>'
+      + '<label class="w">Goal<input id="gf-n" value="' + esc(g.name || '') + '" placeholder="e.g. 65 inch TV"></label>'
       + '<label>Target (KES)<input id="gf-t" inputmode="decimal" value="' + (g.target || '') + '"></label>'
-      + '<label>By (month)<input id="gf-b" type="month" value="' + esc(g.by || addM(ymNow(), 6)) + '"></label>'
-      + '<label class="w">Counts the balance of<select id="gf-a"><option value="">Nothing (I will type what is saved)</option>' + A.map(x => '<option' + (x === g.acct ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select></label>'
-      + '<label class="w">Already saved (only if no account is chosen)<input id="gf-s" inputmode="decimal" value="' + (g.saved || '') + '"></label>'
+      + '<label>By (month)<input id="gf-b" type="month" value="' + esc(dueOf(g)) + '"></label>'
+      + '<label class="w">How progress is counted<select id="gf-a"><option value=""' + (!g.acct && g.who ? ' selected' : '') + '>Money I add to this goal</option><option value="*all"' + (g.acct === '*all' || (!g.acct && !g.who) ? ' selected' : '') + '>All savings together</option>' + A.map(x => '<option' + (x === g.acct ? ' selected' : '') + ' value="' + esc(x) + '">Balance of ' + esc(x) + '</option>').join('') + '</select></label>'
+      + '<label class="w">Already saved for it (KES)<input id="gf-s" inputmode="decimal" value="' + (+g.saved || '') + '" placeholder="only for Money I add"></label>'
+      + '<label class="w">Whose goal (gets the reminders 5 times a day)<select id="gf-w"><option value="henry"' + (w === 'henry' ? ' selected' : '') + '>Henry</option><option value="essie"' + (w === 'essie' ? ' selected' : '') + '>Essie</option><option value="both"' + (w === 'both' ? ' selected' : '') + '>Both of us (shared)</option></select></label>'
       + '</div><div class="mpbtns">' + (edit.i >= 0 ? '<button id="gf-del">Remove</button>' : '') + '<button id="gf-x">Cancel</button><button class="pri" id="gf-ok">Save</button></div></div>';
   }
   function fulizaHtml() {
@@ -597,16 +616,23 @@
       };
       if ($('bf-del')) $('bf-del').onclick = () => { const L = bills().slice(); L.splice(edit.i, 1); edit = null; saveList('bills', L, 'Bill removed'); draw(); };
     }
-    B.querySelectorAll('[data-gi]').forEach(b => b.onclick = () => { const i = +b.dataset.gi; edit = { kind: 'goal', i, v: Object.assign({}, goals()[i]) }; draw(); });
-    if ($('mp-addg')) $('mp-addg').onclick = () => { edit = { kind: 'goal', i: -1, v: { id: 'g' + Date.now().toString(36), name: 'Emergency fund', target: 100000, by: (ymNow().slice(0, 4) * 1 + (ymNow().slice(5) > '06' ? 1 : 0)) + '-06', acct: savingsAccts().includes('Emergency Fund') ? 'Emergency Fund' : '' } }; draw(); };
+    B.querySelectorAll('[data-addsv]').forEach(b => b.onclick = e => { e.stopPropagation(); const id = b.dataset.addsv, g = allGoals().find(x => x.id === id); if (!g) return;
+      K().dialog('<h3>Add to ' + esc(g.name) + '</h3><p>How much did you set aside for it?</p><div class="fx-form"><input id="as-a" inputmode="decimal" placeholder="KES"></div><div class="btns"><button class="btn red" id="as-y">Add</button><button class="btn ghost" id="as-n">Cancel</button></div>', c => {
+        $('as-n').onclick = c; setTimeout(() => $('as-a').focus(), 50);
+        $('as-y').onclick = () => { const a = +String($('as-a').value).replace(/,/g, ''); if (!(a > 0)) return; c(); const L = allGoals().map(x => x.id === id ? Object.assign({}, x, { saved: (+x.saved || 0) + a }) : x); saveList('goals', L, 'Added ' + kes(a) + ' to ' + g.name + '. Nice one.'); setTimeout(() => { writeSnap(true); draw(); }, 50); };
+      }); });
+    B.querySelectorAll('[data-gi]').forEach(b => b.onclick = () => { const g = goals()[+b.dataset.gi], i = allGoals().findIndex(x => x.id === g.id); edit = { kind: 'goal', i, v: Object.assign({}, g) }; draw(); });
+    if ($('mp-addg')) $('mp-addg').onclick = () => { edit = { kind: 'goal', i: -1, v: { id: 'g' + Date.now().toString(36), name: '', target: '', due: addM(ymNow(), 12), acct: '', by: S().who, who: S().who } }; draw(); };
     if ($('gf-ok')) {
       $('gf-x').onclick = () => { edit = null; draw(); };
       $('gf-ok').onclick = () => {
-        const v = Object.assign(edit.v, { name: $('gf-n').value.trim() || 'Goal', target: +String($('gf-t').value).replace(/,/g, '') || 0, by: $('gf-b').value || addM(ymNow(), 6), acct: $('gf-a').value, saved: +String($('gf-s').value).replace(/,/g, '') || 0 });
+        const v = Object.assign(edit.v, { name: $('gf-n').value.trim() || 'Goal', target: +String($('gf-t').value).replace(/,/g, '') || 0, due: $('gf-b').value || addM(ymNow(), 12), acct: $('gf-a').value, who: $('gf-w').value, saved: +String($('gf-s').value).replace(/,/g, '') || 0 });
+        if (/^\d{4}-\d{2}$/.test(v.by || '')) v.by = S().who;   // an older format stored the month in 'by'
+        if (!v.by) v.by = S().who;
         if (!v.target) return K().toast('Add a target amount');
-        const L = goals().slice(); if (edit.i >= 0) L[edit.i] = v; else L.push(v); edit = null; saveList('goals', L, 'Goal saved'); draw();
+        const L = allGoals().slice(); if (edit.i >= 0) L[edit.i] = v; else L.push(v); edit = null; saveList('goals', L, 'Goal saved. ' + (v.who === 'both' ? 'You both' : name(v.who)) + ' will get reminders 5 times a day.'); writeSnap(true); draw();
       };
-      if ($('gf-del')) $('gf-del').onclick = () => { const L = goals().slice(); L.splice(edit.i, 1); edit = null; saveList('goals', L, 'Goal removed'); draw(); };
+      if ($('gf-del')) $('gf-del').onclick = () => { const L = allGoals().slice(); L.splice(edit.i, 1); edit = null; saveList('goals', L, 'Goal removed'); draw(); };
     }
     B.querySelectorAll('[data-rk]').forEach(b => b.onclick = () => { if (b.dataset.rk === rp.kind) return; const d = PER.indexOf(b.dataset.rk) - PER.indexOf(rp.kind); morph(() => { rp = { kind: b.dataset.rk, ref: null }; showAll = false; draw(); }, d); });
     const mv = n => morph(() => { const Pd = shift(periodOf(rp.kind, rp.ref || today()), n); rp = { kind: rp.kind, ref: Pd.from > today() ? today() : Pd.from }; showAll = false; draw(); }, n);
@@ -617,5 +643,5 @@
     if ($('rp-pdf')) $('rp-pdf').onclick = () => curX && savePdf(curX);
   }
   addEventListener('keydown', e => { if (e.key === 'Escape' && !P.hidden) close(); });
-  window.KM = { analyse, periodOf, analysisPdf, wbRows, open, close, isOpen: () => !P.hidden, bills, billStatus, billCatFor, cycle, goals, goalStatus, parseFuliza, applyFuliza, fzState, checkBudget, report, reportPdf: X => analysisPdf(X) };
+  window.KM = { writeSnap, allGoals, ownerOf, dueOf, analyse, periodOf, analysisPdf, wbRows, open, close, isOpen: () => !P.hidden, bills, billStatus, billCatFor, cycle, goals, goalStatus, parseFuliza, applyFuliza, fzState, checkBudget, report, reportPdf: X => analysisPdf(X) };
 })();
