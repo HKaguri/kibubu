@@ -156,12 +156,24 @@ function ask_(req) {
     contents: [{ role: 'user', parts: [{ text: 'DATA:\n' + JSON.stringify(req.context || {}).slice(0, 90000) + '\n\n' + (parse ? 'INSTRUCTION: ' : 'QUESTION: ') + String(req.question || '').slice(0, 1000) }] }],
     generationConfig: { temperature: parse ? 0 : 0.4, maxOutputTokens: 900, responseMimeType: parse ? 'application/json' : 'text/plain' }
   };
-  const r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', { method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key }, payload: JSON.stringify(body), muteHttpExceptions: true });
-  const code = r.getResponseCode(); let j = {};
-  try { j = JSON.parse(r.getContentText()); } catch (x) {}
-  if (code !== 200) return { ok: false, error: 'ai', detail: (j.error && j.error.message ? j.error.message : 'HTTP ' + code).slice(0, 160) };
-  const c = (j.candidates || [])[0] || {}, parts = (c.content && c.content.parts) || [];
-  return { ok: true, answer: parts.map(function (p) { return p.text || ''; }).join('') };
+  // 33.0: when a model is busy (high demand / overloaded / rate limited) wait a moment and try the next one
+  const models = [model, 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.0-flash'].filter(function (m, i, arr) { return arr.indexOf(m) === i; });
+  let last = '';
+  for (let i = 0; i < models.length; i++) {
+    const r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + models[i] + ':generateContent', { method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key }, payload: JSON.stringify(body), muteHttpExceptions: true });
+    const code = r.getResponseCode(); let j = {};
+    try { j = JSON.parse(r.getContentText()); } catch (x) {}
+    if (code === 200) {
+      const c = (j.candidates || [])[0] || {}, parts = (c.content && c.content.parts) || [], text = parts.map(function (p) { return p.text || ''; }).join('');
+      if (text) return { ok: true, answer: text, model: models[i] };
+      last = 'empty answer'; continue;
+    }
+    last = (j.error && j.error.message ? j.error.message : 'HTTP ' + code).slice(0, 160);
+    const busy = code === 429 || code >= 500 || /overload|high demand|unavailable|exhausted|try again/i.test(last), missing = code === 404;
+    if (!busy && !missing) return { ok: false, error: code === 400 || code === 403 ? 'aikey' : 'ai', detail: last };
+    if (busy && i < models.length - 1) Utilities.sleep(700 + 500 * i);
+  }
+  return { ok: false, error: 'busy', detail: last };
 }
 function testAI() {
   const r = ask_({ mode: 'chat', question: 'Say hello to Henry and Essie in one short sentence.', context: { today: new Date().toISOString().slice(0, 10) } });

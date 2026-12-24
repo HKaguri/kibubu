@@ -324,10 +324,31 @@
       return j.answer || '';
     } catch (e) { if (e && e.name === 'AbortError') throw { code: 'slow' }; throw e.code ? e : { code: 'offline' }; } finally { clearTimeout(tm); }
   }
+  /* 33.0: a built-in money coach from your own numbers, used when Gemini is busy or unavailable */
+  async function coach(text) {
+    if (!window.KM) return '';
+    try { await KM.wbRows(); } catch (e) {}
+    const fk = n => 'KES ' + K.fmt(Math.round(n)), M = KM.analyse(KM.periodOf('month')), All = KM.analyse(KM.periodOf('all')), D = All.deep, Dm = M.deep;
+    const avgIn = D.months ? D.months.avgIncome : All.A.income, avgSp = D.months ? D.months.avgSpent : All.A.spent, kept = avgIn - avgSp;
+    const tips = [];
+    if (avgIn > 0) { const rate = All.A.income ? All.A.pots / All.A.income * 100 : 0, ten = Math.round(avgIn * .1 / 100) * 100;
+      tips.push('**Pay yourself first.** On average about ' + fk(avgIn) + ' comes in each month and ' + fk(avgSp) + ' goes out' + (kept > 0 ? ', leaving ' + fk(kept) + '.' : '.') + ' You save about ' + Math.round(rate) + '% into pots. Move ' + fk(ten) + ' (10%) to savings the day income lands, before spending starts.'); }
+    if (D.wants > 0 && All.A.spent > 0) tips.push('**Trim the wants.** Treats, eating out, gifts, clothes, grooming and misc. are ' + Math.round(D.wants / All.A.spent * 100) + '% of spending (' + fk(D.wants / Math.max(1, D.months ? D.months.n : 1)) + ' a month). Cutting a quarter of that saves about ' + fk(D.wants / Math.max(1, D.months ? D.months.n : 1) / 4) + ' a month.');
+    if (D.small > 10) tips.push('**Watch the small spends.** ' + D.small + ' spends under KES 1,000 add up to ' + Math.round(D.smallV / All.A.spent * 100) + '% of everything you have spent. A weekly cash limit for small things keeps them from leaking.');
+    const top = All.cats.filter(c => !/rent|water|electric|wifi/i.test(c[0]))[0]; if (top) tips.push('**Biggest flexible line: ' + top[0] + '** at ' + fk(top[1] / Math.max(1, D.months ? D.months.n : 1)) + ' a month on average. A 10% saving there is ' + fk(top[1] / Math.max(1, D.months ? D.months.n : 1) * .1) + ' a month.');
+    if (M.watch.length) tips.push('**This month, watch ' + M.watch.map(w => w.c).join(', ') + '.** ' + M.watch.map(w => w.c + ' is on track for ' + fk(w.proj) + ' against ' + fk(w.plan)).join('; ') + '.');
+    if (D.months && D.months.overBudget) tips.push('**Budget lines run over in ' + D.months.overBudget + ' of ' + D.months.n + ' months.** The overspend alerts in Kibubu now warn you at 80%, so you can slow down before it happens.');
+    const fees = M.fees; if (fees > 0) tips.push('**Fuliza cost you ' + fk(fees) + ' this month.** Keeping a small buffer in M-Pesa avoids the access fees.');
+    const G = KM.goals(); if (G.length) G.slice(0, 2).forEach(g => { const st = KM.goalStatus(g); if (st.left > 0) tips.push('**' + g.name + ':** set aside ' + fk(Math.ceil(st.per)) + ' a month for ' + st.months + ' months to reach ' + fk(st.target) + '.'); });
+    else tips.push('**Give savings a target.** Add a goal in Money plan › Goals (for example an emergency fund of three months\' spending, about ' + fk(avgSp * 3) + ') and Kibubu will tell you how much to set aside each month.');
+    return tips.length ? 'Here is my own read of your numbers:\n\n' + tips.slice(0, 6).map((t, i) => (i + 1) + '. ' + t).join('\n') : '';
+  }
   function aiError(e) {
     const c = e && e.code;
     return c === 'nokey' ? (S().owner ? 'Smart answers aren\'t switched on yet. Add your free Gemini key to the Apps Script (see the guide, "Kibubu assistant").' : 'Smart answers aren\'t switched on yet. Ask Henry to add the Gemini key.')
       : c === 'offline' ? 'You\'re offline, so I can only answer with what\'s on the phone.' : c === 'nosync' ? 'Family sync isn\'t set up on this phone, so smart answers aren\'t available.'
+      : c === 'busy' ? 'Gemini is very busy right now (all its models are). Try again in a few minutes.'
+      : c === 'aikey' ? 'Gemini refused the request. The Gemini key in the Apps Script may need renewing.'
       : c === 'slow' ? 'Gemini took too long. Try again in a moment.' : c === 'key' ? 'The family code on this phone is wrong (Me → Family sync).'
       : 'Smart answers didn\'t work this time' + (e && e.detail ? ' (' + e.detail + ')' : '') + '. If it keeps happening, the Apps Script may need updating.';
   }
@@ -364,7 +385,11 @@
     if (local && !openEnded) { add('bot', md(local), 'Kibubu'); return; }
     const wait = add('bot', '<span class="aidots"><i></i><i></i><i></i></span>', 'Gemini');
     try { const ans = await gemini(text, 'chat'); wait.remove(); add('bot', md(ans.trim() || 'No answer came back.'), '✨ Gemini'); }
-    catch (e) { wait.remove(); add('bot', md((local ? local + '\n\n' : '') + aiError(e) + (local ? '' : '\n\nI can still answer things like "how much did we spend on food this month", "forecast this month" or "balance of M-Pesa".')), 'Kibubu'); }
+    catch (e) {
+      const money = /sav|spend|budget|cut|reduce|improve|better|money|afford|tips?|advice|advise|plan|goal|debt|fuliza|wants?/i.test(text);
+      const tip = money ? await coach(text).catch(() => '') : '';
+      if (tip) { wait.remove(); add('bot', md(tip + '\n\n_' + aiError(e) + ' This answer came from Kibubu itself._'), 'Kibubu'); return; }
+      wait.remove(); add('bot', md((local ? local + '\n\n' : '') + aiError(e) + (local ? '' : '\n\nI can still answer things like "how much did we spend on food this month", "forecast this month" or "balance of M-Pesa".')), 'Kibubu'); }
   }
 
   /* ---------- home card + visibility ---------- */

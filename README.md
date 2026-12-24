@@ -397,3 +397,7 @@ Google Apps Script's free limits are far above what two people logging spending 
 ## Kibubu 32.0 — app manners
 - No text selection, long-press menus, image dragging, tap highlight, pinch/double-tap zoom, scrollbars, translate prompt, phone/date auto-detection or autofill pop-ups (inputs still selectable). Buttons scale in on press with a 7 ms vibration (`localStorage kibubu-haptics = 'off'` disables it). theme-color #111111.
 - APK 32.0 (versionCode 4): dark splash (#111111) and four launcher shortcuts (New expense, New income, M-Pesa on hold, Shopping) in res/xml/shortcuts.xml with vector icons.
+
+## Kibubu 33.0
+- Code.gs `ask_`: tries GEMINI_MODEL, then gemini-2.5-flash, gemini-flash-lite-latest, gemini-2.0-flash. Busy answers (429, 5xx, 'high demand', 'overloaded') wait 0.7–1.7 s and move on; 404 skips a missing model; other errors stop. Returns error 'busy' when every model is busy.
+- assistant.js `coach()`: when Gemini fails on a money question, answers from KM.analyse (pay yourself first with 10% of average income, wants share, small spends, biggest flexible line, this month's watch list, months over budget, Fuliza fees, goals).
