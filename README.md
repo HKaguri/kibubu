@@ -427,3 +427,9 @@ Google Apps Script's free limits are far above what two people logging spending 
 
 ### 35.3
 - M-Pesa messages with a transaction cost (forwarded, shared or pasted) are logged as two expenses, for example Electricity KES 200 and Transaction Charges KES 5. Each comes out of the same M-Pesa account. The entry screen shows the cost before you save, and you can remove it.
+
+### 35.4
+- Report › Bills shows part payments: what is paid, what is left and the due date. The current month shows the bill you are paying now.
+- Rent and Water paid as one payment are split automatically: rent stays fixed (KES 13,000), the rest is Water, and part payments fill rent first. Untick "Paid together with Water" on the Rent bill to stop this.
+- Notifications are sent as urgent, so they arrive the moment a payment happens, even with Kibubu closed. Every kind of notification has its own fun lines that do not repeat until all the others have been used. Goal reminders alternate with teasers.
+- The back swipe steps back inside Kibubu with the app's own glide, and no browser swipe navigation.

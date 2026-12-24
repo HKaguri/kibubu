@@ -37,6 +37,18 @@
     const daysTo = Math.round((c.due - dOf(ref || today())) / 864e5);
     return { c, paid, amt, left, done: amt > 0 ? left <= 0 : paid > 0, daysTo, pays };
   }
+  /* 35.4: Rent and Water come as one bill. Rent is fixed (the Rent bill's amount); whatever is paid above what rent still needs is water.
+     Part payments fill rent first. Turn it off by unticking "Paid together with Water" on the Rent bill. */
+  function rentWater() {
+    const L = bills(), r = L.find(b => b.id === 'rent' || /^rent$/i.test(b.cat || '')), w = L.find(b => b.id === 'water' || /^water$/i.test(b.cat || ''));
+    return r && w && r.with !== '' && +r.amt > 0 ? { r, w } : null;
+  }
+  function splitFor(cat, amt, d) {
+    const rw = rentWater(); if (!rw || !(amt > 0) || cat !== rw.r.cat) return null;
+    const st = billStatus(rw.r, d), rentLeft = Math.max(0, +rw.r.amt - st.paid), rent = Math.min(amt, rentLeft), water = Math.round((amt - rent) * 100) / 100;
+    if (water <= 0) return null;
+    return { rentCat: rw.r.cat, waterCat: rw.w.cat, rent: Math.round(rent * 100) / 100, water, fixed: +rw.r.amt, paidBefore: st.paid };
+  }
   function billCatFor(p) {
     const hay = ((p.party || '') + ' ' + (p.how || '') + ' ' + (p.raw || '')).toUpperCase();
     const b = bills().find(x => (x.match || []).some(m => m && hay.includes(String(m).toUpperCase())));
@@ -108,9 +120,9 @@
         [80, 100, 101].filter(l => l <= lvl).forEach(l => seen[ym + '|' + c + '|' + l] = 1);
         if (first) return;   // first look this month on this phone: learn quietly, don't flood
         let title, body;
-        if (lvl === 80) { title = c + ' is at ' + Math.round(pct * 100) + '% ' + daysTxt; body = pick(['KES ' + fmt(a) + ' of ' + fmt(p) + ' used. Easy does it.', 'KES ' + fmt(a) + ' of ' + fmt(p) + ' used. Worth a glance before the next spend.', 'KES ' + fmt(a) + ' of ' + fmt(p) + ' gone. Pace it and it will last.']); }
-        else if (lvl === 100) { title = c + ' has hit its budget'; body = 'KES ' + fmt(a) + ' of ' + fmt(p) + ' spent, ' + (left ? left + (left === 1 ? ' day' : ' days') + ' left. ' : '') + pick(['Kibubu will not stop you, but now you know.', 'Anything more comes from somewhere else.', 'From here, every shilling is extra.']); }
-        else { title = c + ' is over budget'; body = 'KES ' + fmt(a) + ' spent against ' + fmt(p) + ', KES ' + fmt(a - p) + ' over. ' + pick(['Time to borrow from another line, or tighten up.', 'Worth deciding where the extra comes from.', 'Kibubu noticed so you do not have to.']); }
+        if (lvl === 80) { title = pick([c + ' is at ' + Math.round(pct * 100) + '% 👀', c + ' is running hot: ' + Math.round(pct * 100) + '%', 'Easy on the ' + c + '! ' + Math.round(pct * 100) + '% gone', c + ' check: ' + Math.round(pct * 100) + '% used ' + daysTxt, 'Slow down, ' + c + ' is at ' + Math.round(pct * 100) + '%']); body = pick(['KES ' + fmt(a) + ' of ' + fmt(p) + ' used. Easy does it.', 'KES ' + fmt(a) + ' of ' + fmt(p) + ' used. Worth a glance before the next spend.', 'KES ' + fmt(a) + ' of ' + fmt(p) + ' gone. Pace it and it will last.']); }
+        else if (lvl === 100) { title = pick([c + ' just hit the wall 🧱', c + ': budget maxed out', 'That’s all for ' + c + ' this month', c + ' is tapped out 🚫', 'Full stop for ' + c]); body = 'KES ' + fmt(a) + ' of ' + fmt(p) + ' spent, ' + (left ? left + (left === 1 ? ' day' : ' days') + ' left. ' : '') + pick(['Kibubu will not stop you, but now you know.', 'Anything more comes from somewhere else.', 'From here, every shilling is extra.']); }
+        else { title = pick([c + ' went over by KES ' + fmt(a - p) + ' 😬', 'Oops: ' + c + ' broke the budget', c + ' is in the red', c + ' overshot by KES ' + fmt(a - p), 'Budget leak spotted: ' + c]); body = 'KES ' + fmt(a) + ' spent against ' + fmt(p) + ', KES ' + fmt(a - p) + ' over. ' + pick(['Time to borrow from another line, or tighten up.', 'Worth deciding where the extra comes from.', 'Kibubu noticed so you do not have to.']); }
         KibubuGo.Cloud.op('alert', { akey: key, title, body, to: 'both', url: './?budget=1' }).catch(() => {});
       });
       LS.set('kibubu-al', Object.fromEntries(Object.entries(seen).filter(([k]) => k >= addM(ym, -1))));
@@ -230,7 +242,8 @@
     if (small > 5 && A.spent > 0) ins.push(small + ' small spends under KES 1,000 added up to ' + kes(smallV) + ' (' + Math.round(smallV / A.spent * 100) + '% of spending). Small leaks add up.');
     if (months && months.steady !== null) ins.push('Monthly spending ' + (months.steady < 20 ? 'is steady' : months.steady < 45 ? 'swings a little' : 'swings a lot') + ' (about ' + months.steady + '% up or down from the average month).');
     const fees = P.kind === 'month' ? ['henry', 'essie'].reduce((a, w) => a + (fzState(w).fees[P.from.slice(0, 7)] || 0), 0) : 0;
-    const bl = P.kind === 'month' ? bills().map(b => [b, billStatus(b, P.from.slice(0, 7) + '-' + pad(Math.min(b.due, 28)))]) : [];
+    const nowIn = today() >= P.from && today() <= P.to;   // 35.4: this month shows the bill you are paying now (a payment on the 24th counts for the next due date)
+    const bl = P.kind === 'month' ? bills().map(b => [b, billStatus(b, nowIn ? today() : P.from.slice(0, 7) + '-' + pad(Math.min(b.due, 28)))]) : [];
     // ---- 31.2: score, watch list, forecast, running totals ----
     const isNow = P.from <= today() && P.to >= today(), frac = total ? elapsed / total : 1;
     const ratio = planSoFar > 0 ? A.spent / planSoFar : null, keptRate = A.income > 0 ? (A.income - A.spent) / A.income : null, potRate = A.income > 0 ? A.pots / A.income : null;
@@ -318,7 +331,9 @@
     if (D.months) h += '<div class="rpcard"><h5>The average month</h5><div class="rpstats"><div><small>Income</small><b>' + kf(D.months.avgIncome) + '</b></div><div><small>Spending</small><b>' + kf(D.months.avgSpent) + '</b></div><div><small>Kept</small><b class="' + (D.months.avgKept < 0 ? 'neg' : '') + '">' + kf(D.months.avgKept) + '</b></div></div><div class="rprow"><span>Months with money left over</span><b>' + D.months.surplus + ' of ' + D.months.n + '</b></div><div class="rprow"><span>Months over budget</span><b>' + D.months.overBudget + ' of ' + D.months.n + '</b></div>' + (D.months.steady !== null ? '<div class="rprow"><span>Month-to-month swing</span><b>±' + D.months.steady + '%</b></div>' : '') + '</div>';
     if (X.movers.length) h += '<div class="rpcard"><h5>Biggest changes</h5>' + X.movers.slice(0, 4).map(m => '<div class="rprow"><span>' + esc(m.c) + '</span><b class="' + (m.d > 0 ? 'neg' : 'pos') + '">' + (m.d > 0 ? '+' : '−') + kf(Math.abs(m.d)) + '</b></div>').join('') + '</div>';
     if (X.P.kind === 'day' && X.big.length) h += '<div class="rpcard"><h5>Today\'s spends</h5>' + X.big.map(x => '<div class="rprow"><span>' + esc(x.cat) + (x.note ? ' <small class="rpmute">' + esc(String(x.note).slice(0, 28)) + '</small>' : '') + '</span><b>' + kf(x.amt) + '</b></div>').join('') + '</div>';
-    if (X.bl.length) h += '<div class="rpcard"><h5>Bills</h5>' + X.bl.map(([b, s]) => '<div class="rprow"><span>' + esc(b.name) + '</span><b class="' + (s.done ? 'pos' : '') + '">' + (s.done ? '✓ Paid' : s.paid ? kf(s.paid) + ' of ' + kf(s.amt) : 'Not paid') + '</b></div>').join('') + '</div>';
+    if (X.bl.length) h += '<div class="rpcard"><h5>Bills</h5>' + X.bl.map(([b, s]) => { const pc = s.amt ? Math.min(100, s.paid / s.amt * 100) : (s.paid ? 100 : 0), dl = s.c.due.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }), col = s.done ? 'var(--pos,#1a7f4b)' : s.paid ? '#f0a21a' : 'var(--neg,#c2362b)';
+        return '<div class="rpbill"><div class="rprow"><span>' + esc(b.name) + '<small> · due ' + dl + '</small></span><b style="color:' + col + '">' + (s.done ? '✓ Paid ' + kf(s.paid) : s.paid ? 'Part paid' : 'Not paid') + '</b></div>'
+          + '<div class="rpbtrack"><i class="rpgrow" style="width:' + pc.toFixed(1) + '%;background:' + col + '"></i></div><div class="rpbsub">' + (s.done ? kf(s.paid) + ' of ' + kf(s.amt) + ' · all done' : s.paid ? kf(s.paid) + ' paid · <b>' + kf(s.left) + ' left</b> of ' + kf(s.amt) : kf(s.amt) + ' to pay') + '</div></div>'; }).join('') + '</div>';
     if (X.goals.length && X.P.kind !== 'day' && X.P.kind !== 'week') h += '<div class="rpcard"><h5>Goals</h5>' + X.goals.map(([g, s]) => '<div class="rprow"><span>' + esc(g.name) + '</span><b>' + Math.round(s.pct) + '%</b></div><div class="rpbtrack"><i style="width:' + s.pct + '%;background:' + C.pots + '"></i></div>').join('') + '</div>';
     if (X.fees) h += '<div class="rpcard"><div class="rprow"><span>Fuliza fees this month</span><b class="neg">' + kes(X.fees) + '</b></div></div>';
     return h;
@@ -387,7 +402,7 @@
     }
     if (D.months) { yy = card(96, 'The average month'); [['Income', kf(D.months.avgIncome)], ['Spending', kf(D.months.avgSpent)], ['Kept', kf(D.months.avgKept)]].forEach(([l, v], i) => { text(56 + i * 160, yy - 4, l, 8.5, false, '#7a8194'); text(56 + i * 160, yy - 20, v, 13, true); }); text(56, yy - 42, 'Money left over in ' + D.months.surplus + ' of ' + D.months.n + ' months  -  over budget in ' + D.months.overBudget + ' of ' + D.months.n + (D.months.steady !== null ? '  -  monthly swing +/-' + D.months.steady + '%' : ''), 9.5); y -= 96; }
     if (X.movers.length) { const mv = X.movers.slice(0, 4); yy = card(34 + mv.length * 16, 'Biggest changes'); mv.forEach((m, i) => { text(56, yy - 4 - i * 16, m.c, 10); text(540, yy - 4 - i * 16, (m.d > 0 ? '+' : '-') + kes(Math.abs(m.d)), 10, true, m.d > 0 ? '#e5484d' : '#1fb37a', true); }); y -= 34 + mv.length * 16; }
-    if (X.bl.length) { yy = card(34 + X.bl.length * 16, 'Bills'); X.bl.forEach(([b, s], i) => { text(56, yy - 4 - i * 16, b.name, 10); text(540, yy - 4 - i * 16, s.done ? 'Paid' : s.paid ? kes(s.paid) + ' of ' + kes(s.amt) : 'Not paid', 10, true, s.done ? '#1fb37a' : '#1a1f2b', true); }); y -= 34 + X.bl.length * 16; }
+    if (X.bl.length) { yy = card(34 + X.bl.length * 16, 'Bills'); X.bl.forEach(([b, s], i) => { text(56, yy - 4 - i * 16, b.name, 10); text(540, yy - 4 - i * 16, s.done ? 'Paid ' + kes(s.paid) : s.paid ? kes(s.paid) + ' paid, ' + kes(s.left) + ' left' : 'Not paid (' + kes(s.amt) + ')', 10, true, s.done ? '#1fb37a' : s.paid ? '#c98100' : '#1a1f2b', true); }); y -= 34 + X.bl.length * 16; }
     if (X.goals.length && X.P.kind !== 'day' && X.P.kind !== 'week') { yy = card(34 + X.goals.length * 26, 'Goals'); X.goals.forEach(([g, s], i) => { const ly = yy - i * 26; text(56, ly - 4, g.name + ' - ' + kes(s.target) + ' by ' + monthLabel(dueOf(g)), 9.5); text(540, ly - 4, Math.round(s.pct) + '%', 10, true, '#1a1f2b', true); rect(56, ly - 16, 484, 5, '#e3e6ee'); rect(56, ly - 16, s.pct / 100 * 484, 5, '#6c8cff'); }); y -= 34 + X.goals.length * 26; }
     const objs = ['<< /Type /Catalog /Pages 2 0 R >>', null, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'], kids = [];
     pages.forEach((p, i) => { p.push('0.55 0.58 0.65 rg BT /F1 8 Tf 40 28 Td (' + pe('Kibubu  -  ' + X.P.label + '  -  made ' + new Date().toLocaleDateString('en-GB') + '  -  page ' + (i + 1) + ' of ' + pages.length) + ') Tj ET'); const c = p.join('\n'); objs.push('<< /Length ' + c.length + ' >>\nstream\n' + c + '\nendstream'); const cid = objs.length; objs.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' + cid + ' 0 R >>'); kids.push(objs.length); });
@@ -420,6 +435,8 @@
   .mptabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);box-shadow:none}
   .mpbody{flex:1;overflow-y:auto;padding:2px 16px 28px;overscroll-behavior:contain}
   .mpbody h4{margin:18px 2px 8px;font:800 12px/1 var(--fb);letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+  .rpbill{padding:4px 0 8px}.rpbill small{color:var(--mute);font-weight:500}.rpbill .rpbtrack{margin:2px 0 4px}.rpbsub{font-size:12.5px;color:var(--mute)}.rpbsub b{color:var(--ink)}
+  .chkrow{display:flex!important;gap:10px;align-items:flex-start;font-weight:600;font-size:13.5px}.chkrow input{width:20px;height:20px;flex:none;margin-top:2px}
   .mpcard{background:var(--card);border-radius:18px;padding:14px;box-shadow:inset 0 0 0 1px var(--line);margin-bottom:10px}
   .mprow{display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:5px 0;font-size:14.5px}
   .mprow b{font-variant-numeric:tabular-nums;text-align:right}
@@ -642,6 +659,7 @@
       + '<label>Due day of month<input id="bf-d" inputmode="numeric" value="' + (b.due || '') + '"></label>'
       + '<label>Remind on days<input id="bf-r" value="' + (b.days || []).join(', ') + '" placeholder="1, 2, 3, 4"></label>'
       + '<label class="w">M-Pesa words to match<input id="bf-m" value="' + esc((b.match || []).join(', ')) + '" placeholder="e.g. KPLC, 888880"></label>'
+      + ((b.id === 'rent' || /^rent$/i.test(b.cat || '')) ? '<label class="w chkrow"><input type="checkbox" id="bf-with"' + (b.with !== '' ? ' checked' : '') + '> Paid together with Water. Rent stays fixed at this amount and the rest of a payment is water.</label>' : '')
       + '<label class="w">Who pays<select id="bf-w"><option value="henry"' + (b.who === 'henry' ? ' selected' : '') + '>Henry</option><option value="essie"' + (b.who === 'essie' ? ' selected' : '') + '>Essie</option><option value="both"' + (b.who === 'both' ? ' selected' : '') + '>Both</option></select></label>'
       + '</div><div class="mpbtns">' + (edit.i >= 0 ? '<button id="bf-del">Remove</button>' : '') + '<button id="bf-x">Cancel</button><button class="pri" id="bf-s">Save</button></div></div>';
   }
@@ -754,7 +772,7 @@
       $('bf-x').onclick = () => { edit = null; draw(); };
       $('bf-s').onclick = () => {
         const days = $('bf-r').value.split(/[^0-9]+/).map(Number).filter(n => n >= 1 && n <= 31), due = Math.min(31, Math.max(1, +$('bf-d').value || 1));
-        const v = Object.assign(edit.v, { name: $('bf-n').value.trim() || $('bf-c').value, cat: $('bf-c').value, amt: +String($('bf-a').value).replace(/,/g, '') || 0, due, days: days.length ? days : [Math.max(1, due - 3), Math.max(1, due - 2), Math.max(1, due - 1)], match: $('bf-m').value.split(',').map(x => x.trim()).filter(Boolean), who: $('bf-w').value });
+        const v = Object.assign(edit.v, { name: $('bf-n').value.trim() || $('bf-c').value, cat: $('bf-c').value, amt: +String($('bf-a').value).replace(/,/g, '') || 0, due, days: days.length ? days : [Math.max(1, due - 3), Math.max(1, due - 2), Math.max(1, due - 1)], match: $('bf-m').value.split(',').map(x => x.trim()).filter(Boolean), who: $('bf-w').value }, $('bf-with') ? { with: $('bf-with').checked ? 'water' : '' } : {});
         const L = bills().slice(); if (edit.i >= 0) L[edit.i] = v; else L.push(v); edit = null; saveList('bills', L, 'Saved. Reminders follow the new dates.'); draw();
       };
       if ($('bf-del')) $('bf-del').onclick = () => { const L = bills().slice(); L.splice(edit.i, 1); edit = null; saveList('bills', L, 'Bill removed'); draw(); };
@@ -808,5 +826,5 @@
     if ($('rp-pdf')) $('rp-pdf').onclick = () => curX && savePdf(curX);
   }
   addEventListener('keydown', e => { if (e.key === 'Escape' && !P.hidden) close(); });
-  window.KM = { writeSnap, allGoals, ownerOf, dueOf, analyse, periodOf, analysisPdf, wbRows, open, close, isOpen: () => !P.hidden, bills, billStatus, billCatFor, cycle, goals, goalStatus, parseFuliza, applyFuliza, fzState, checkBudget, report, reportPdf: X => analysisPdf(X) };
+  window.KM = { splitFor, rentWater, writeSnap, allGoals, ownerOf, dueOf, analyse, periodOf, analysisPdf, wbRows, open, close, isOpen: () => !P.hidden, bills, billStatus, billCatFor, cycle, goals, goalStatus, parseFuliza, applyFuliza, fzState, checkBudget, report, reportPdf: X => analysisPdf(X) };
 })();

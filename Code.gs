@@ -363,7 +363,7 @@ function pushTo_(who, notes, opts) {
     let box = []; try { box = JSON.parse(r[D.inbox] || '[]'); } catch (e) {}
     box = box.concat(notes.map(n => Object.assign({ ts: Date.now() }, n))).slice(-6);
     d.sh.getRange(i + 2, D.inbox + 1).setValue(JSON.stringify(box));
-    reqs.push({ url: String(r[D.ep]), method: 'post', headers: { Authorization: vapidHeader_(String(r[D.ep])), TTL: '43200', Urgency: opts.urgent ? 'high' : 'normal' }, payload: '', muteHttpExceptions: true });
+    reqs.push({ url: String(r[D.ep]), method: 'post', headers: { Authorization: vapidHeader_(String(r[D.ep])), TTL: '43200', Urgency: (opts.urgent || notes.some(n => !n.quiet && !/^(reminder|morning|evening)$/.test(n.kind))) ? 'high' : 'normal' }, payload: '', muteHttpExceptions: true });
     rows.push(i + 2);
   });
   if (!reqs.length) return 0;
@@ -390,8 +390,8 @@ function notifyPartner_(fresh, actor) {
   const name = PEOPLE_[actor];
   const one = fresh.length === 1 ? fresh[0] : null;
   const note = one
-    ? { kind: 'entry', title: name + ' ' + (one.type === 'Income' ? 'received ' : one.type === 'Savings' ? 'saved ' : 'spent ') + money_(Math.abs(one.amt)), body: one.cat + (one.note ? ' · ' + one.note : '') + ' · ' + Utilities.formatDate(new Date(), TZ, 'HH:mm'), url: './' }
-    : { kind: 'entry', title: name + ' logged ' + fresh.length + ' entries', body: fresh.slice(0, 3).map(t => money_(Math.abs(t.amt)) + ' ' + t.cat).join(' · ') + (fresh.length > 3 ? ' · and ' + (fresh.length - 3) + ' more' : ''), url: './' };
+    ? fun_(one.type === 'Income' ? 'partnerIn' : one.type === 'Savings' ? 'partnerSave' : 'partnerSpent', { who: name, amt: money_(Math.abs(one.amt)) }, { kind: 'entry', body: one.cat + (one.note ? ' · ' + one.note : '') + ' · ' + Utilities.formatDate(new Date(), TZ, 'HH:mm'), url: './' })
+    : fun_('partnerMany', { who: name, n: fresh.length }, { kind: 'entry', body: fresh.slice(0, 3).map(t => money_(Math.abs(t.amt)) + ' ' + t.cat).join(' · ') + (fresh.length > 3 ? ' · and ' + (fresh.length - 3) + ' more' : ''), url: './' });
   pushTo_(other, [note]);   // 30.2: alerts come through at any hour
 }
 
@@ -411,7 +411,7 @@ function kibubuHourly() {
     const k = 'Q_' + who.toUpperCase(), q = JSON.parse(P.getProperty(k) || '[]');
     if (q.length && pf.partner) {
       const by = q[0].by, cnt = q.reduce((a, x) => a + x.n, 0), sum = q.reduce((a, x) => a + x.sum, 0);
-      notes.push({ kind: 'entry', title: 'While you were away', body: PEOPLE_[by] + ' logged ' + cnt + (cnt === 1 ? ' entry' : ' entries') + ' worth ' + money_(sum) + '.', url: './' });
+      notes.push({ kind: 'entry', title: fill_(funPick_('awayT', FUN_.away.t), { who: PEOPLE_[by] }), body: PEOPLE_[by] + ' logged ' + cnt + (cnt === 1 ? ' entry' : ' entries') + ' worth ' + money_(sum) + '.', url: './' });
     }
     P.deleteProperty(k);
     const qs = JSON.parse(P.getProperty('QS_' + who.toUpperCase()) || '[]');
@@ -422,13 +422,13 @@ function kibubuHourly() {
       const last = mine.reduce((a, r) => Math.max(a, r[C.at] instanceof Date ? r[C.at].getTime() : 0), 0);
       const tot = tSp.reduce((a, r) => a + Math.abs(Number(r[C.amt]) || 0), 0);
       const ago = last ? Math.round((Date.now() - last) / 60000) : 99999;
-      if (h === 7) notes.push({ kind: 'morning', title: 'Good morning, ' + name, body: ySp.length ? 'Yesterday you spent ' + money_(ySp.reduce((a, r) => a + Math.abs(Number(r[C.amt]) || 0), 0)) + ' across ' + ySp.length + (ySp.length === 1 ? ' entry' : ' entries') + '. Here\'s to a mindful day.' : 'A fresh day for the family budget. Log as you go and it stays effortless.', url: './' });
-      else if (h === 20) notes.push({ kind: 'evening', title: 'Today\'s wrap-up', body: tSp.length ? money_(tot) + ' spent today across ' + tSp.length + (tSp.length === 1 ? ' entry' : ' entries') + '. Anything you missed?' : 'No spending logged today. If something slipped through, add it before bed.', url: './?add=Expenses' });
-      else if (ago >= 45) notes.push({ kind: 'reminder', title: tSp.length ? 'Today so far: ' + money_(tot) : 'Nothing logged yet today', body: tSp.length ? 'Last entry ' + (ago < 120 ? ago + ' minutes' : Math.round(ago / 60) + ' hours') + ' ago. Spent, earned or saved anything since?' : 'Fare, airtime, lunch? Logging takes five seconds.', url: './?add=Expenses' });
+      if (h === 7) { const mo = fun_('morning', { name: name }); notes.push({ kind: 'morning', title: mo.title, body: ySp.length ? 'Yesterday: ' + money_(ySp.reduce((a, r) => a + Math.abs(Number(r[C.amt]) || 0), 0)) + ' across ' + ySp.length + (ySp.length === 1 ? ' entry' : ' entries') + '. ' + mo.body : 'A fresh day for the family budget. Log as you go and it stays effortless.', url: './' }); }
+      else if (h === 20) notes.push({ kind: 'evening', title: fill_(funPick_('eveningT', FUN_.evening.t), { name: name }), body: tSp.length ? money_(tot) + ' spent today across ' + tSp.length + (tSp.length === 1 ? ' entry' : ' entries') + '. Anything you missed?' : 'No spending logged today. If something slipped through, add it before bed.', url: './?add=Expenses' });
+      else if (ago >= 45) notes.push({ kind: 'reminder', title: tSp.length ? fill_(funPick_('nudgeSpentT', FUN_.nudgeSpent.t), { tot: money_(tot) }) : fill_(funPick_('nudgeNoneT', FUN_.nudgeNone.t), { name: name }), body: tSp.length ? 'Last entry ' + (ago < 120 ? ago + ' minutes' : Math.round(ago / 60) + ' hours') + ' ago. Spent, earned or saved anything since?' : 'Fare, airtime, lunch? Logging takes five seconds.', url: './?add=Expenses' });
     }
     if (Number(Utilities.formatDate(new Date(), TZ, 'd')) === 1 && h === 9) notes.push({ kind: 'reminder', title: 'New month: check your balances', body: 'Compare each account in Kibubu with your M-Pesa and bank balances. Two minutes keeps the books true.', url: './?recon=1' });
     const waiting = smsPending_(who).length;   // 30.1: keep the M-Pesa notification alive every hour while anything waits
-    if (waiting) notes.push({ kind: 'mpesa', quiet: true, title: waiting + (waiting === 1 ? ' M-Pesa move is' : ' M-Pesa moves are') + ' still waiting', body: waiting === 1 ? pick_(['It will keep. Approve or delete when you get a minute.', 'No rush, but it is not going anywhere on its own.', 'Kibubu is holding it. Your call when you are ready.']) : pick_(['They will keep. Approve or delete when you get a minute.', 'No rush, but they are not going anywhere on their own.', 'Kibubu is holding them. Your call when you are ready.']), url: './?smsq=1' });
+    if (waiting) notes.push(fun_('waiting', { moves: waiting + (waiting === 1 ? ' M-Pesa move' : ' M-Pesa moves') }, { kind: 'mpesa', quiet: true, url: './?smsq=1' }));
     if (notes.length) pushTo_(who, notes);
   });
   try { moneyHourly_(rows, h, today, day); } catch (e) {}   // 31.0
@@ -482,11 +482,95 @@ function smsIn_(p) {
 /* 30.1: friendly, not cheesy */
 const pick_ = a => a[Math.floor(Math.random() * a.length)];
 function mpesaNote_(verb, amt, party, n) {
-  const to = verb === 'Received' || verb === 'Bank to M-Pesa' ? (verb === 'Received' ? ' from ' : ' to ') : ' · ';
-  const title = money_(Number(String(amt).replace(/,/g, '')) || 0) + to + (party || 'M-Pesa');
-  const line = pick_(['Kibubu caught it and is holding it for you.', 'Parked and waiting for your nod.', 'Approve it or bin it, your call.', 'Two taps and it is in the books.', 'Noted. It will wait until you are ready.']);
-  return { kind: 'mpesa', title: title, body: line + (n > 1 ? ' ' + n + ' waiting in total.' : ''), url: './?smsq=1' };
+  const k = verb === 'Received' ? 'mpesaIn' : verb === 'Withdrew' ? 'mpesaCash' : verb === 'M-Shwari' ? 'mpesaSave' : verb === 'Bank to M-Pesa' ? 'mpesaBank' : 'mpesaPaid';
+  const o = fun_(k, { amt: money_(Number(String(amt).replace(/,/g, '')) || 0), party: party || (k === 'mpesaIn' ? 'someone' : 'M-Pesa') }, { kind: 'mpesa', url: './?smsq=1' });
+  if (n > 1) o.body += ' ' + n + ' waiting in total.';
+  return o;
 }
+/* ---------- 35.4: fun, catchy notifications that never sound the same ----------
+   Every kind of notification has its own pools of titles and bodies. funPick_ walks a shuffled bag per pool (script property FB_<pool>),
+   so a line only comes back after every other line in that pool has been used. Titles and bodies are drawn separately, so the
+   combinations multiply. All notifications except the routine nudges go out with high urgency, so Android delivers them at once
+   even when the phone is idle and Kibubu is closed. */
+function funPick_(key, arr) {
+  const P = PropertiesService.getScriptProperties(), k = 'FB_' + key;
+  let st = null; try { st = JSON.parse(P.getProperty(k) || 'null'); } catch (e) {}
+  if (!st || st.n !== arr.length || !Array.isArray(st.bag) || !st.bag.length) {
+    const bag = arr.map((_, i) => i);
+    for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = bag[i]; bag[i] = bag[j]; bag[j] = t; }
+    if (st && st.last !== undefined && bag.length > 1 && bag[0] === st.last) { const t = bag[0]; bag[0] = bag[1]; bag[1] = t; }
+    st = { n: arr.length, bag: bag, last: st ? st.last : undefined };
+  }
+  const i = st.bag.shift(); st.last = i; P.setProperty(k, JSON.stringify(st)); return arr[i];
+}
+const fill_ = (s, V) => String(s).replace(/\{(\w+)\}/g, (_, k) => V[k] !== undefined && V[k] !== null ? V[k] : '').replace(/\s+([.,!?…])/g, '$1').replace(/\s{2,}/g, ' ').trim();
+function fun_(kind, V, extra) {
+  const F = FUN_[kind], o = { title: fill_(funPick_(kind + 'T', F.t), V) };
+  if (F.b) o.body = fill_(funPick_(kind + 'B', F.b), V);
+  return Object.assign(o, extra || {});
+}
+const FUN_ = {
+  mpesaPaid: {
+    t: ['{amt} just left the building 💸', '{party} just got {amt} richer', 'Spotted: {amt} heading to {party}', 'Caught it! {amt} to {party}', 'Your M-Pesa just blinked: −{amt}', '{amt} → {party}', 'That was quick: {amt} gone', 'Money on the move: {amt} to {party}', 'Plot twist: {amt} to {party}', 'Swish! {amt} out', '{amt} said goodbye 👋', 'Receipt alert: {amt} to {party}'],
+    b: ['Kibubu snatched it mid-air. Tap to file it.', 'Parked safely. Approve it or bin it, your call.', 'Two taps and it is in the books.', 'Category guessed, account ready. Just say yes.', 'On hold until you give the nod.', 'Log it now, thank yourself at month-end.', 'Your budget wants to know where this went.', 'Quick, approve it before you forget what it was for.']
+  },
+  mpesaIn: {
+    t: ['Money in! +{amt} from {party} 🎉', 'Ding ding: {amt} just landed', '{party} sent you {amt}. Nice.', 'Your wallet just got heavier: +{amt}', '+{amt}. Somebody likes you 😄', 'Fresh {amt} in the house', 'Incoming! {amt} from {party}', 'Cha-ching: +{amt}'],
+    b: ['Tap to log it, then maybe stash a slice in savings?', 'Future you says: save a little of this.', 'Log it and watch the month look better.', 'Waiting for your thumbs-up.', 'Before it melts away, give it a job.']
+  },
+  mpesaCash: {
+    t: ['Cash out: {amt} 💵', '{amt} just turned into real paper', 'Agent stop: {amt} withdrawn', 'Cash in hand: {amt}', '{amt} went analogue'],
+    b: ['Cash disappears quietly. Track it while it is fresh.', 'Cash is the sneakiest spender. Log it now.', 'Kibubu is holding it. Tap to file.', 'Parked. Tell Kibubu where the cash goes later.']
+  },
+  mpesaSave: {
+    t: ['{amt} tucked away in M-Shwari 🐷', 'Savings move: {amt}', 'Look at you: {amt} into M-Shwari', '{amt} sent to the vault'],
+    b: ['Responsible and good-looking. Tap to log.', 'Your goals felt that. Log it to see.', 'Parked for approval. Future you is clapping.']
+  },
+  mpesaBank: {
+    t: ['{amt} hopped from bank to M-Pesa', 'Bank → M-Pesa: {amt}', '{amt} crossed over from the bank', 'Transfer spotted: {amt}'],
+    b: ['Counted once, even if two messages arrive.', 'Kibubu pairs the twin messages. Just approve.', 'Parked and paired. Tap to check.']
+  },
+  waiting: {
+    t: ['{moves} still waiting ⏳', 'Still holding {moves} for you', '{moves} getting lonely on hold', 'Psst… {moves} on hold', 'Don’t forget: {moves} to sort'],
+    b: ['They will keep, but the books will not balance themselves.', 'Two minutes and your books are spotless.', 'Approve, delete, done.', 'No rush. But nobody else is going to do it 😄']
+  },
+  partnerSpent: { t: ['{who} just spent {amt} 🛒', '{who} tapped the wallet: {amt}', 'Heads up: {amt} out, courtesy of {who}', '{who}’s wallet just moved: {amt}', '{amt} spent by {who} 👀', '{who} was out and about: {amt}', 'News from {who}: −{amt}'] },
+  partnerIn: { t: ['{who} brought home {amt} 🎉', '{who} just got paid {amt}', 'Money in via {who}: +{amt}', 'Good news from {who}: +{amt}', '{who} grew the pot by {amt}'] },
+  partnerSave: { t: ['{who} stashed {amt} 🐷', '{who} is building the empire: +{amt}', 'Savings alert: {who} put away {amt}', '{who} fed the piggy bank {amt}'] },
+  partnerMany: { t: ['{who} has been busy: {n} entries', '{n} new entries from {who}', '{who} just logged {n} things', 'Catch up: {who} added {n} entries'] },
+  away: { t: ['While you were away…', 'Catch-up time ☕', 'Missed anything? Here’s the scoop', 'Quick catch-up from {who}'] },
+  shop: { t: ['{who} touched the shopping lists 🛒', 'Shopping list plot twist from {who}', '{who} edited the lists', 'New on the shopping list, via {who}'] },
+  morning: {
+    t: ['Rise and budget, {name} ☀️', 'Morning, {name}! Fresh shillings, fresh start', 'New day, new numbers, {name}', 'Good morning, money boss {name}', 'Coffee first, then budgets, {name} ☕', 'Up and at ’em, {name}'],
+    b: ['Here’s to a mindful day.', 'Let’s keep it tidy today.', 'Small wins add up.', 'Go get it.']
+  },
+  evening: { t: ['Day’s wrap, {name} 🌙', 'Before you sleep, {name}…', 'Lights out soon. Anything to log?', 'The day in one number, {name}', 'Evening check-in, {name}'] },
+  nudgeSpent: { t: ['Today so far: {tot}', '{tot} and counting today', 'Quick tally: {tot} today', 'The meter says {tot} today'] },
+  nudgeNone: { t: ['Your wallet’s been suspiciously quiet 🤔', 'Nothing logged yet today… really?', 'Five-second check-in, {name}', 'Spent anything? Kibubu’s all ears', 'Zero entries today. Saint or forgetful? 😄'] },
+  billNew: {
+    t: ['{bill} is knocking 🚪', 'Psst… {bill} is due {due}', '{bill} o’clock is coming', 'Don’t let {bill} sneak up on you', '{bill}: {days} to go', 'A friendly nudge from {bill}', '{bill} called. It wants {amt}'],
+    b: ['{amt} due by {due}. Pay early, sleep easy.', 'Pay it and Kibubu ticks it off on its own.', 'Sort it today and tomorrow’s reminder never comes.', '{amt} by {due}. Future you will be grateful.']
+  },
+  billPart: {
+    t: ['{bill}: {paid} down, {left} to go', 'Almost there with {bill} 💪', '{bill} is {pct} paid', 'Finish line for {bill}: {left} left'],
+    b: ['Clear the last {left} by {due} and it is done.', '{paid} of {amt} paid. One more push.', 'So close. {left} and {bill} is history.']
+  },
+  fuliza: {
+    t: ['Fuliza wants its money back 👀', 'Fuliza check: {amt} due {when}', 'Clear Fuliza, dodge the fees', 'Your Fuliza tab: {amt}, due {when}'],
+    b: ['Clearing it early saves on the daily charges.', 'Top up M-Pesa and it clears itself.', 'Small now, cheaper than later.']
+  },
+  fwd: { t: ['Your SMS sidekick fell asleep 😴', 'Hello? No M-Pesa messages for {days} days', 'Is the forwarder on holiday?', 'Quiet… too quiet. {days} days without M-Pesa'] },
+  report: { t: ['Your {month} story is ready 📖', 'The {month} verdict is in', '{month}, wrapped 🎁', 'How did {month} go? Find out', 'Your {month} report card has arrived'] },
+  update: {
+    t: ['Fresh Kibubu just dropped ✨', 'Kibubu {ver} is here', 'New tricks unlocked: Kibubu {ver}', 'Psst… Kibubu got an upgrade', 'Something new is waiting in Kibubu'],
+    b: ['Open the app to switch over. Takes a second.', 'Same piggy bank, new tricks. Open Kibubu to get it.', 'Tap to see what’s new.']
+  },
+  goalDone: {
+    t: ['{goal} is FULLY FUNDED 🎉', 'You did it! {goal} unlocked', 'Mission complete: {goal}', '100%. {goal}. Yours.'],
+    b: ['{target} saved. Go enjoy it, then pick your next dream in Money plan.', 'Every shilling earned. Celebrate, then set the next goal.']
+  }
+};
+
 /* ---------- 31.0: bills, forwarder watch, Fuliza due, monthly report ---------- */
 function setting_(key) {
   const sh = SpreadsheetApp.getActive().getSheetByName(SETTINGS); if (!sh || sh.getLastRow() < 2) return null;
@@ -517,23 +601,22 @@ function moneyHourly_(rows, h, today, day) {
       const left = Math.max(0, Math.round((amt - paid) * 100) / 100);
       if (amt > 0 ? left <= 0 : paid > 0) return;
       const dueTxt = 'the ' + ord_(new Date(c.due).getUTCDate());
-      const note = paid > 0
-        ? { kind: 'bill', title: b.name + ': ' + money_(left) + ' still to pay', body: money_(paid) + ' of ' + money_(amt) + ' paid so far. The rest is due by ' + dueTxt + '.', url: './?bills', tag: 'kibubu-bill-' + b.id }
-        : { kind: 'bill', title: b.name + ' is due by ' + dueTxt, body: (amt ? money_(amt) + ', not paid yet. ' : 'Not paid yet. ') + pick_(['Pay it and Kibubu ticks it off.', 'Kibubu will match the M-Pesa payment for you.', 'Sort it today and tomorrow\'s reminder never comes.']), url: './?bills', tag: 'kibubu-bill-' + b.id };
+      const dn = Math.round((c.due - utc_(today)) / 864e5), BV = { bill: b.name, amt: money_(amt), paid: money_(paid), left: money_(left), due: dueTxt, days: dn + (dn === 1 ? ' day' : ' days'), pct: (amt ? Math.floor(paid / amt * 100) : 0) + '%' };
+      const note = fun_(paid > 0 ? 'billPart' : 'billNew', BV, { kind: 'bill', url: './?bills', tag: 'kibubu-bill-' + b.id });
       (b.who === 'both' ? ['henry', 'essie'] : [b.who || 'henry']).forEach(w => pushTo_(w, [note]));
     });
     // Fuliza due within 3 days
     ['henry', 'essie'].forEach(w => {
       const f = setting_('fuliza:' + w); if (!f || !(Number(f.out) > 0) || !f.due) return;
       const n = Math.round((utc_(f.due) - utc_(today)) / 864e5); if (n < 0 || n > 3) return;
-      pushTo_(w, [{ kind: 'alert', title: 'Fuliza: ' + money_(Number(f.out)) + ' due ' + (n === 0 ? 'today' : 'in ' + n + (n === 1 ? ' day' : ' days')), body: pick_(['Clearing it early saves on the daily charges.', 'Top up M-Pesa and it clears itself.', 'Small now, cheaper than later.']), url: './?fuliza', tag: 'kibubu-fuliza-' + w }]);
+      pushTo_(w, [fun_('fuliza', { amt: money_(Number(f.out)), when: n === 0 ? 'today' : 'in ' + n + (n === 1 ? ' day' : ' days') }, { kind: 'alert', url: './?fuliza', tag: 'kibubu-fuliza-' + w })]);
     });
   }
   // the SMS forwarder went quiet: no M-Pesa message for 2+ days
   if (h === 10) ['henry', 'essie'].forEach(w => {
     const last = Number(P.getProperty('SMSLAST_' + w.toUpperCase()) || 0); if (!last) return;
     const days = Math.floor((Date.now() - last) / 864e5); if (days < 2) return;
-    pushTo_(w, [{ kind: 'alert', title: 'No M-Pesa messages for ' + days + ' days', body: 'If you have used M-Pesa since, your phone may have put the SMS forwarder to sleep. Open it, check the rule is on, and set its battery to Unrestricted.', url: './', tag: 'kibubu-fwd-' + w }]);
+    pushTo_(w, [{ kind: 'alert', title: fill_(funPick_('fwdT', FUN_.fwd.t), { days: days }), body: 'If you have used M-Pesa since, your phone may have put the SMS forwarder to sleep. Open it, check the rule is on, and set its battery to Unrestricted.', url: './', tag: 'kibubu-fwd-' + w }]);
   });
   // monthly report on the 1st at 8am
   if (dom === 1 && h === 8) {
@@ -541,7 +624,7 @@ function moneyHourly_(rows, h, today, day) {
     const total = ex.reduce((a, r) => a + Math.abs(Number(r[C.amt]) || 0), 0), by = {};
     ex.forEach(r => by[r[C.cat]] = (by[r[C.cat]] || 0) + Math.abs(Number(r[C.amt]) || 0));
     const top = Object.keys(by).sort((a, b) => by[b] - by[a])[0], mname = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][Number(prev.slice(5, 7)) - 1];
-    ['henry', 'essie'].forEach(w => pushTo_(w, [{ kind: 'report', title: 'Your ' + mname + ' in one page', body: money_(total) + ' spent across ' + ex.length + ' entries' + (top ? '. Biggest: ' + top : '') + '. Tap for the full report and a PDF.', url: './?report=' + prev, tag: 'kibubu-report-' + prev }]));
+    ['henry', 'essie'].forEach(w => pushTo_(w, [{ kind: 'report', title: fill_(funPick_('reportT', FUN_.report.t), { month: mname }), body: money_(total) + ' spent across ' + ex.length + ' entries' + (top ? '. Biggest: ' + top : '') + '. Tap for the full report and a PDF.', url: './?report=' + prev, tag: 'kibubu-report-' + prev }]));
   }
 }
 /* ---------- 34.0: savings-goal reminders, 5 a day (9am, 12pm, 3pm, 6pm, 9pm), never the same twice ---------- */
@@ -557,7 +640,7 @@ function goalHourly_(h, today) {
     const cur = Math.max(0, Number((snap[g.id] || {}).cur) || 0), target = Number(g.target), left = Math.max(0, target - cur), pct = Math.min(100, Math.floor(cur / target * 100));
     if (left <= 0) {   // reached: celebrate once, then stop
       if (P.getProperty('GDONE_' + g.id)) return; P.setProperty('GDONE_' + g.id, '1');
-      people.forEach(w => pushTo_(w, [{ kind: 'goal', title: g.name + ' is fully funded!', body: money_(target) + ' saved. Go enjoy it, and when you are ready, pick the next goal in Money plan.', url: './?goals', tag: 'kibubu-goal-' + g.id }]));
+      people.forEach(w => pushTo_(w, [fun_('goalDone', { goal: g.name, target: money_(target) }, { kind: 'goal', url: './?goals', tag: 'kibubu-goal-' + g.id })]));
       return;
     }
     const endDue = Date.UTC(Number(due.slice(0, 4)), Number(due.slice(5, 7)), 0), days = Math.max(1, Math.round((endDue - utc_(today)) / 864e5) + 1);
@@ -594,6 +677,10 @@ function goalNote_(d, who, n) {
     : /wedding|ring/.test(low) ? ['Save the date, save the money.', 'Something blue, something saved.']
     : /emergency|rainy|buffer|reserve/.test(low) ? ['Future you says thank you.', 'Calm money is the best money.', 'Umbrella money, sorted.']
     : ['Future you is cheering.', 'Slow and steady wins this one.', 'Little by little, then all at once.', 'Momentum is a beautiful thing.'];
+  const tease = ['Psst… news about your {goal} 👀', 'Your {goal} just did something interesting', 'Guess how close {goal} is now', 'A little secret about your {goal}…', 'Spoiler: {goal} is closer than you think', 'Somebody is getting a {goal} 👀', 'Open this if you like good news about {goal}', 'The {goal} update you will want to see', 'Your {goal} number might surprise you', 'The {goal} countdown just moved'];
+  const teaseB = ['Tap to see exactly how close {goal} is.', 'One number inside will make you smile.', 'The {goal} ring moved. Come and see.', 'Your next {goal} milestone is nearer than yesterday. Take a peek.', 'Open it. Future you (and {goal}) insisted.', 'It is a good one. Trust us.'];
+  if (n % 2 === 1) { const k = (n - 1) / 2; return { title: fill(tease[(k * 3) % tease.length]), body: fill((open[d.slot] || open.morning)[k % 4]) + ' ' + fill(teaseB[(k * 5 + Math.floor(k / tease.length)) % teaseB.length]) }; }
+  n = n / 2;
   const T = titles.length, pool = d.shared && n % 3 === 2 ? shared : bodies, B = pool.length, O = open[d.slot] || open.morning;
   const title = fill(titles[(n * 7) % T]);
   const body = fill(O[(n + Math.floor(n / 4)) % O.length]) + ' ' + fill(pool[(n * 11 + Math.floor(n / T)) % B]) + (n % 2 === 0 ? ' ' + flavour[Math.floor(n / 2) % flavour.length] : '');
@@ -608,9 +695,8 @@ function checkUpdate_() {
     const v = (r.getContentText().match(/VERSION = 'kibubu-([\d.]+)'/) || [])[1]; if (!v) return;
     const P = PropertiesService.getScriptProperties(), last = P.getProperty('APP_VER'); P.setProperty('APP_VER', v);
     if (!last || last === v) return;
-    const t = pick_(['Kibubu ' + v + ' has landed', 'A fresher Kibubu is ready', 'Kibubu got an upgrade']);
-    const b = pick_(['Open the app to switch over. It takes a second.', 'Same piggy bank, new tricks. Open Kibubu to get it.', 'It happened while you were busy. Open Kibubu to update.']);
-    ['henry', 'essie'].forEach(w => pushTo_(w, [{ kind: 'update', title: t, body: b, url: './?updated=1' }]));
+    const up = fun_('update', { ver: v }, { kind: 'update', url: './?updated=1' });
+    ['henry', 'essie'].forEach(w => pushTo_(w, [up]));
   } catch (e) {}
 }
 function smsPending_(who) {
@@ -661,6 +747,6 @@ function notifyShop_(actor, raw) {
   let v = {}; try { v = typeof raw === 'string' ? JSON.parse(raw) : (raw || {}); } catch (e) {}
   const other = actor === 'henry' ? 'essie' : 'henry';
   if (!prefs_(other).partner) return;
-  const note = { kind: 'entry', title: PEOPLE_[actor] + ' updated the shopping lists', body: String(v.note || 'Open Kibubu to see what changed.').slice(0, 220), url: './?shop=1' };
+  const note = { kind: 'entry', title: fill_(funPick_('shopT', FUN_.shop.t), { who: PEOPLE_[actor] }), body: String(v.note || 'Open Kibubu to see what changed.').slice(0, 220), url: './?shop=1' };
   pushTo_(other, [note]);   // 30.2: at any hour
 }

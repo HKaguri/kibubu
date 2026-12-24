@@ -677,6 +677,7 @@ header.top #hidebal,header.top #aibtn{width:38px;height:38px;font-size:18px;flex
   <div class="cats" id="cats" role="group" aria-label="Category"></div>
   <div class="acctbox" id="acctbox"><div class="acctl"><b aria-hidden="true">⇄</b><span id="acctlbl">Paid from</span></div><p class="acctnote" id="acctnote"></p><div class="cats" id="accts" role="group" aria-label="Account"></div></div>
   <div class="feerow" id="feerow" hidden></div>
+  <div class="feerow splitrow" id="splitrow" hidden></div>
   <div class="fields"><input id="fdate" type="date" aria-label="Date"><input id="fnote" type="text" maxlength="120" placeholder="What was it? (optional)" aria-label="Details"><button id="storybtn" class="icn" aria-label="Narrate this transaction" title="Narrate">📝</button></div>
   <div class="story" id="storybox" hidden><textarea id="fstory" maxlength="500" placeholder="Narrate it: what happened, why, who it was for. It goes into Details in Budget Tracking." aria-label="Narration"></textarea><button class="mic" id="mic" hidden aria-label="Dictate the narration"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><div class="live" id="miclive"></div></div>
   <div class="kp" id="kp"></div>
@@ -980,7 +981,7 @@ button:not(:disabled):active,[role=button]:active,.chip:active,[data-go]:active{
 #keypad button:active,#edgetab:active{scale:.94}
 input,select,textarea{font-size:max(16px,1em)}
 /* 31.2: no pull-to-refresh (it reloads the page and locks Kibubu) */
-html,body{overscroll-behavior-y:none}
+html,body{overscroll-behavior:none}   /* 35.4: no browser swipe-to-navigate or bounce in either direction */
 /* 31.2 modern motion */
 html[data-vtm] main{view-transition-name:kbpage}
 html[data-vtm] #tabs [aria-current]{view-transition-name:kbtab}
@@ -1121,9 +1122,9 @@ const QUOTES = [
  {"k":"Modern","t":"Small daily improvements over time lead to stunning results.","e":"","s":"Robin Sharma"}
 ]
 ;
-const APP_VERSION = 35.3; window.KIBUBU_VERSION = APP_VERSION;
+const APP_VERSION = 35.4; window.KIBUBU_VERSION = APP_VERSION;
 const APP_RELEASED = '22 December 2026';
-const WHATS_NEW = ['M-Pesa transaction costs now show on the entry and are logged as their own expense from the same account', 'Goals got a glow-up: progress rings, milestones, your daily pace and a fresh cheer every time you look', 'Changing or deleting a goal, or a logged entry, now asks first and shows what changes', 'The report now comes alive as you scroll', 'Deleting a shopping entry now takes its items off the shopping list too (and tidies up earlier deletions)', 'Changing a budget now asks you to confirm first and shows what changes', 'A new budget that is not in the workbook is marked New for its first month', 'Tap an open budget line again to close it', 'Hold and drag the savings bubble or the side tab up, down, or to the left or right edge. Kibubu remembers where you put them'];
+const WHATS_NEW = ['Rent and Water paid as one bill are split for you: rent stays fixed, the rest is water', 'Bills in the report show part payments: what is paid and what is left', 'Notifications arrive the moment a payment happens, even with Kibubu closed, and every one is fresh and fun', 'The back swipe stays inside Kibubu and glides like the rest of the app', 'M-Pesa transaction costs now show on the entry and are logged as their own expense from the same account', 'Goals got a glow-up: progress rings, milestones, your daily pace and a fresh cheer every time you look', 'Changing or deleting a goal, or a logged entry, now asks first and shows what changes', 'The report now comes alive as you scroll', 'Deleting a shopping entry now takes its items off the shopping list too (and tidies up earlier deletions)', 'Changing a budget now asks you to confirm first and shows what changes', 'A new budget that is not in the workbook is marked New for its first month', 'Tap an open budget line again to close it', 'Hold and drag the savings bubble or the side tab up, down, or to the left or right edge. Kibubu remembers where you put them'];
 const PEOPLE = { henry: { name: 'Henry', i: 'H', cls: '' }, essie: { name: 'Essie', i: 'E', cls: 'e' } };
 const DEFAULT_PIN = '2027';
 const $ = id => document.getElementById(id);
@@ -1394,10 +1395,10 @@ const haptic = () => { try { if (localStorage.getItem('kibubu-haptics') !== 'off
 document.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' && e.target.closest('button:not(:disabled),[role=button],[data-go],.chip,#edgetab')) haptic(); }, { passive: true });
 const TAB_ORDER = ['home', 'budget', 'savings', 'history', 'me'];
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches || !document.startViewTransition;
-function goMorph(tab) {   // 31.2: pages slide and fade in the direction you move, the active tab glides
-  if (calm() || tab === S.tab) return go(tab);
-  const de = document.documentElement; de.dataset.vt = TAB_ORDER.indexOf(tab) < TAB_ORDER.indexOf(S.tab) ? 'back' : 'fwd'; de.dataset.vtm = '1';
-  const v = document.startViewTransition(() => go(tab)); v.finished.finally(() => { delete de.dataset.vt; delete de.dataset.vtm; });
+function goMorph(tab, fromBack) {   // 31.2: pages slide and fade in the direction you move, the active tab glides
+  if (calm() || tab === S.tab || S.uaBack || !document.startViewTransition) return go(tab, fromBack);
+  const de = document.documentElement; de.dataset.vt = fromBack || TAB_ORDER.indexOf(tab) < TAB_ORDER.indexOf(S.tab) ? 'back' : 'fwd'; de.dataset.vtm = '1';
+  const v = document.startViewTransition(() => go(tab, fromBack)); v.ready.catch(() => {}); v.finished.finally(() => { delete de.dataset.vt; delete de.dataset.vtm; });
 }
 document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) goMorph(g.dataset.go); });
 $('meav').addEventListener('click', () => {
@@ -1762,7 +1763,7 @@ function drawSheet() {
   $('accts').innerHTML = D.acct ? chip(D.acct) + chip('') + al.slice(1).map(chip).join('') : chip('') + al.map(chip).join('');
   if (!drawSheet.keepScroll) $('accts').scrollLeft = 0;
   const amtTxt = +D.amt > 0 ? 'KES ' + fmt(+D.amt) : 'the amount';
-  try { drawFee(); } catch (e) {}
+  try { drawFee(); drawSplit(); } catch (e) {}
   $('acctnote').textContent = XF ? (D.acct && D.cat ? 'Moves ' + amtTxt + ' from ' + D.acct + ' to ' + D.cat + '. Not counted as spending, income or saving.' : 'Pick where the money comes from and where it goes.') : !D.acct ? 'Second side of the entry: pick an account so its balance stays right.' : D.type === 'Expenses' ? D.acct + ' goes down by ' + amtTxt + '.' : D.type === 'Income' ? D.acct + ' goes up by ' + amtTxt + '.' : D.sign < 0 ? D.acct + ' goes up by ' + amtTxt + '.' : D.acct + ' goes down by ' + amtTxt + '.';
   $('savebtn').disabled = !(+D.amt > 0 && D.cat && D.d && (!XF || (D.acct && D.acct !== D.cat)));
   $('savebtn').textContent = S.editId ? 'Save changes' : D.type === 'Savings' ? (D.sign < 0 ? 'Log withdrawal' : 'Stash it') : D.type === 'Income' ? 'Cash in' : 'Log it';
@@ -1918,6 +1919,14 @@ function drawFee() {
   box.innerHTML = '<span class="fi" aria-hidden="true">+</span><div><b>KES ' + fmt(fee) + ' transaction cost</b><small>Logged as a second expense: ' + esc(fc) + ', also from ' + esc(acct) + '</small></div><button id="feex" aria-label="Do not log the transaction cost">✕</button>';
   $('feex').onclick = () => { S.draft.smsFee = 0; drawFee(); toast('The transaction cost will not be logged'); };
 }
+/* 35.4: Rent and Water are one bill. A Rent payment above what rent still needs this cycle is split: rent (fixed) + the rest as Water */
+const splitNow = (D, amt) => (!S.editId && !S.draft.noSplit && D.type === 'Expenses' && window.KM && KM.splitFor) ? KM.splitFor(D.cat, Math.abs(amt), D.d) : null;
+function drawSplit() {
+  const D = S.draft || {}, box = $('splitrow'); if (!box) return;
+  const sp = (+D.amt > 0) ? splitNow(normDraft(D), +D.amt) : null; box.hidden = !sp; if (!sp) return;
+  box.innerHTML = '<span class="fi" aria-hidden="true">⇅</span><div><b>' + (sp.rent > 0 ? 'Rent KES ' + fmt(sp.rent) + ' + Water KES ' + fmt(sp.water) : 'All KES ' + fmt(sp.water) + ' goes to Water') + '</b><small>' + (sp.rent > 0 ? 'Rent is fixed at KES ' + fmt(sp.fixed) + (sp.paidBefore ? ' (KES ' + fmt(sp.paidBefore) + ' already paid)' : '') + '; the rest is water. Logged as two expenses.' : 'Rent is already fully paid this cycle.') + '</small></div><button id="splitx" aria-label="Do not split">✕</button>';
+  $('splitx').onclick = () => { S.draft.noSplit = true; drawSplit(); toast('Logged as one ' + D.cat + ' payment'); };
+}
 $('savebtn').onclick = async () => {
   const D = normDraft(S.draft), amt = +D.amt * (D.type === 'Savings' ? D.sign : 1);
   if (S.editId && !S.editOk) {
@@ -1943,12 +1952,15 @@ $('savebtn').onclick = async () => {
       toast('Updated');
     } else {
       const data = { d: D.d, type: D.type, cat: D.cat, amt, note: D.note.trim(), story: (D.story || '').trim(), by: S.who, at: Date.now() };
+      const sp = splitNow(D, amt); if (sp) { if (sp.rent > 0) data.amt = sp.rent; else data.cat = sp.waterCat; }
       const id = db.collection('tx').doc().id;
       outbox.push({ id, data });
       const ld = linkedData(data, D); if (ld) outbox.push({ id: id + 'L', data: ld });
       saveOutbox(); render(); flushOutbox();
+      if (sp && sp.rent > 0) await addEntry({ type: 'Expenses', cat: sp.waterCat, amt: String(sp.water), d: D.d, acct: D.acct, note: 'Water (paid with rent)' + (D.note.trim() ? ' · ' + D.note.trim() : '') });
       try { window.KF && KF.afterSave(id, S.draft); } catch (e) {}
       sfx(sfxFor(D.type, S.draft.type === 'Transfer')); burst(D.type); toast((S.draft.smsFee > 0 ? 'Logged KES ' + fmt(Math.abs(amt)) + ' ' + D.cat + ' + KES ' + fmt(S.draft.smsFee) + ' transaction cost' + (D.acct ? ' · ' + D.acct + ' down by KES ' + fmt(Math.abs(amt) + +S.draft.smsFee) : '') : '') || (D.type === 'Savings' ? (amt < 0 ? 'Withdrawal logged' : 'Stashed. Nice one!') : D.type === 'Income' ? 'Money in!' : 'Logged') + (D.acct ? ' · ' + D.acct + ' updated' : ''));
+      if (sp) toast(sp.rent > 0 ? 'Logged Rent KES ' + fmt(sp.rent) + ' + Water KES ' + fmt(sp.water) + (D.acct ? ' · ' + D.acct + ' down by KES ' + fmt(Math.abs(amt)) : '') : 'Logged as Water: rent was already paid');
     }
     S.editId = null; S.draft = { type: S.draft.type, amt: '', cat: '', d: todayStr(), note: '', story: '', sign: 1, acct: lastAcct(D.type) };
     closeSheet();
@@ -2704,7 +2716,7 @@ function armBack() {
     if (n < 3 && act && S.who && $('lock').hidden && $('verify').hidden) history.pushState({ kb: n + 1 }, '');
   } catch (e) {}
 }
-['click', 'keydown'].forEach(ev => addEventListener(ev, () => armBack(), true));
+['click', 'keydown', 'pointerup', 'touchend'].forEach(ev => addEventListener(ev, () => armBack(), { capture: true, passive: true }));
 function unwindBack() { try { const n = (history.state && history.state.kb) || 0; if (n) history.go(-n); } catch (e) {} }
 function stepBack() {
   if (window.KS && KS.edgeOpen()) { KS.closeEdge(); return; }
@@ -2718,13 +2730,14 @@ function stepBack() {
   if (!$('svpanel').hidden) { $('svpanel').hidden = true; try { drawBubble(); } catch (e) {} return; }
   if ($('v-me').classList.contains('setopen')) { closeSet(); return; }
   while (tabTrail.length && tabTrail[tabTrail.length - 1] === S.tab) tabTrail.pop();
-  if (tabTrail.length) { go(tabTrail.pop(), true); return; }
-  if (S.tab !== 'home') { go('home', true); return; }
+  if (tabTrail.length) { goMorph(tabTrail.pop(), true); return; }   // 35.4: back steps glide like the app's own tab changes
+  if (S.tab !== 'home') { goMorph('home', true); return; }
   $('logout').click();
 }
-addEventListener('popstate', () => {
+addEventListener('popstate', e => {
   if (!S.who || !$('lock').hidden || !$('verify').hidden) return;      // on the lock screen the next back closes Kibubu as normal
-  stepBack();
+  S.uaBack = !!(e && e.hasUAVisualTransition);   // the phone already animated the swipe: don't animate twice
+  try { stepBack(); } finally { S.uaBack = false; }
 });
 
 /* ---------- hide balances ---------- */
