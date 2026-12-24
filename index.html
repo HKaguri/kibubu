@@ -595,6 +595,7 @@ html.sheeting main,html.sheeting header.top{pointer-events:none}
 .feerow{display:flex;align-items:center;gap:10px;margin:0 0 8px;padding:8px 10px;border-radius:14px;background:color-mix(in srgb,var(--red) 9%,var(--card));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--red) 25%,transparent);animation:feeIn .4s cubic-bezier(.22,1,.36,1) both}
 .feerow[hidden]{display:none}.feerow .fi{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;background:var(--red);color:var(--on-acc,#111);font-weight:900;flex:none}
 .feerow div{flex:1;min-width:0;font-size:12.5px;line-height:1.3}.feerow b{display:block;font-size:13.5px}.feerow small{color:var(--mute)}
+.feerow.warn{background:color-mix(in srgb,#f0a21a 14%,var(--card));box-shadow:inset 0 0 0 1px color-mix(in srgb,#f0a21a 55%,transparent)}.feerow.warn .fi{background:#f0a21a;color:#1a1200}
 .feerow button{width:30px;height:30px;border-radius:50%;flex:none;color:var(--mute);font-size:14px}
 @keyframes feeIn{from{opacity:0;transform:translateY(-6px)}}
 #accts .chip[aria-pressed=true]{background:var(--red)!important;color:#fff!important;border-color:var(--red)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--red) 30%,transparent)}
@@ -1126,9 +1127,9 @@ const QUOTES = [
  {"k":"Modern","t":"Small daily improvements over time lead to stunning results.","e":"","s":"Robin Sharma"}
 ]
 ;
-const APP_VERSION = 35.7; window.KIBUBU_VERSION = APP_VERSION;
+const APP_VERSION = 35.8; window.KIBUBU_VERSION = APP_VERSION;
 const APP_RELEASED = '22 December 2026';
-const WHATS_NEW = ['Your landlord’s rent SMS sets the month’s rent and water amounts, and Bank of Baroda paybill payments are filed as rent and split into rent and water', 'The savings panel opens over a soft blur', 'Notifications show the right picture for the time of day and never send a stand-in message', 'Reports now count your workbook history for bills, and months with no records say so instead of showing bills as unpaid. You can record a past month’s bills in one go', 'Rent and Water paid as one bill are split for you: rent stays fixed, the rest is water', 'Bills in the report show part payments: what is paid and what is left', 'Notifications arrive the moment a payment happens, even with Kibubu closed, and every one is fresh and fun', 'The back swipe stays inside Kibubu and glides like the rest of the app', 'M-Pesa transaction costs now show on the entry and are logged as their own expense from the same account', 'Goals got a glow-up: progress rings, milestones, your daily pace and a fresh cheer every time you look', 'Changing or deleting a goal, or a logged entry, now asks first and shows what changes', 'The report now comes alive as you scroll', 'Deleting a shopping entry now takes its items off the shopping list too (and tidies up earlier deletions)', 'Changing a budget now asks you to confirm first and shows what changes', 'A new budget that is not in the workbook is marked New for its first month', 'Tap an open budget line again to close it', 'Hold and drag the savings bubble or the side tab up, down, or to the left or right edge. Kibubu remembers where you put them'];
+const WHATS_NEW = ['If water ever looks unusually high on a rent payment or bill, Kibubu asks before filing it', 'Wifi payments to Direct Pay Limited are recognised as the Wifi bill', 'Your landlord’s rent SMS sets the month’s rent and water amounts, and Bank of Baroda paybill payments are filed as rent and split into rent and water', 'The savings panel opens over a soft blur', 'Notifications show the right picture for the time of day and never send a stand-in message', 'Reports now count your workbook history for bills, and months with no records say so instead of showing bills as unpaid. You can record a past month’s bills in one go', 'Rent and Water paid as one bill are split for you: rent stays fixed, the rest is water', 'Bills in the report show part payments: what is paid and what is left', 'Notifications arrive the moment a payment happens, even with Kibubu closed, and every one is fresh and fun', 'The back swipe stays inside Kibubu and glides like the rest of the app', 'M-Pesa transaction costs now show on the entry and are logged as their own expense from the same account', 'Goals got a glow-up: progress rings, milestones, your daily pace and a fresh cheer every time you look', 'Changing or deleting a goal, or a logged entry, now asks first and shows what changes', 'The report now comes alive as you scroll', 'Deleting a shopping entry now takes its items off the shopping list too (and tidies up earlier deletions)', 'Changing a budget now asks you to confirm first and shows what changes', 'A new budget that is not in the workbook is marked New for its first month', 'Tap an open budget line again to close it', 'Hold and drag the savings bubble or the side tab up, down, or to the left or right edge. Kibubu remembers where you put them'];
 const PEOPLE = { henry: { name: 'Henry', i: 'H', cls: '' }, essie: { name: 'Essie', i: 'E', cls: 'e' } };
 const DEFAULT_PIN = '2027';
 const $ = id => document.getElementById(id);
@@ -1928,7 +1929,8 @@ const splitNow = (D, amt) => (!S.editId && !S.draft.noSplit && D.type === 'Expen
 function drawSplit() {
   const D = S.draft || {}, box = $('splitrow'); if (!box) return;
   const sp = (+D.amt > 0) ? splitNow(normDraft(D), +D.amt) : null; box.hidden = !sp; if (!sp) return;
-  box.innerHTML = '<span class="fi" aria-hidden="true">⇅</span><div><b>' + (sp.rent > 0 ? 'Rent KES ' + fmt(sp.rent) + ' + Water KES ' + fmt(sp.water) : 'All KES ' + fmt(sp.water) + ' goes to Water') + '</b><small>' + (sp.rent > 0 ? 'Rent is fixed at KES ' + fmt(sp.fixed) + (sp.paidBefore ? ' (KES ' + fmt(sp.paidBefore) + ' already paid)' : '') + '; the rest is water. Logged as two expenses.' : 'Rent is already fully paid this cycle.') + '</small></div><button id="splitx" aria-label="Do not split">✕</button>';
+  box.classList.toggle('warn', !!sp.high);
+  box.innerHTML = '<span class="fi" aria-hidden="true">' + (sp.high ? '!' : '⇅') + '</span><div><b>' + (sp.rent > 0 ? 'Rent KES ' + fmt(sp.rent) + ' + Water KES ' + fmt(sp.water) : 'All KES ' + fmt(sp.water) + ' goes to Water') + '</b><small>' + (sp.high ? 'Water looks high (usually about KES ' + fmt(sp.usual) + '). Kibubu will ask before saving. ' : '') + (sp.rent > 0 ? 'Rent is fixed at KES ' + fmt(sp.fixed) + (sp.paidBefore ? ' (KES ' + fmt(sp.paidBefore) + ' already paid)' : '') + '; the rest is water. Logged as two expenses.' : 'Rent is already fully paid this cycle.') + '</small></div><button id="splitx" aria-label="Do not split">✕</button>';
   $('splitx').onclick = () => { S.draft.noSplit = true; drawSplit(); toast('Logged as one ' + D.cat + ' payment'); };
 }
 $('savebtn').onclick = async () => {
@@ -1943,6 +1945,15 @@ $('savebtn').onclick = async () => {
     return;
   }
   S.editOk = false;
+  { const sp = splitNow(D, amt);   // 35.8: unusually high water: ask before saving
+    if (sp && sp.high && sp.rent > 0 && !S.draft.waterOk) {
+      dialog('<h3>Water looks high</h3><p>This payment splits into Rent KES ' + fmt(sp.rent) + ' and <b>Water KES ' + fmt(sp.water) + '</b>. Water is usually about KES ' + fmt(sp.usual) + '.</p><p>Is it all water, or does the bill include something else?</p><div class="btns"><button class="btn red" id="hw-w">Yes, it is all water</button><button class="btn ghost" id="hw-r">Count the extra as Rent</button><button class="btn ghost" id="hw-n">Go back</button></div>', close => {
+        $('hw-n').onclick = close;
+        $('hw-w').onclick = () => { close(); S.draft.waterOk = 'water'; $('savebtn').click(); };
+        $('hw-r').onclick = () => { close(); S.draft.waterOk = 'rent'; $('savebtn').click(); };
+      });
+      return;
+    } }
   $('savebtn').disabled = true;
   try {
     if (D.acct !== undefined && S.draft.type !== 'Transfer') { try { localStorage.setItem(acctKey(D.type), D.acct || ''); } catch (e) {} }
@@ -1956,7 +1967,9 @@ $('savebtn').onclick = async () => {
       toast('Updated');
     } else {
       const data = { d: D.d, type: D.type, cat: D.cat, amt, note: D.note.trim(), story: (D.story || '').trim(), by: S.who, at: Date.now() };
-      const sp = splitNow(D, amt); if (sp) { if (sp.rent > 0) data.amt = sp.rent; else data.cat = sp.waterCat; }
+      const sp = splitNow(D, amt);
+      if (sp && sp.high && S.draft.waterOk === 'rent' && sp.rent > 0) { sp.rent = Math.round((Math.abs(amt) - sp.usual) * 100) / 100; sp.water = sp.usual; data.note = (data.note ? data.note + ' · ' : '') + 'includes extra on the bill'; }
+      if (sp) { if (sp.rent > 0) data.amt = sp.rent; else data.cat = sp.waterCat; }
       const id = db.collection('tx').doc().id;
       outbox.push({ id, data });
       const ld = linkedData(data, D); if (ld) outbox.push({ id: id + 'L', data: ld });

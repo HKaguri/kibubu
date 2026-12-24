@@ -491,9 +491,12 @@ function smsIn_(p) {
 function rentBill_(who, total) {
   const L = setting_('bills'); if (!Array.isArray(L)) return null;
   const r = L.find(b => b.id === 'rent'), w = L.find(b => b.id === 'water'), rent = r ? Number(r.amt) || 13000 : 13000, water = Math.max(0, Math.round((total - rent) * 100) / 100);
-  if (w) w.amt = water;
-  settings_([{ key: 'bills', v: JSON.stringify(L), at: Date.now(), by: 'server' }, { key: 'rentbill', v: JSON.stringify({ total: total, rent: Math.min(total, rent), water: water, at: Date.now() }), at: Date.now(), by: 'server' }]);
   const to = r && r.who === 'both' ? ['henry', 'essie'] : [(r && r.who) || who];
+  if (water <= 2500) { if (w) w.amt = water;
+  settings_([{ key: 'bills', v: JSON.stringify(L), at: Date.now(), by: 'server' }, { key: 'rentbill', v: JSON.stringify({ total: total, rent: Math.min(total, rent), water: water, at: Date.now() }), at: Date.now(), by: 'server' }]); }
+  const high = water > 2500;   // 35.8: unusually high water: flag it instead of trusting it
+  if (high) to.forEach(w2 => pushTo_(w2, [{ kind: 'bill', title: 'Rent bill: ' + money_(total) + ' – check it 👀', body: 'With rent at ' + money_(rent) + ', water would be ' + money_(water) + ', much higher than usual. Open Kibubu and share the bill SMS to confirm how to split it.', url: './?bills', tag: 'kibubu-bill-rent' }]));
+  if (high) return { total: total, water: water, high: true };
   const t = fill_(funPick_('rentbillT', ['Rent bill is in: {total} 🏠', 'The landlord says: {total}', 'New rent bill: {total}', 'Rent + water for the month: {total}']), { total: money_(total) });
   to.forEach(w2 => pushTo_(w2, [{ kind: 'bill', title: t, body: 'Rent ' + money_(rent) + ' + Water ' + money_(water) + '. Pay by the 5th to dodge the 10% penalty. Kibubu will split the payment for you.', url: './?bills', tag: 'kibubu-bill-rent' }]));
   return { total: total, water: water };

@@ -21,7 +21,7 @@
       { id: 'rent', name: 'Rent', cat: 'Rent', amt: +p.Rent || 0, due: 5, days: [1, 2, 3, 4], match: ['RENT', 'B O B KENYA', '95840100002681'], who: 'henry' },
       { id: 'water', name: 'Water', cat: 'Water', amt: +p.Water || 0, due: 5, days: [1, 2, 3, 4], match: ['WATER'], who: 'henry' },
       { id: 'kplc', name: 'KPLC', cat: 'Electricity', amt: +p.Electricity || 0, due: 5, days: [1, 2, 3, 4], match: ['KPLC', 'KENYA POWER', '888880'], who: 'henry' },
-      { id: 'wifi', name: 'Wifi', cat: 'Wifi', amt: +p.Wifi || 0, due: 10, days: [7, 8, 9], match: ['SAFARICOM HOME', 'ZUKU', 'FAIBA', 'WIFI', 'FIBRE'], who: 'henry' }
+      { id: 'wifi', name: 'Wifi', cat: 'Wifi', amt: +p.Wifi || 0, due: 10, days: [7, 8, 9], match: ['DIRECT PAY LIMITED', 'ATL1629137346', 'SAFARICOM HOME', 'ZUKU', 'FAIBA', 'WIFI', 'FIBRE'], who: 'henry' }
     ];
   }
   const bills = () => { const b = setv('bills'); return Array.isArray(b) ? b : defBills(); };
@@ -43,11 +43,18 @@
     const L = bills(), r = L.find(b => b.id === 'rent' || /^rent$/i.test(b.cat || '')), w = L.find(b => b.id === 'water' || /^water$/i.test(b.cat || ''));
     return r && w && r.with !== '' && +r.amt > 0 ? { r, w } : null;
   }
+  /* 35.8: water above KES 2,500 is unusual (it is normally about 900–1,200), so Kibubu asks before filing it all as water */
+  const WATER_HIGH = 2500;
+  function usualWater() {   // the Water bill amount, else the median of recent water payments, else 1,050
+    const rw = rentWater(), w = rw ? +rw.w.amt : 0; if (w > 0 && w <= WATER_HIGH) return w;
+    const xs = mains().filter(t => t.type === 'Expenses' && /^water$/i.test(t.cat || '')).map(t => Math.abs(+t.amt)).filter(v => v > 0 && v <= WATER_HIGH).sort((a, b) => a - b);
+    return xs.length ? xs[Math.floor(xs.length / 2)] : 1050;
+  }
   function splitFor(cat, amt, d) {
     const rw = rentWater(); if (!rw || !(amt > 0) || cat !== rw.r.cat) return null;
     const st = billStatus(rw.r, d), rentLeft = Math.max(0, +rw.r.amt - st.paid), rent = Math.min(amt, rentLeft), water = Math.round((amt - rent) * 100) / 100;
     if (water <= 0) return null;
-    return { rentCat: rw.r.cat, waterCat: rw.w.cat, rent: Math.round(rent * 100) / 100, water, fixed: +rw.r.amt, paidBefore: st.paid };
+    return { rentCat: rw.r.cat, waterCat: rw.w.cat, rent: Math.round(rent * 100) / 100, water, fixed: +rw.r.amt, paidBefore: st.paid, high: water > WATER_HIGH, usual: usualWater() };
   }
   /* 35.7: the landlord's bill SMS ("Your Rent Of KSHS. 14050 ...") sets this month's rent + water: rent stays fixed, the rest is water */
   function parseRentBill(text) {
@@ -56,11 +63,12 @@
     const m = t.match(/\brent\b[^.]{0,80}?\bKSH?S?\.?\s*([\d,]+(?:\.\d{1,2})?)/i);
     return m ? { total: +m[1].replace(/,/g, '') } : null;
   }
-  function rentBillSplit(total) { const rw = rentWater(), rent = rw ? +rw.r.amt : 13000; return { total, rent: Math.min(total, rent), water: Math.max(0, Math.round((total - rent) * 100) / 100) }; }
-  function applyRentBill(total) {
+  function rentBillSplit(total) { const rw = rentWater(), rent = rw ? +rw.r.amt : 13000, water = Math.max(0, Math.round((total - rent) * 100) / 100); return { total, rent: Math.min(total, rent), water, high: water > WATER_HIGH, usual: usualWater() }; }
+  function applyRentBill(total, extraAsRent) {
     const L = bills().map(b => Object.assign({}, b)), sp = rentBillSplit(total), w = L.find(b => b.id === 'water' || /^water$/i.test(b.cat || ''));
+    if (extraAsRent && sp.high) { sp.rent = Math.round((total - sp.usual) * 100) / 100; sp.water = sp.usual; const r = L.find(b => b.id === 'rent'); if (r) r.amtThis = sp.rent; }
     if (w) w.amt = sp.water;
-    K().setSetting('bills', L); K().setSetting('rentbill', { total, rent: sp.rent, water: sp.water, at: Date.now() });
+    K().setSetting('bills', L); K().setSetting('rentbill', { total, rent: sp.rent, water: sp.water, extraAsRent: !!(extraAsRent && sp.high), at: Date.now() });
     return sp;
   }
   function billCatFor(p) {
@@ -122,8 +130,9 @@
       if (!S().who || !$('lock') || !$('lock').hidden || !window.KibubuGo) return;
       if (S().who === 'henry' && !Array.isArray(setv('bills')) && KibubuGo.Cloud.state().last) K().setSetting('bills', defBills());   // only after a sync, so a fresh phone never overwrites saved bills   // so the server can send the reminders
       if (S().who === 'henry' && Array.isArray(setv('bills')) && KibubuGo.Cloud.state().last) {   // 35.7: rent is paid to the Bank of Baroda paybill
-        const L = setv('bills'), r = L.find(b => b.id === 'rent');
-        if (r && !(r.match || []).some(m => /B O B KENYA/i.test(m))) K().setSetting('bills', L.map(b => b.id === 'rent' ? Object.assign({}, b, { match: (b.match || []).concat(['B O B KENYA', '95840100002681']) }) : b));
+        const ADD = { rent: ['B O B KENYA', '95840100002681'], wifi: ['DIRECT PAY LIMITED', 'ATL1629137346'], kplc: ['KPLC'] };   // 35.8: Wifi is paid through Direct Pay Limited
+        let ch = false; const L = setv('bills').map(b => { const add = (ADD[b.id] || []).filter(w => !(b.match || []).some(m => String(m).toUpperCase() === w)); if (!add.length) return b; ch = true; return Object.assign({}, b, { match: (b.match || []).concat(add) }); });
+        if (ch) K().setSetting('bills', L);
       }
       const ym = ymNow(), plan = K().planOf(ym, 'Expenses'), act = K().agg(ym, 'Expenses'), billCats = new Set(bills().map(b => b.cat));
       const seen = LS.get('kibubu-al', {}), first = LS.get('kibubu-al-init', '') !== ym;

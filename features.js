@@ -700,6 +700,11 @@
     const rb = window.KM && KM.parseRentBill(text);
     if (rb) {   // 35.7: the landlord's monthly bill
       const sp = KM.rentBillSplit(rb.total);
+      if (sp.high) return K.dialog('<h3>Rent bill: KES ' + fmt(rb.total) + '</h3><p>With rent fixed at KES ' + fmt(sp.rent) + ', water would be <b>KES ' + fmt(sp.water) + '</b>. That is much higher than usual (about KES ' + fmt(sp.usual) + ').</p><p>Is it all water, or does the bill include something else?</p><div class="btns"><button class="btn red" id="rb-w">Yes, it is all water</button><button class="btn ghost" id="rb-r">Count the extra as Rent</button><button class="btn ghost" id="rb-n">Not now</button></div>', c => {
+        $('rb-n').onclick = c;
+        $('rb-w').onclick = () => { c(); KM.applyRentBill(rb.total, false); K.toast('Got it: Rent ' + fmt(sp.rent) + ' + Water ' + fmt(sp.water)); };
+        $('rb-r').onclick = () => { c(); const r = KM.applyRentBill(rb.total, true); K.toast('Got it: Rent ' + fmt(r.rent) + ' + Water ' + fmt(r.water)); };
+      });
       return K.dialog('<h3>Rent bill: KES ' + fmt(rb.total) + '</h3><p>That is <b>Rent KES ' + fmt(sp.rent) + '</b> + <b>Water KES ' + fmt(sp.water) + '</b>, due by the 5th (a 10% penalty after that).</p><p>Use these amounts for this month’s reminders? When you pay the Bank of Baroda paybill, Kibubu splits the payment the same way.</p><div class="btns"><button class="btn red" id="rb-y">Use these amounts</button><button class="btn ghost" id="rb-n">Not now</button></div>', c => {
         $('rb-n').onclick = c; $('rb-y').onclick = () => { c(); KM.applyRentBill(rb.total); K.toast('Got it: Rent ' + fmt(sp.rent) + ' + Water ' + fmt(sp.water) + ' this month'); };
       });

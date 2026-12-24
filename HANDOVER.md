@@ -501,3 +501,10 @@ Workbook: v8 (Things to figure out), v9 (gas and Sokoni fixes), v10 (Ref column)
 - Landlord's bill SMS ("Dear … Your Rent Of KSHS. 14050 …"): `KM.parseRentBill`. When pasted or shared, `intake` shows "Rent bill: KES x" with Rent (fixed, from the Rent bill) + Water (the rest). "Use these amounts" sets the Water bill's amount and the setting `rentbill`.
 - When forwarded, Code.gs `smsIn_` recognises the message before the M-Pesa check and calls `rentBill_(who, total)`. That updates `bills` (Water amount) and `rentbill` through `settings_` (by 'server'), then pushes a bill notification to whoever pays rent.
 - Rent is paid to the Bank of Baroda paybill ("sent to B O B KENYA for account 95840100002681"). The default Rent bill matches it, and Henry's phone adds the match words to the saved Rent bill once. The payment is then filed as Rent, split into Rent + Water (`splitFor`), with the transaction cost as its own expense.
+
+## 35.8
+- High-water check: `WATER_HIGH` = 2,500. `usualWater()` is the Water bill amount if it is ≤ 2,500, else the median of past water payments, else 1,050. `splitFor` and `rentBillSplit` return `high` and `usual`.
+  - Entry sheet: the split row turns amber, and Log it asks "Water looks high". **All water** keeps the split. **Count the extra as Rent** logs Water at the usual amount and the rest as Rent, with the note "includes extra on the bill".
+  - Landlord bill SMS: the same question appears before the month's amounts are set (`applyRentBill(total, extraAsRent)`).
+  - Code.gs `rentBill_`: a forwarded bill with high water does not change the amounts. It sends a "check it" notification instead.
+- Wifi is paid to "Direct Pay Limited", account ATL1629137346. The default Wifi bill matches it, and Henry's phone adds missing match words once to the saved bills (`ADD` map for rent, wifi and kplc).

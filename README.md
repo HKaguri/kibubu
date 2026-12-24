@@ -445,3 +445,7 @@ Google Apps Script's free limits are far above what two people logging spending 
 ### 35.7
 - The landlord's monthly rent SMS (pasted, shared or forwarded) sets that month's Rent (13,000) and Water (the rest).
 - Bank of Baroda paybill payments are filed as Rent, split into Rent and Water, with the M-Pesa transaction cost logged separately.
+
+### 35.8
+- If a rent payment or bill would mean unusually high water (over KES 2,500), Kibubu asks whether it is all water or whether the extra belongs to Rent.
+- Wifi payments to Direct Pay Limited are filed as Wifi, with the transaction cost logged separately.
