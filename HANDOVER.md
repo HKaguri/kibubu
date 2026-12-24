@@ -454,3 +454,23 @@ Workbook: v8 (Things to figure out), v9 (gas and Sokoni fixes), v10 (Ref column)
 - New budgets (category not in the workbook plan for that month and not budgeted before) are recorded in setting `budnew` `{"Type|Cat": {at, amt}}`. For 30 days the line has the class `bnew` and a pulsing **New** tag. After that the tag goes, and if the amount later differs from `amt` the line shows **adjusted**. New categories still reach Budget Planning in the Excel download (xlsxfill `applyPlan` fills a spare "Enter … Category" row).
 - An open budget line closes when tapped anywhere except its buttons.
 - `KDock.attach(el, name, {after, onStart, h})` in index makes the savings bubble (`savings`) and the side tab (`edge`, attached in shop.js) movable. To move: hold for 380 ms or drag vertically by 12 px or more. Drop on either half of the screen to dock to that edge (class `dock-l` for left). The position is saved in localStorage `kibubu-dock-<name>` as `{side, y}` (y is a fraction of the screen height), so logging out keeps it. `placeSvPanel` and `placeEdge` open their panels beside the dock. On the left side, swiping right opens the side panel.
+
+## 35.1
+- Each shopping purchase (`shopbuys:<month>:<who>`) now stores the id of its tracker entry (`x`). `KS.sweepBuys()` runs every 30 s and a few seconds after any delete, and removes from this phone's own record any purchase whose entry no longer exists. Purchases without `x` (from before 35.1) are matched to live Expenses entries by date and `Item × q @ p` in the note, counting duplicates. It only runs after a sync in the last 15 minutes with nothing waiting, and skips purchases younger than 2 minutes.
+- Back trap: `armBack` keeps up to 3 `{kb:n}` history entries. Each is pushed only while there is user activation (on click or keydown), because Chrome skips entries a page adds without a tap. That was why a back swipe sometimes left Kibubu without asking to log out. `popstate` no longer re-arms. `lockApp` unwinds the traps, so back on the lock screen closes Kibubu as before.
+
+## 35.2 (includes 35.1)
+- **Entries:** editing a saved entry runs `txChanges(old, D, amt)` and shows "Save changes to this entry?" with a from → to table first (`S.editOk` lets the second click through). If nothing changed, the sheet just closes. The delete dialog says "Are you sure?" and lists what updates.
+- **Goals screen** (money.js `goalsHtml`):
+  - Hero summary, then one card per goal: icon by name (`GICON`), animated SVG ring, saved and to-go amounts, days left, milestones 25/50/75/100 (`MS`), a line by stage (`GLINES`, 6 stages, rotated by the localStorage counter `kibubu-goalview` so it changes on every look) plus a flavour line (`GFLAV`).
+  - Pace per day, week and month; the next milestone; ahead or behind when the goal has `start`.
+  - Confetti and a toast once per milestone per phone (`kibubu-goalms`; the first look only records where the goal is).
+  - Editing is through the card's Edit button. New goals get `start` = today.
+- **Goal warnings:** saving changes shows `goalChanges(o, v)`, then the progress now vs after the change. Saying yes resets `start` and the milestone memory. Deleting says what is lost: the money stays in the accounts, except a hand-recorded amount.
+- **Report scroll:** the report body is wrapped in `.rpwrap` with a sticky `.rpsticky` (period, spent, score, and a rainbow progress line).
+  - With CSS scroll-driven animations: the hero tilts and fades as you scroll, cards rise from a blurred 3D tilt into place and tilt away at the top, and charts draw as they come into view.
+  - Without them, an IntersectionObserver adds `.rpvis`.
+  - Coloured light spots sit in the background (background-attachment: local).
+- **Home card "money tank":** `.htank` waves at a height set by `--left` (share of the budget left), with gold coins rising. Over budget (`.hero.dry`) the tank runs low and it rains. Tapping the card drops a coin with a splash and a light buzz.
+- **Tab transitions:** `nav.tabs`, `#svbub` and `#edgetab` get their own view-transition names with no animation, so the sliding page is no longer drawn over them. The old page fades in .16 s and the new one comes in after it, so the two pages no longer show through each other.
+- Animation polish (35.2): the goals hero shows concentric rings, one per goal, instead of an emoji. Confetti is fewer, finer pieces in the goal's own colour plus gold. The tank shows soft light bubbles, with no coins or rain; over budget it runs low and calm. The scroll progress line uses the accent colour. Report scroll tilts are gentler (perspective 1200, 12°). The home number rolls to its new value (`heroCount`, ease-out 900 ms). Easing everywhere is cubic-bezier(.22,1,.36,1).

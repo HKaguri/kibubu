@@ -413,3 +413,14 @@ Google Apps Script's free limits are far above what two people logging spending 
 - A budget added in Kibubu that the workbook does not have shows **New** for its first month. It still goes into Budget Planning in the Excel download.
 - Tap an open budget line again to close it.
 - Hold and drag the savings bubble or the side tab to move them up, down, or to the left or right edge. Their position is remembered on the phone, including after you log out.
+
+### 35.1
+- Deleting a shopping entry takes its items off the shopping list's "bought" count. Earlier deletions are tidied automatically.
+- A back swipe now always steps back inside Kibubu and asks before logging out.
+
+### 35.2 (includes 35.1)
+- Changing or deleting a logged entry asks first and shows what changes.
+- Goals redesigned: progress rings, milestones with confetti, daily, weekly and monthly pace, and a new cheer each time you look. Changing or deleting a goal warns you first.
+- The report animates as you scroll, with a sticky summary bar.
+- The home card has a "money tank" showing what is left to spend. Tap it to drop a coin in.
+- The bottom bar stays solid during tab changes.

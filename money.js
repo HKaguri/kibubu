@@ -489,6 +489,77 @@
   @keyframes rpGrow{from{transform:scaleX(0)}}
   @keyframes rpPop{from{opacity:0;transform:scale(.6)}}
   @media (prefers-reduced-motion:reduce){.rpanim *{animation:none!important;stroke-dashoffset:0!important;opacity:1!important}}
+  /* 35.2 goals */
+  .ghero{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px 18px 18px 20px;border-radius:24px;background:radial-gradient(120% 140% at 100% 0%,#ff8a4c 0%,#ff5a36 45%,#e2401f 100%);color:#fff;margin:4px 0 14px;box-shadow:0 14px 34px -12px rgba(226,64,31,.55);animation:gIn .7s cubic-bezier(.22,1,.36,1) both}
+  @keyframes gIn{from{opacity:0;transform:translateY(18px) scale(.97);filter:blur(6px)}}
+  .ghero small{display:block;font-size:11.5px;font-weight:800;opacity:.85;text-transform:uppercase;letter-spacing:.1em}
+  .ghero b{display:block;font:800 22px/1.15 var(--fh);margin:3px 0}.ghero span{font-size:13px;opacity:.95}
+  .gorbit{width:78px;height:78px;flex:none;transform:rotate(-90deg)}.gorbit circle{fill:none;stroke-width:5.5}.go-t{stroke:rgba(255,255,255,.22)}
+  .go-v{stroke:#fff;stroke-linecap:round;stroke-dashoffset:var(--off);animation:gringA 1.4s cubic-bezier(.22,1,.36,1) both}
+  .gcard{position:relative;overflow:hidden;background:var(--card);border-radius:24px;padding:16px;box-shadow:inset 0 0 0 1px var(--line),0 10px 30px -14px rgba(0,0,0,.18);margin-bottom:12px;animation:gIn .7s cubic-bezier(.22,1,.36,1) both}
+  .gcard:nth-of-type(2){animation-delay:.08s}.gcard:nth-of-type(3){animation-delay:.16s}.gcard:nth-of-type(n+4){animation-delay:.24s}
+  .gcard::before{content:"";position:absolute;right:-70px;top:-90px;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--gc) 24%,transparent),transparent 70%);pointer-events:none}
+  .gst0,.gst1{--gc:#3d8bff}.gst2{--gc:#22a866}.gst3{--gc:#f0a21a}.gst4{--gc:#ff5a36}.gst5{--gc:#a84bff}
+  .gtop{display:flex;align-items:center;gap:12px;position:relative}
+  .gico{width:50px;height:50px;border-radius:16px;display:grid;place-items:center;font-size:27px;flex:none;background:color-mix(in srgb,var(--gc) 16%,var(--bg))}
+  .gtt{flex:1;min-width:0}.gtt b{display:block;font:800 18px/1.2 var(--fh)}.gtt small{color:var(--mute);font-size:12.5px}
+  .gedit{min-height:36px;padding:0 14px;border-radius:999px;background:var(--bg);color:var(--ink);font-weight:700;font-size:13px;box-shadow:inset 0 0 0 1px var(--line)}
+  .gmid{display:flex;align-items:center;gap:16px;margin:14px 0 12px;position:relative}
+  .gring{width:108px;height:108px;flex:none;transform:rotate(-90deg)}
+  .gring circle{fill:none;stroke-width:9}.gtrk{stroke:color-mix(in srgb,var(--ink) 9%,transparent)}
+  .gval{stroke:var(--gc);stroke-linecap:round;stroke-dashoffset:var(--off);animation:gringA 1.6s .25s cubic-bezier(.22,1,.36,1) both}
+  @keyframes gringA{from{stroke-dashoffset:var(--c)}to{stroke-dashoffset:var(--off)}}
+  .gpct{position:absolute;left:0;top:50%;transform:translateY(-50%);width:108px;text-align:center}.gpct b{display:block;font:900 27px/1 var(--fh)}.gpct small{font-size:10.5px;color:var(--mute);font-weight:800;text-transform:uppercase;letter-spacing:.06em}
+  .gnums{display:grid;gap:4px;min-width:0}.gsaved{font:900 25px/1.05 var(--fh);color:var(--gc)}.gnums span{font-size:13.5px;color:var(--mute)}.gnums .gleft{color:var(--ink);font-weight:700}
+  .gms{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:2px 0 12px;position:relative}
+  .gms::before{content:"";position:absolute;left:12.5%;right:12.5%;top:17px;height:3px;border-radius:3px;background:color-mix(in srgb,var(--ink) 8%,transparent)}
+  .gms span{display:grid;justify-items:center;gap:5px;font-size:11px;font-weight:700;color:var(--mute);position:relative}
+  .gms i{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:11px;background:var(--card);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--ink) 10%,transparent)}
+  .gms .on{color:var(--ink)}.gms .on i{background:var(--gc);color:#fff;font-size:15px;box-shadow:0 6px 14px -6px var(--gc);animation:gMs .6s cubic-bezier(.34,1.56,.64,1) both}.gms span:nth-child(2) i{animation-delay:.1s}.gms span:nth-child(3) i{animation-delay:.2s}.gms span:nth-child(4) i{animation-delay:.3s}
+  @keyframes gMs{from{transform:scale(.4);opacity:0}}
+  .gline{font-size:15.5px;line-height:1.45;margin:2px 0 12px;font-weight:650}.gline em{font-style:normal;color:var(--mute);font-weight:500}
+  .gpace{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:6px}
+  .gpace div{background:var(--bg);border-radius:14px;padding:10px 6px;text-align:center}.gpace b{display:block;font:800 15px/1.15 var(--fh)}.gpace small{font-size:11px;color:var(--mute)}
+  .gnext,.gtrack{font-size:13.5px;margin:8px 0 0;font-weight:650}.gtrack.up{color:var(--pos,#1a7f4b)}.gtrack.dn{color:#b7791f}
+  .gfoot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;font-size:12px;color:var(--mute)}
+  .gadd{min-height:42px;padding:0 16px;border-radius:999px;background:var(--gc);color:#fff;font-weight:800;font-size:14px;flex:none;box-shadow:0 6px 16px color-mix(in srgb,var(--gc) 40%,transparent)}
+  .gempty{text-align:center;padding:34px 16px 10px}.gemo{font-size:56px;display:inline-block}.gempty b{display:block;font:800 21px/1.2 var(--fh);margin:10px 0 6px}.gempty p{color:var(--mute);margin:0 auto 14px;max-width:30ch}
+  @keyframes gfloat{50%{transform:translateY(-6px) rotate(-5deg)}}
+  .gconf{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3}.gconf i{position:absolute;top:-10px;width:5px;height:11px;border-radius:1.5px;animation:gfall 1.7s cubic-bezier(.22,.61,.36,1) forwards}
+  @keyframes gfall{to{transform:translate(var(--dx),460px) rotate(var(--r));opacity:0}}
+  .gchg{width:100%;border-collapse:collapse;margin:6px 0 10px;font-size:14px}.gchg td{padding:6px 4px;border-top:1px solid var(--line)}.gchg td:first-child{color:var(--mute)}.gchg td:last-child{font-weight:700;text-align:right}
+  @media (prefers-reduced-motion:reduce){.ghero,.gcard,.go-v,.gval,.gms .on i{animation:none!important}.gconf{display:none}}
+  /* 35.2 report: morphs as you scroll */
+  .mpbody:has(.rpwrap){background:radial-gradient(70% 14% at 90% 6%,rgba(255,90,54,.13),transparent 70%),radial-gradient(60% 12% at 0% 38%,rgba(61,139,255,.10),transparent 70%),radial-gradient(60% 12% at 100% 66%,rgba(168,75,255,.09),transparent 70%),radial-gradient(60% 12% at 10% 92%,rgba(34,168,102,.09),transparent 70%);background-attachment:local}
+  .rpwrap{position:relative}
+  .rpsticky{position:sticky;top:0;z-index:6;height:52px;margin:0 -16px -52px;padding:0 16px;display:flex;align-items:center;gap:10px;background:color-mix(in srgb,var(--bg) 78%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);box-shadow:0 1px 0 var(--line);opacity:0;pointer-events:none;font-size:13px}
+  .rpsticky span{color:var(--mute);font-weight:700;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rpsticky b{font:800 17px/1 var(--fh)}
+  .rpsticky i{font-style:normal;min-width:34px;height:28px;padding:0 8px;border-radius:999px;display:grid;place-items:center;background:var(--ink);color:var(--bg);font-weight:800}
+  .rpsticky::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:linear-gradient(90deg,var(--red),color-mix(in srgb,var(--red) 55%,#ffc23d));transform-origin:left;transform:scaleX(0)}
+  .rpwrap.rpstk .rpsticky{opacity:1;transition:opacity .25s}
+  @supports (animation-timeline: view()) {
+    .mpbody .rpwrap .rpsticky{animation:rpStick linear both;animation-timeline:scroll(nearest);animation-range:120px 220px}
+    .mpbody .rpwrap .rpsticky::after{animation:rpProg linear both;animation-timeline:scroll(nearest)}
+    .mpbody .rpwrap .rphero{animation:rpHeroOut linear both;animation-timeline:scroll(nearest);animation-range:0px 280px;transform-origin:50% 0}
+    .mpbody .rpwrap .rpcard{animation:rpVin linear both,rpVout linear both;animation-timeline:view(),view();animation-range:entry 0% cover 30%,exit 0% exit 100%;transform-origin:50% 100%}
+    .mpbody .rpwrap .rpkpis>*{animation:rpTile linear both;animation-timeline:view();animation-range:entry 0% cover 25%}
+    .mpbody .rpwrap .rpdraw{animation:rpDraw linear both;animation-timeline:view();animation-range:entry 30% cover 50%}
+    .mpbody .rpwrap .rpseg{animation:rpDraw linear both;animation-timeline:view();animation-range:entry 20% cover 45%}
+    .mpbody .rpwrap .rpsweep{animation:rpSweep linear both;animation-timeline:view();animation-range:entry 20% cover 45%}
+    .mpbody .rpwrap .rpgrow{animation:rpGrow linear both;animation-timeline:view();animation-range:entry 25% cover 45%}
+    .mpbody .rpwrap .rppop{animation:rpPop linear both;animation-timeline:view();animation-range:entry 30% cover 45%}
+    .mpbody .rpwrap .rpareaf,.mpbody .rpwrap .rpdash{animation:rpFade linear both;animation-timeline:view();animation-range:entry 40% cover 50%}
+  }
+  @keyframes rpStick{from{opacity:0;transform:translateY(-16px) scale(.97)}to{opacity:1;transform:none}}
+  @keyframes rpProg{to{transform:scaleX(1)}}
+  @keyframes rpHeroOut{to{transform:perspective(1200px) scale(.92) rotateX(8deg) translateY(18px);opacity:.2;filter:blur(3px)}}
+  @keyframes rpVin{from{opacity:0;transform:perspective(1200px) translateY(56px) rotateX(12deg) scale(.94);filter:blur(8px)}to{opacity:1;transform:none;filter:none}}
+  @keyframes rpVout{to{opacity:.45;transform:perspective(1200px) translateY(-12px) rotateX(-6deg) scale(.96);filter:blur(2px)}}
+  @keyframes rpTile{from{opacity:0;transform:translateY(22px) scale(.94)}to{opacity:1;transform:none}}
+  .rpwrap.rpio .rpcard{opacity:0;transform:perspective(900px) translateY(60px) rotateX(20deg) scale(.88);filter:blur(6px);transition:opacity .6s,transform .7s cubic-bezier(.2,.8,.2,1),filter .6s}
+  .rpwrap.rpio .rpcard.rpvis{opacity:1;transform:none;filter:none}
+  @media (prefers-reduced-motion:reduce){.rpwrap *,.rpwrap *::after{animation:none!important}.rpwrap.rpio .rpcard{opacity:1;transform:none;filter:none}.rpsticky{display:none}}
+
   /* 31.2 report look */
   .rphero{background:radial-gradient(120% 140% at 100% 0%,#2b3a67 0%,#141a2a 45%,#0d111b 100%);color:#fff;border-radius:24px;padding:18px 18px 14px;margin:6px 0 12px;box-shadow:0 14px 34px rgba(13,17,27,.28)}
   .rph1{display:flex;justify-content:space-between;align-items:center;gap:10px}
@@ -542,6 +613,14 @@
     $('mp-tabs').querySelectorAll('[data-t]').forEach(b => b.onclick = () => { if (b.dataset.t === tab) return; const d = ORD.indexOf(b.dataset.t) - ORD.indexOf(tab); morph(() => { tab = b.dataset.t; edit = null; showAll = false; draw(); }, d); });
     const B = $('mp-body'); B.classList.remove('rpanim'); void B.offsetWidth; B.classList.add('rpanim'); B.innerHTML = tab === 'bills' ? billsHtml() : tab === 'goals' ? goalsHtml() : tab === 'fuliza' ? fulizaHtml() : reportTab();
     bind(B); B.scrollTop = 0;
+    if (tab === 'goals' && !edit) { setTimeout(() => celebrate(B), 900); LS.set('kibubu-goalview', gView + 1); }
+    const W = B.querySelector('.rpwrap');
+    if (W && !(window.CSS && CSS.supports && CSS.supports('animation-timeline: view()'))) {   // 35.2: older browsers get the same reveal from an observer
+      W.classList.add('rpio');
+      if ('IntersectionObserver' in window) { const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('rpvis'); io.unobserve(e.target); } }), { root: B, threshold: .12 }); W.querySelectorAll('.rpcard').forEach(c => io.observe(c)); }
+      else W.querySelectorAll('.rpcard').forEach(c => c.classList.add('rpvis'));
+      B.onscroll = () => W.classList.toggle('rpstk', B.scrollTop > 170);
+    } else B.onscroll = null;
   }
   const cats = () => (K().APP.cats || {}).Expenses || [];
   const savingsAccts = () => ((K().APP.cats || {}).Savings || []);
@@ -566,15 +645,79 @@
       + '<label class="w">Who pays<select id="bf-w"><option value="henry"' + (b.who === 'henry' ? ' selected' : '') + '>Henry</option><option value="essie"' + (b.who === 'essie' ? ' selected' : '') + '>Essie</option><option value="both"' + (b.who === 'both' ? ' selected' : '') + '>Both</option></select></label>'
       + '</div><div class="mpbtns">' + (edit.i >= 0 ? '<button id="bf-del">Remove</button>' : '') + '<button id="bf-x">Cancel</button><button class="pri" id="bf-s">Save</button></div></div>';
   }
+  /* 35.2: goals that motivate. Each card: an icon for the goal, an animated ring, milestones (25/50/75/100%), the next milestone,
+     the daily/weekly/monthly pace, ahead/behind (goals with a start date), and an encouraging line that changes each time you look.
+     Crossing a milestone shows confetti once per phone (localStorage kibubu-goalms). */
+  const GICON = [[/\btv\b|television|screen/i, '📺'], [/\bcar\b|vehicle|motor|probox|vitz/i, '🚗'], [/house|home|plot|land|build/i, '🏡'], [/school|fees|college|uni|course|degree/i, '🎓'], [/trip|holiday|travel|vacation|mombasa|safari|tour/i, '✈️'], [/phone|iphone|samsung/i, '📱'], [/wedding|ring|dowry|ruracio/i, '💍'], [/emergency|rainy|buffer|cushion/i, '☂️'], [/laptop|computer|\bpc\b|macbook/i, '💻'], [/business|stock|capital|shop\b/i, '💼'], [/baby|birth|maternity/i, '👶'], [/christmas|xmas|gift|birthday/i, '🎁'], [/fridge|cooker|sofa|furniture|\bbed\b|oven/i, '🛋️'], [/salon|beauty|hair/i, '💇🏾'], [/health|hospital|medical|insurance/i, '🩺'], [/invest|shares|mmf|bond/i, '📈']];
+  const gIcon = g => (GICON.find(([re]) => re.test(g.name || '')) || [0, '🎯'])[1];
+  const GFLAV = [[/\btv\b|television|screen/i, 'Movie nights in big-screen size are loading.'], [/\bcar\b|vehicle|motor/i, 'The open road is calling your name.'], [/house|home|plot|land|build/i, 'A place of your own, brick by brick.'], [/school|fees|college|course/i, 'Money in a brain never loses value.'], [/trip|holiday|travel|mombasa|safari/i, 'Sun, sand and zero regrets ahead.'], [/emergency|rainy|buffer/i, 'Peace of mind, one deposit at a time.'], [/wedding|ring|dowry|ruracio/i, 'Love, but make it fully funded.'], [/phone|laptop|computer/i, 'Upgrade season is coming.'], [/business|stock|capital/i, 'Every empire starts with a little capital.']];
+  const gFlav = g => (GFLAV.find(([re]) => re.test(g.name || '')) || [0, ''])[1];
+  const MS = [[25, 'Quarter'], [50, 'Halfway'], [75, 'Almost'], [100, 'Done']];
+  const GLINES = [
+    ['Every big thing starts with one small deposit. {name} has officially begun.', 'The hardest part of any goal is starting. You have started.', '{day} a day. That is the whole secret.', 'Small and steady beats big and someday.', 'Future you is already making room for {name}.'],
+    ['You are off the starting line. {next} more and the first milestone is yours.', 'Momentum is building. Keep feeding it.', 'Look at that ring move: {pct}% and climbing.', 'One deposit at a time, {name} is becoming real.', '{week} a week and this thing flies.'],
+    ['A quarter of the way there. That is not luck, that is discipline.', 'Halfway is only {next} away. You can see it from here.', 'You already did the hardest stretch: the beginning.', '{pct}% done. Not bad for something that started as an idea.', 'Keep this pace and {name} arrives right on time.'],
+    ['More than halfway! From here it is downhill.', 'Past the middle. {name} is now closer than it is far.', 'Over half saved. Picture the day you finally get it.', 'Halfway heroes keep going. {left} to go.', 'The second half always goes faster. Watch.'],
+    ['The finish line is in sight: {left} left.', 'So close you can almost touch it. Do not stop now.', 'Final stretch. {week} a week brings it home.', 'This is where champions finish. You are one of them.', 'One more push and {name} is yours.'],
+    ['Done! You actually did it. Go enjoy {name}. 🎉', 'Goal smashed. You earned every single shilling.', 'Fully funded. Take a bow, then pick your next dream.']
+  ];
+  const stageOf = pct => pct >= 100 ? 5 : pct >= 75 ? 4 : pct >= 50 ? 3 : pct >= 25 ? 2 : pct >= 10 ? 1 : 0;
+  function gPace(g, s) {
+    const end = new Date(+dueOf(g).slice(0, 4), +dueOf(g).slice(5, 7), 0, 12), days = Math.max(1, Math.ceil((end - dOf(today())) / 864e5) + 1);
+    const day = s.left / days, nx = MS.find(([m]) => m > s.pct), next = nx ? Math.max(0, nx[0] / 100 * s.target - s.cur) : 0;
+    let ahead = null;
+    if (g.start && s.target) { const st = dOf(g.start), tot = Math.max(1, (end - st) / 864e5), el = Math.min(tot, Math.max(0, (dOf(today()) - st) / 864e5)); ahead = s.cur - s.target * el / tot; }
+    return { days, day, week: day * 7, month: s.per, next, nextName: nx ? nx[1] : '', ahead };
+  }
+  const gLabel = g => String(g.name || '').replace(/^\s*(buy(ing)?|get(ting)?|save (up )?for|saving for|pay(ing)? for|purchase)\s+(a|an|the|my|our)?\s*/i, '').replace(/\btv\b/ig, 'TV').replace(/^./, c => c.toUpperCase()) || g.name;
+  const gFill = (t, g, s, p) => t.replace(/\{name\}/g, esc(gLabel(g))).replace(/\{left\}/g, kes(Math.ceil(s.left))).replace(/\{day\}/g, kes(Math.ceil(p.day))).replace(/\{week\}/g, kes(Math.ceil(p.week))).replace(/\{next\}/g, kes(Math.ceil(p.next))).replace(/\{pct\}/g, Math.floor(s.pct));
+  let gView = 0;
   function goalsHtml() {
     if (edit && edit.kind === 'goal') return goalForm(edit.v);
-    const G = goals();
-    return (G.length ? G.map((g, i) => { const s = goalStatus(g);
-      return '<div class="mpcard" data-gi="' + i + '" role="button"><div class="mprow"><span><b style="font-size:16px">' + esc(g.name) + '</b></span><b>' + Math.round(s.pct) + '%</b></div><span class="mpbar"><i style="width:' + s.pct + '%"></i></span>'
-        + '<div class="mprow"><span>' + kes(s.cur) + ' of ' + kes(s.target) + '</span><b>by ' + esc(monthLabel(dueOf(g))) + '</b></div><div class="mprow"><span class="mpmute">' + (ownerOf(g) === 'both' ? 'Shared goal · reminders to both of you' : esc(name(ownerOf(g))) + '\'s goal · reminders to ' + esc(name(ownerOf(g)))) + '</span></div>'
-        + '<p class="mpmute" style="margin:4px 0 0">' + (s.left <= 0 ? 'Done. Nicely handled.' : 'Set aside ' + kes(Math.ceil(s.per)) + ' a month for ' + s.months + (s.months === 1 ? ' month' : ' months') + ' to get there.') + (g.acct === '*all' || (!g.acct && !g.who) ? ' Tracks all savings together.' : g.acct ? ' Tracks ' + esc(g.acct) + '.' : '') + '</p>' + (!g.acct && g.who ? '<button class="mpadd mpaddsv" data-addsv="' + esc(g.id) + '">+ Add saving</button>' : '') + '<p style="display:none">' + '</p></div>'; }).join('')
-      : '<p class="mpmute">No goals yet. Give your savings a destination, for example an emergency fund of KES 100,000 by June.</p>')
-      + '<button class="mpadd" id="mp-addg">+ Add a savings goal</button>';
+    const G = goals(); gView = (LS.get('kibubu-goalview', 0) || 0);
+    if (!G.length) return '<div class="gempty"><div class="gemo">🎯</div><b>Give your money a destination</b><p>A TV, a trip, an emergency fund. Set a goal and Kibubu cheers you on 5 times a day.</p></div><button class="mpadd gaddbig" id="mp-addg">+ Set my first goal</button>';
+    const St = G.map(g => goalStatus(g)), msTot = St.reduce((a, s) => a + MS.filter(([m]) => s.pct >= m).length, 0), best = St.reduce((b, s, i) => s.pct < 100 && (!b || s.pct > b.s.pct) ? { s, g: G[i] } : b, null);
+    const top = '<div class="ghero"><div><small>Your goals</small><b>' + G.length + (G.length === 1 ? ' dream' : ' dreams') + ' in motion</b><span>' + msTot + (msTot === 1 ? ' milestone' : ' milestones') + ' reached' + (best ? ' · closest: ' + esc(gLabel(best.g)) + ' at ' + Math.floor(best.s.pct) + '%' : '') + '</span></div>'
+      + '<svg class="gorbit" viewBox="0 0 100 100" aria-hidden="true">' + St.slice(0, 4).map((s, k) => { const r = 44 - k * 10, C = 2 * Math.PI * r; return '<circle cx="50" cy="50" r="' + r + '" class="go-t"/><circle cx="50" cy="50" r="' + r + '" class="go-v" style="stroke-dasharray:' + C.toFixed(1) + ';--c:' + C.toFixed(1) + ';--off:' + (C * (1 - Math.min(100, s.pct) / 100)).toFixed(1) + ';animation-delay:' + (.15 + k * .12).toFixed(2) + 's"/>'; }).join('') + '</svg></div>';
+    return top + G.map((g, i) => {
+      const s = St[i], p = gPace(g, s), stg = stageOf(s.pct), pool = GLINES[stg], line = gFill(pool[(gView + i) % pool.length], g, s, p);
+      const C = 2 * Math.PI * 42, off = C * (1 - Math.min(100, s.pct) / 100), w = ownerOf(g), manual = !g.acct && g.who;
+      const chip = w === 'both' ? 'Shared' : name(w) + '’s';
+      return '<div class="gcard gst' + stg + '" data-gid="' + esc(g.id) + '"><div class="gtop"><span class="gico" aria-hidden="true">' + gIcon(g) + '</span><div class="gtt"><b>' + esc(g.name) + '</b><small>' + esc(chip) + ' goal · by ' + esc(monthLabel(dueOf(g))) + '</small></div><button class="gedit" data-gi="' + i + '" aria-label="Edit ' + esc(g.name) + '">Edit</button></div>'
+        + '<div class="gmid"><svg class="gring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" class="gtrk"/><circle cx="50" cy="50" r="42" class="gval" style="stroke-dasharray:' + C.toFixed(1) + ';--c:' + C.toFixed(1) + ';--off:' + off.toFixed(1) + '"/></svg><div class="gpct"><b>' + Math.floor(s.pct) + '%</b><small>' + (s.pct >= 100 ? 'done' : 'there') + '</small></div>'
+        + '<div class="gnums"><b class="gsaved">' + kes(Math.round(s.cur)) + '</b><span>saved of ' + kes(s.target) + '</span>' + (s.left > 0 ? '<span class="gleft">' + kes(Math.ceil(s.left)) + ' to go · ' + p.days + (p.days === 1 ? ' day' : ' days') + ' left</span>' : '<span class="gleft">Fully funded 🎉</span>') + '</div></div>'
+        + '<div class="gms">' + MS.map(([m, l]) => '<span class="' + (s.pct >= m ? 'on' : '') + '"><i>' + (s.pct >= m ? '✓' : m + '%') + '</i>' + l + '</span>').join('') + '</div>'
+        + '<p class="gline">' + line + (stg < 5 && gFlav(g) ? ' <em>' + esc(gFlav(g)) + '</em>' : '') + '</p>'
+        + (s.left > 0 ? '<div class="gpace"><div><b>' + kes(Math.ceil(p.day)) + '</b><small>a day</small></div><div><b>' + kes(Math.ceil(p.week)) + '</b><small>a week</small></div><div><b>' + kes(Math.ceil(p.month)) + '</b><small>a month</small></div></div>'
+          + (p.next > 0 && p.nextName !== 'Done' ? '<p class="gnext">🏁 ' + kes(Math.ceil(p.next)) + ' more unlocks <b>' + p.nextName + '</b></p>' : '')
+          + (p.ahead !== null ? '<p class="gtrack ' + (p.ahead >= 0 ? 'up' : 'dn') + '">' + (p.ahead >= 0 ? '🚀 Ahead of schedule by ' + kes(Math.floor(p.ahead)) : '⏳ ' + kes(Math.ceil(-p.ahead)) + ' behind the plan. A little extra this week catches you up.') + '</p>' : '') : '')
+        + '<div class="gfoot"><span>' + (w === 'both' ? 'Reminders to both of you' : 'Reminders to ' + esc(name(w))) + ' · ' + (manual ? 'money added by hand' : g.acct && g.acct !== '*all' ? 'tracks ' + esc(g.acct) : 'tracks all savings') + '</span>' + (manual && s.left > 0 ? '<button class="gadd" data-addsv="' + esc(g.id) + '">+ Add saving</button>' : '') + '</div></div>';
+    }).join('') + '<button class="mpadd" id="mp-addg">+ Add another goal</button>';
+  }
+  function confetti(host) {
+    if (!host || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const box = document.createElement('div'); box.className = 'gconf'; const gc = getComputedStyle(host).getPropertyValue('--gc').trim() || '#ff5a36', cols = [gc, gc, '#e8b54a', 'color-mix(in srgb,' + gc + ' 45%,#fff)'];
+    for (let i = 0; i < 22; i++) { const e = document.createElement('i'); e.style.cssText = 'left:' + (8 + Math.random() * 84) + '%;background:' + cols[i % 4] + ';--dx:' + (Math.random() * 90 - 45).toFixed(0) + 'px;--r:' + (Math.random() * 540 - 270).toFixed(0) + 'deg;animation-delay:' + (Math.random() * .18).toFixed(2) + 's;animation-duration:' + (1.5 + Math.random() * .7).toFixed(2) + 's'; box.appendChild(e); }
+    host.appendChild(box); setTimeout(() => box.remove(), 1900);
+  }
+  function celebrate(B) {   // once per milestone per phone; the first look at a goal only remembers where it is
+    const seen = LS.get('kibubu-goalms', {}) || {}; let ch = false;
+    goals().forEach(g => { const s = goalStatus(g), hit = MS.filter(([m]) => s.pct >= m).pop(), lvl = hit ? hit[0] : 0;
+      if (seen[g.id] === undefined) { seen[g.id] = lvl; ch = true; return; }
+      if (lvl > seen[g.id]) { seen[g.id] = lvl; ch = true; const card = B.querySelector('[data-gid="' + CSS.escape(g.id) + '"]'); confetti(card); K().toast(lvl >= 100 ? g.name + ' is fully funded! 🎉' : hit[1] + ' milestone on ' + g.name + '! ' + lvl + '% there 🎉'); }
+      else if (lvl < seen[g.id]) { seen[g.id] = lvl; ch = true; } });
+    if (ch) LS.set('kibubu-goalms', seen);
+  }
+  function goalChanges(o, v) {
+    const L = [];
+    if (o.name !== v.name) L.push(['Name', esc(o.name), esc(v.name)]);
+    if (+o.target !== +v.target) L.push(['Target', kes(o.target), kes(v.target)]);
+    if (dueOf(o) !== v.due) L.push(['By', monthLabel(dueOf(o)), monthLabel(v.due)]);
+    const tr = g => !g.acct && g.who ? 'Money added by hand' : g.acct && g.acct !== '*all' ? 'Balance of ' + g.acct : 'All savings together';
+    if (tr(o) !== tr(v)) L.push(['Progress counted from', esc(tr(o)), esc(tr(v))]);
+    if (ownerOf(o) !== v.who) L.push(['Whose goal', esc(ownerOf(o) === 'both' ? 'Both of you' : name(ownerOf(o))), esc(v.who === 'both' ? 'Both of you' : name(v.who))]);
+    if ((+o.saved || 0) !== (+v.saved || 0) && !v.acct) L.push(['Saved by hand', kes(+o.saved || 0), kes(+v.saved || 0)]);
+    return L;
   }
   function goalForm(g) {
     const A = K().ACCTS(), w = ownerOf(g);
@@ -600,7 +743,7 @@
     const Pd = periodOf(rp.kind, rp.ref || today()), X = analyse(Pd); curX = X;
     return '<div class="mpseg">' + [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year'], ['all', 'All']].map(([k, l]) => '<button data-rk="' + k + '" aria-pressed="' + (k === rp.kind) + '">' + l + '</button>').join('') + '</div>'
       + '<div class="mpnav">' + (rp.kind === 'all' ? '<span></span>' : '<button id="rp-prev" aria-label="Earlier">‹</button>') + '<b>' + esc(Pd.label) + '</b>' + (rp.kind === 'all' || Pd.to >= today() ? '<span></span>' : '<button id="rp-next" aria-label="Later">›</button>') + '</div>'
-      + analysisHtml(X) + '<button class="rppdf" id="rp-pdf"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg>Save as PDF</button>';
+      + '<div class="rpwrap"><div class="rpsticky" aria-hidden="true"><span>' + esc(Pd.label) + '</span><b>Spent ' + kes(X.A.spent) + '</b><i>' + X.score + '</i></div>' + analysisHtml(X) + '</div><button class="rppdf" id="rp-pdf"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg>Save as PDF</button>';
   }
   let curX = null;
   function saveList(key, list, note) { K().setSetting(key, list); K().toast(note); }
@@ -626,13 +769,35 @@
     if ($('gf-ok')) {
       $('gf-x').onclick = () => { edit = null; draw(); };
       $('gf-ok').onclick = () => {
-        const v = Object.assign(edit.v, { name: $('gf-n').value.trim() || 'Goal', target: +String($('gf-t').value).replace(/,/g, '') || 0, due: $('gf-b').value || addM(ymNow(), 12), acct: $('gf-a').value, who: $('gf-w').value, saved: +String($('gf-s').value).replace(/,/g, '') || 0 });
+        const v = Object.assign({}, edit.v, { name: $('gf-n').value.trim() || 'Goal', target: +String($('gf-t').value).replace(/,/g, '') || 0, due: $('gf-b').value || addM(ymNow(), 12), acct: $('gf-a').value, who: $('gf-w').value, saved: +String($('gf-s').value).replace(/,/g, '') || 0 });
         if (/^\d{4}-\d{2}$/.test(v.by || '')) v.by = S().who;   // an older format stored the month in 'by'
         if (!v.by) v.by = S().who;
         if (!v.target) return K().toast('Add a target amount');
-        const L = allGoals().slice(); if (edit.i >= 0) L[edit.i] = v; else L.push(v); edit = null; saveList('goals', L, 'Goal saved. ' + (v.who === 'both' ? 'You both' : name(v.who)) + ' will get reminders 5 times a day.'); writeSnap(true); draw();
+        const i = edit.i, commit = (msg) => { const L = allGoals().slice(); if (i >= 0) { const at = L.findIndex(x => x.id === v.id); L[at >= 0 ? at : i] = v; } else L.push(v); edit = null; saveList('goals', L, msg); writeSnap(true); draw(); };
+        if (i < 0) {   // a new goal: start the pace clock and celebrate
+          v.start = today(); commit('Goal set! ' + (v.who === 'both' ? 'You both' : name(v.who)) + ' will get a cheer 5 times a day.');
+          setTimeout(() => { const card = $('mp-body').querySelector('[data-gid="' + CSS.escape(v.id) + '"]'); if (card) { card.scrollIntoView({ block: 'center', behavior: 'smooth' }); confetti(card); } }, 650);
+          return;
+        }
+        const o = allGoals().find(x => x.id === v.id) || allGoals()[i], ch = goalChanges(o, v);
+        if (!ch.length) { edit = null; draw(); return K().toast('No changes to ' + o.name); }
+        const so = goalStatus(o), sn = goalStatus(v), mo = MS.filter(([m]) => so.pct >= m).length, mn = MS.filter(([m]) => sn.pct >= m).length;
+        K().dialog('<h3>Change this goal?</h3><p>Are you sure? Changing <b>' + esc(o.name) + '</b> changes the progress you have built on it so far.</p>'
+          + '<table class="gchg">' + ch.map(([k, a, b]) => '<tr><td>' + k + '</td><td>' + a + ' → ' + b + '</td></tr>').join('') + '</table>'
+          + '<p>Progress now: <b>' + Math.floor(so.pct) + '%</b> with ' + mo + ' of 4 milestones. After the change: <b>' + Math.floor(sn.pct) + '%</b> with ' + mn + ' of 4.</p><p>Your pace is measured again from today, and the milestone celebrations start over.</p>'
+          + '<div class="btns"><button class="btn red" id="gc-y">Yes, change it</button><button class="btn ghost" id="gc-n">Keep it as it is</button></div>', c => {
+          $('gc-n').onclick = c;
+          $('gc-y').onclick = () => { c(); v.start = today(); const seen = LS.get('kibubu-goalms', {}) || {}; delete seen[v.id]; LS.set('kibubu-goalms', seen); commit('Goal updated. Fresh start, same dream.'); };
+        });
       };
-      if ($('gf-del')) $('gf-del').onclick = () => { const L = allGoals().slice(); L.splice(edit.i, 1); edit = null; saveList('goals', L, 'Goal removed'); draw(); };
+      if ($('gf-del')) $('gf-del').onclick = () => {
+        const o = allGoals()[edit.i]; if (!o) return; const so = goalStatus(o), mo = MS.filter(([m]) => so.pct >= m).length, manual = !o.acct && o.who;
+        K().dialog('<h3>Delete this goal?</h3><p>Are you sure? Deleting <b>' + esc(o.name) + '</b> loses the progress you have built on it: <b>' + Math.floor(so.pct) + '%</b> of the way, ' + mo + ' of 4 milestones and its pace. Its reminders stop.</p><p>' + (manual ? 'The ' + kes(so.cur) + ' you recorded by hand for this goal is lost with it.' : 'The money itself stays in your accounts. Only this goal and its progress go.') + ' This cannot be undone.</p>'
+          + '<div class="btns"><button class="btn red" id="gd-n">Keep my goal</button><button class="btn ghost" id="gd-y">Yes, delete it</button></div>', c => {
+          $('gd-n').onclick = c;
+          $('gd-y').onclick = () => { c(); const L = allGoals().filter(x => x.id !== o.id); edit = null; saveList('goals', L, o.name + ' deleted'); draw(); };
+        });
+      };
     }
     B.querySelectorAll('[data-rk]').forEach(b => b.onclick = () => { if (b.dataset.rk === rp.kind) return; const d = PER.indexOf(b.dataset.rk) - PER.indexOf(rp.kind); morph(() => { rp = { kind: b.dataset.rk, ref: null }; showAll = false; draw(); }, d); });
     const mv = n => morph(() => { const Pd = shift(periodOf(rp.kind, rp.ref || today()), n); rp = { kind: rp.kind, ref: Pd.from > today() ? today() : Pd.from }; showAll = false; draw(); }, n);

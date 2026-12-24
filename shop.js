@@ -254,9 +254,43 @@
   }
   async function recordBuys(pk, d) {
     const ym = d.slice(0, 7), me = S().who, key = 'shopbuys:' + ym + ':' + me, mine = clone(((S().set || {})[key] || {}).v || {});
-    pk.forEach(x => (mine[x.it.id] = mine[x.it.id] || []).push({ q: x.q, p: x.p, d, t: Date.now() }));
+    pk.forEach(x => (mine[x.it.id] = mine[x.it.id] || []).push(Object.assign({ q: x.q, p: x.p, d, t: Date.now() }, x.x ? { x: x.x } : {})));
     await K.setSetting(key, mine);
   }
+  /* 35.1: a purchase follows its tracker entry. Purchases remember their entry id (x); when that entry is deleted the purchase
+     comes off the shopping list too. Purchases from before 35.1 are matched to entries by date and "Item × q @ p" in the note.
+     Each phone tidies only its own record (shopbuys:<month>:<me>), and only after a fresh sync. */
+  const rp = p => Math.round(n0(p) * 100) / 100, reEsc = x => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  function sweepBuys() {
+    try {
+      const me = S().who, set = S().set; if (!me || !set) return 0;
+      const st = window.KibubuGo && KibubuGo.Cloud && KibubuGo.Cloud.state ? KibubuGo.Cloud.state() : null;
+      if (!st || !st.last || Date.now() - st.last > 15 * 60000 || st.pending) return 0;
+      const all = K.allTx(), ids = new Set(all.map(t => t.id)), live = all.filter(t => t.type === 'Expenses' && !/L$/.test(t.id));
+      const names = {}; LISTS.forEach(([k]) => ((saved().v.lists || {})[k] || []).forEach(it => { names[it.id] = it.n; }));
+      let removed = 0;
+      Object.keys(set).filter(k => k.startsWith('shopbuys:') && k.endsWith(':' + me)).forEach(key => {
+        const v = (set[key] || {}).v || {}, out = {}; let gone = 0;
+        Object.keys(v).forEach(id => {
+          const keep = [], used = {};
+          (v[id] || []).forEach(b => {
+            if (Date.now() - (b.t || 0) < 120000) return keep.push(b);
+            if (b.x) { if (ids.has(b.x)) keep.push(b); else gone++; return; }
+            const nm = names[id]; if (!nm) return keep.push(b);
+            const sig = nm + ' × ' + b.q + ' @ ' + rp(b.p), re = new RegExp('(^|, )' + reEsc(sig) + '(?=,|$| \\(| —)');
+            const cnt = live.filter(t => t.d === b.d && re.test(t.note || '')).length, k2 = sig + '|' + b.d;
+            used[k2] = used[k2] || 0;
+            if (used[k2] < cnt) { used[k2]++; keep.push(b); } else gone++;
+          });
+          if (keep.length) out[id] = keep;
+        });
+        if (gone) { removed += gone; K.setSetting(key, out); }
+      });
+      if (removed && !P.hidden) setTimeout(draw, 300);
+      return removed;
+    } catch (e) { return 0; }
+  }
+  setInterval(() => { if (!document.hidden && S().who) sweepBuys(); }, 30000);
   const dirty = () => false;   // 28.4: budget edits are confirmed and saved one at a time, so nothing is ever left unsaved
   let field = false, mode = 'shop', adding = null;   // mode: 'shop' (live shopping) or 'plan' (budgeted items)
   function open(k, inField, m) { if (k) cur = k; if (m) mode = m; draft = clone(saved().v.lists); editing = null; adding = null; field = !!inField && picks().length > 0; P.hidden = false; draw(); }
@@ -465,7 +499,8 @@
         const acct = $('lg-a').value, d = $('lg-d').value || K.todayStr();
         for (const g of G) {   // 28.7: one entry per budget line and person, listing every item
           const note = g.items.map(x => x.it.n + ' × ' + x.q + ' @ ' + Math.round(x.p * 100) / 100).join(', ') + (g.w !== me ? ' (for ' + pname(g.w) + '\'s budget)' : '');
-          await K.addEntry({ type: 'Expenses', cat: g.cat, amt: String(Math.round(g.amt * 100) / 100), d, acct, note });
+          const eid = await K.addEntry({ type: 'Expenses', cat: g.cat, amt: String(Math.round(g.amt * 100) / 100), d, acct, note });
+          g.items.forEach(x => { x.x = eid; });
         }
         await recordBuys(pk, d);
         c(); if (onlyCart) pk.forEach(x => setPick(x.k, x.it.id, null)); else clearPicks();
@@ -592,6 +627,6 @@
     if (x.at > seenAt) { if (seenAt && x.by && x.by !== S().who) K.toast(((K.PEOPLE[x.by] || {}).name || 'Someone') + ' updated the shopping lists'); seenAt = x.at; LS.set('kibubu-shopseen', seenAt); if (!P.hidden && !editing && !adding && !field) draw(); }
   }
 
-  window.KS = { edgeBadge, testAlert: () => { testUntil = Date.now() + 6000; edgeBadge(); buzz(); setTimeout(edgeBadge, 6100); }, openField: () => open(null, true), _pdf: () => makePdf(picks()), open, planFor, covers, sync: () => { sync(); watch(); }, isOpen: () => !P.hidden, close, edgeOpen: () => !panel.hidden, closeEdge, _test: { totals, changes: () => changes() } };
+  window.KS = { sweepBuys, edgeBadge, testAlert: () => { testUntil = Date.now() + 6000; edgeBadge(); buzz(); setTimeout(edgeBadge, 6100); }, openField: () => open(null, true), _pdf: () => makePdf(picks()), open, planFor, covers, sync: () => { sync(); watch(); }, isOpen: () => !P.hidden, close, edgeOpen: () => !panel.hidden, closeEdge, _test: { totals, changes: () => changes() } };
   sync(); setTimeout(() => K.render(), 0);
 })();

@@ -150,6 +150,7 @@ main{max-width:760px;margin:0 auto}
 #svbub.dock-l{border-radius:0 22px 22px 0;padding:10px 14px 10px 12px}
 [data-ui] #svbub.dock-l{border-right:1px solid var(--line);border-left:0}
 .docking{transition:none!important;scale:1.08;opacity:.94;z-index:60!important;cursor:grabbing}
+.txchg{width:100%;border-collapse:collapse;margin:4px 0 12px;font-size:14.5px}.txchg td{padding:7px 4px;border-top:1px solid var(--line);vertical-align:top}.txchg td:first-child{color:var(--mute);width:30%}
 .bud.edit{cursor:pointer}.bud .tag{font-size:11px;font-weight:700;background:#ffe1d6;color:#c2300c;border-radius:999px;padding:1px 8px;margin-left:6px;vertical-align:middle}
 .budhint{color:var(--mute);font-size:14px;margin:12px 0}
 .dlg-in{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:20px;margin:6px 0 10px}
@@ -172,6 +173,26 @@ main{max-width:760px;margin:0 auto}
 .hero .ring{position:absolute;right:-90px;top:-70px;width:300px;height:300px;border-radius:50%;background:conic-gradient(#111 calc(var(--p)*1%),rgba(17,17,17,.14) 0);transition:--p .8s}
 .hero .ring::after{content:"";position:absolute;inset:44px;border-radius:50%;background:var(--red)}
 .hero .ring b{position:absolute;inset:0;display:grid;place-items:center;z-index:1;font:900 54px/1 var(--fh);padding:0 70px 0 0;padding-top:60px}
+.hero>.lab,.hero>.big,.hero>.of{z-index:2}
+/* 35.2: the money tank. The water level is what is left to spend; coins bubble up; tap the card to drop a coin in. Over budget: the tank runs dry and it rains. */
+.htank{position:absolute;left:0;right:0;bottom:0;height:calc(8% + var(--left,.5) * 64%);transition:height 1.4s cubic-bezier(.2,.8,.2,1);z-index:1;pointer-events:none}
+.htank .hbody{position:absolute;left:0;right:0;top:18px;bottom:0;background:linear-gradient(180deg,color-mix(in srgb,currentColor 16%,transparent),color-mix(in srgb,currentColor 7%,transparent))}
+.hwv{position:absolute;left:0;top:0;width:200%;height:20px;fill:color-mix(in srgb,currentColor 13%,transparent);animation:hwave 9s linear infinite}
+.hwv.w2{fill:color-mix(in srgb,currentColor 9%,transparent);animation-duration:14s;animation-direction:reverse;top:4px}
+@keyframes hwave{to{transform:translateX(-50%)}}
+.htank .hb{position:absolute;bottom:-10px;width:9px;height:9px;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.9),rgba(255,255,255,.25) 60%,transparent 70%);box-shadow:0 0 0 1px rgba(255,255,255,.25);opacity:0;animation:hcoin 7s cubic-bezier(.45,0,.55,1) infinite}
+.htank .hb:nth-of-type(1){left:12%;animation-delay:0s}.htank .hb:nth-of-type(2){left:30%;animation-delay:1.7s;width:10px;height:10px}.htank .hb:nth-of-type(3){left:48%;animation-delay:3.1s}
+.htank .hb:nth-of-type(4){left:64%;animation-delay:.9s;width:9px;height:9px}.htank .hb:nth-of-type(5){left:80%;animation-delay:4.2s}.htank .hb:nth-of-type(6){left:90%;animation-delay:2.4s;width:11px;height:11px}
+@keyframes hcoin{0%{opacity:0;transform:translate(0,0) scale(.6)}15%{opacity:.7}50%{transform:translate(6px,calc(-.5 * var(--rise,120px))) scale(1)}80%{opacity:.5}100%{opacity:0;transform:translate(-4px,calc(-1 * var(--rise,120px))) scale(1.15)}}
+.hero{--rise:calc(40px + var(--left,.5) * 180px)}
+.hero.dry .htank .hb{display:none}
+.hero.dry .hwv{animation-duration:16s}.hero.dry .htank .hbody{background:color-mix(in srgb,currentColor 18%,transparent)}
+.hdrop{position:absolute;z-index:3;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff7c2,#ffc83d 45%,#d99100);box-shadow:inset 0 0 0 2px rgba(150,90,0,.45),0 4px 10px rgba(0,0,0,.2);pointer-events:none;animation:hdrop .9s cubic-bezier(.5,0,.7,.4) forwards}
+.hdrop::after{content:"";position:absolute;inset:5px;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(138,90,0,.45)}
+@keyframes hdrop{0%{transform:translateY(-6px) rotateY(0) scale(.5);opacity:0}18%{opacity:1;transform:translateY(0) rotateY(120deg) scale(1)}100%{transform:translateY(var(--fall,200px)) rotateY(900deg) scale(.85);opacity:.15}}
+.hsplash{position:absolute;z-index:2;width:70px;height:16px;margin-left:-35px;border-radius:50%;border:2px solid color-mix(in srgb,currentColor 50%,transparent);pointer-events:none;animation:hsplash .7s ease-out forwards}
+@keyframes hsplash{from{transform:scale(.2);opacity:.9}to{transform:scale(1.8);opacity:0}}
+@media (prefers-reduced-motion:reduce){.hwv,.htank .hb{animation:none!important}.htank .hb{display:none}}
 .hero .lab{position:relative;font-weight:700;font-size:15px;max-width:18ch}
 .hero .big{position:relative;margin-top:auto;font:900 clamp(60px,17vw,108px)/.88 var(--fh);letter-spacing:-.02em}
 .hero .big small{font-size:.38em;letter-spacing:0;margin-right:6px}
@@ -214,6 +235,7 @@ h2.sec button{font:600 14px var(--fb);color:var(--red);min-height:44px}
     <div class="lab" id="herolab">Left to spend this month</div>
     <div class="big num" id="herobig"><small>KES</small>0</div>
     <div class="of" id="heroof"></div>
+    <div class="htank" aria-hidden="true"><svg class="hwv w1" viewBox="0 0 800 40" preserveAspectRatio="none"><path d="M0 20 Q50 4 100 20 T200 20 T300 20 T400 20 T500 20 T600 20 T700 20 T800 20 V40 H0Z"/></svg><svg class="hwv w2" viewBox="0 0 800 40" preserveAspectRatio="none"><path d="M0 22 Q50 34 100 22 T200 22 T300 22 T400 22 T500 22 T600 22 T700 22 T800 22 V40 H0Z"/></svg><div class="hbody"></div><i class="hb"></i><i class="hb"></i><i class="hb"></i><i class="hb"></i><i class="hb"></i><i class="hb"></i></div>
   </div>
   <p class="basenote" id="basenote" hidden></p>
   <div id="ai-home"></div>
@@ -956,8 +978,15 @@ html,body{overscroll-behavior-y:none}
 /* 31.2 modern motion */
 html[data-vtm] main{view-transition-name:kbpage}
 html[data-vtm] #tabs [aria-current]{view-transition-name:kbtab}
-::view-transition-old(kbpage){animation:kbOut .26s cubic-bezier(.4,0,.2,1) both}
-::view-transition-new(kbpage){animation:kbIn .42s cubic-bezier(.2,.8,.2,1) both}
+/* 35.2: during a tab change the bottom bar, the savings bubble and the side tab stay solid and on top: the sliding page used to be drawn over them */
+html[data-vtm] nav.tabs{view-transition-name:kbnav}
+html[data-vtm] #svbub{view-transition-name:kbsv}
+html[data-vtm] #edgetab{view-transition-name:kbedge}
+::view-transition-group(kbnav),::view-transition-group(kbsv),::view-transition-group(kbedge){animation:none}
+::view-transition-old(kbnav),::view-transition-old(kbsv),::view-transition-old(kbedge){display:none}
+::view-transition-new(kbnav),::view-transition-new(kbsv),::view-transition-new(kbedge){animation:none;opacity:1}
+::view-transition-old(kbpage){animation:kbOut .16s cubic-bezier(.4,0,1,1) both}
+::view-transition-new(kbpage){animation:kbIn .38s .07s cubic-bezier(.2,.8,.2,1) both}
 html[data-vt=back]::view-transition-old(kbpage){animation-name:kbOutB}
 html[data-vt=back]::view-transition-new(kbpage){animation-name:kbInB}
 ::view-transition-group(kbtab){animation-duration:.45s;animation-timing-function:cubic-bezier(.2,.9,.25,1.12)}
@@ -1086,9 +1115,9 @@ const QUOTES = [
  {"k":"Modern","t":"Small daily improvements over time lead to stunning results.","e":"","s":"Robin Sharma"}
 ]
 ;
-const APP_VERSION = 35.0; window.KIBUBU_VERSION = APP_VERSION;
+const APP_VERSION = 35.2; window.KIBUBU_VERSION = APP_VERSION;
 const APP_RELEASED = '22 December 2026';
-const WHATS_NEW = ['Changing a budget now asks you to confirm first and shows what changes', 'A new budget that is not in the workbook is marked New for its first month', 'Tap an open budget line again to close it', 'Hold and drag the savings bubble or the side tab up, down, or to the left or right edge. Kibubu remembers where you put them'];
+const WHATS_NEW = ['Goals got a glow-up: progress rings, milestones, your daily pace and a fresh cheer every time you look', 'Changing or deleting a goal, or a logged entry, now asks first and shows what changes', 'The report now comes alive as you scroll', 'Deleting a shopping entry now takes its items off the shopping list too (and tidies up earlier deletions)', 'Changing a budget now asks you to confirm first and shows what changes', 'A new budget that is not in the workbook is marked New for its first month', 'Tap an open budget line again to close it', 'Hold and drag the savings bubble or the side tab up, down, or to the left or right edge. Kibubu remembers where you put them'];
 const PEOPLE = { henry: { name: 'Henry', i: 'H', cls: '' }, essie: { name: 'Essie', i: 'E', cls: 'e' } };
 const DEFAULT_PIN = '2027';
 const $ = id => document.getElementById(id);
@@ -1264,6 +1293,7 @@ function unlock(w, isDefault) {
 }
 function lockApp(keep) {
   try { nextLock(); } catch (e) {}
+  setTimeout(unwindBack, 0);   // 35.1: drop the back traps, so back on the lock screen closes Kibubu as before
   $('nudge').hidden = true; $('svbub').hidden = true; $('svpanel').hidden = true; if ($('edgetab')) { $('edgetab').hidden = true; window.KS && KS.closeEdge(); } S.devAs = false; drawPeople(false);
   if (!keep && phoneOwner()) keep = phoneOwner();
   S.who = null; pick = keep || null; entry = ''; drawDots(); closeSheet(); try { $('dlg').hidden = true; } catch (e) {} applySkin(); drawBioLock();
@@ -1420,15 +1450,16 @@ function render() {
   if (S.tab === 'home') {
     const pct = pE ? Math.round(spent / pE * 100) : 0;
     $('hero').style.setProperty('--p', Math.min(100, pct));
+    $('hero').style.setProperty('--left', pE ? Math.max(0, Math.min(1, 1 - spent / pE)).toFixed(3) : .5); $('hero').classList.toggle('dry', !!pE && spent > pE);
     $('ringpct').textContent = pE ? pct + '%' : '–';
     if (pE) {
       const left = pE - spent;
       $('herolab').textContent = left >= 0 ? 'Left to spend in ' + MONTHS[+S.month.slice(5) - 1] : 'Over the plan in ' + MONTHS[+S.month.slice(5) - 1];
-      $('herobig').innerHTML = '<small>KES</small>' + (left < 0 ? '−' : '') + fmt(left);
+      heroCount(left);
       $('heroof').textContent = 'Spent ' + fmt(spent) + ' of ' + fmt(pE) + ' planned';
     } else {
       $('herolab').textContent = 'Spent in ' + MONTHS[+S.month.slice(5) - 1];
-      $('herobig').innerHTML = '<small>KES</small>' + fmt(spent);
+      heroCount(spent);
       $('heroof').textContent = 'No plan for this month in Budget Planning';
     }
     const st = (id, v, p) => { $('s-' + id).textContent = (v < 0 ? '−' : '') + fmt(v); $('s-' + id + 'p').textContent = p ? 'of ' + fmt(p) + ' plan' : 'no plan'; $('s-' + id + 'b').style.width = (p ? Math.max(0, Math.min(100, v / p * 100)) : 0) + '%'; };
@@ -1860,8 +1891,30 @@ async function addEntry(D0) {
   outbox.push({ id, data }); const ld = linkedData(data, D); if (ld) outbox.push({ id: id + 'L', data: ld });
   saveOutbox(); flushOutbox(); render(); return id;
 }
+/* 35.2: changing a logged entry asks first and shows exactly what changes */
+function txChanges(old, D, amt) {
+  const L = [], lk = linkOf(old.id), f = n => 'KES ' + fmt(Math.abs(+n || 0)), dd = d => d ? new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+  if (old.type !== D.type) L.push(['Type', old.type, D.type]);
+  if (old.cat !== D.cat) L.push(['Category', old.cat, D.cat]);
+  if (Math.abs((+old.amt || 0) - amt) > 0.004) L.push(['Amount', f(old.amt), f(amt)]);
+  if (old.d !== D.d) L.push(['Date', dd(old.d), dd(D.d)]);
+  if (D.acct !== undefined && D.type !== 'Transfer' && ((lk && lk.cat) || '') !== (D.acct || '')) L.push(['Account', (lk && lk.cat) || 'None', D.acct || 'None']);
+  if ((old.note || '') !== (D.note || '').trim()) L.push(['Note', old.note || '—', (D.note || '').trim() || '—']);
+  if ((old.story || '') !== (D.story || '').trim()) L.push(['Story', old.story ? 'changed' : '—', (D.story || '').trim() ? 'new text' : 'removed']);
+  return L;
+}
 $('savebtn').onclick = async () => {
   const D = normDraft(S.draft), amt = +D.amt * (D.type === 'Savings' ? D.sign : 1);
+  if (S.editId && !S.editOk) {
+    const old = allTx().find(t => t.id === S.editId) || {}, ch = txChanges(old, D, amt);
+    if (!ch.length) { toast('No changes'); S.editId = null; closeSheet(); return; }
+    dialog('<h3>Save changes to this entry?</h3><p>Are you sure you want to change this ' + esc(old.type || 'entry').toLowerCase() + ' entry? Balances, the budget and reports update, and ' + (S.who === 'henry' ? 'Essie' : 'Henry') + ' sees the change.</p><table class="txchg">' + ch.map(([k, a, b]) => '<tr><td>' + esc(k) + '</td><td>' + esc(a) + ' → <b>' + esc(b) + '</b></td></tr>').join('') + '</table><div class="btns"><button class="btn red" id="ec-y">Yes, save changes</button><button class="btn ghost" id="ec-n">Go back</button></div>', close => {
+      $('ec-n').onclick = close;
+      $('ec-y').onclick = () => { close(); S.editOk = true; $('savebtn').click(); };
+    });
+    return;
+  }
+  S.editOk = false;
   $('savebtn').disabled = true;
   try {
     if (D.acct !== undefined && S.draft.type !== 'Transfer') { try { localStorage.setItem(acctKey(D.type), D.acct || ''); } catch (e) {} }
@@ -1893,7 +1946,7 @@ $('delbtn').onclick = () => {
   const t = allTx().find(x => x.id === S.editId); if (!t) return;
   const lk = linkOf(t.id);
   const R = ['Wrongly added', 'Duplicate', 'Wrong amount', 'Wrong category', 'Other'];
-  dialog('<h3>Delete this entry?</h3><p>' + esc(t.cat) + ' · KES ' + fmt(t.amt) + ' on ' + esc(t.d) + (lk ? '. The matching ' + esc(lk.cat) + ' line goes too.' : '.') + '</p><p style="font-weight:700;margin-bottom:0">Why are you deleting it?</p><div class="reasons" id="d-r">' + R.map(r => '<button class="chip" data-r="' + r + '" aria-pressed="false">' + r + '</button>').join('') + '</div><input id="d-t" class="dlg-in" style="font-size:16px" maxlength="80" placeholder="Add a note (optional)"><div class="err" id="d-e"></div><div class="btns"><button class="btn red" id="d-y">Delete</button><button class="btn ghost" id="d-n">Keep it</button></div>', close => {
+  dialog('<h3>Delete this entry?</h3><p>Are you sure? <b>' + esc(t.cat) + ' · KES ' + fmt(Math.abs(t.amt)) + '</b> on ' + esc(t.d) + (lk ? ' and its matching ' + esc(lk.cat) + ' line' : '') + ' will be removed. Balances, the budget and reports update' + (t.note && t.note.includes(' × ') ? ', and its items come off the shopping list' : '') + '. This cannot be undone.</p><p style="font-weight:700;margin-bottom:0">Why are you deleting it?</p><div class="reasons" id="d-r">' + R.map(r => '<button class="chip" data-r="' + r + '" aria-pressed="false">' + r + '</button>').join('') + '</div><input id="d-t" class="dlg-in" style="font-size:16px" maxlength="80" placeholder="Add a note (optional)"><div class="err" id="d-e"></div><div class="btns"><button class="btn red" id="d-y">Delete</button><button class="btn ghost" id="d-n">Keep it</button></div>', close => {
     let why = '';
     $('d-r').onclick = e => { const c = e.target.closest('.chip'); if (!c) return; why = c.dataset.r; document.querySelectorAll('#d-r .chip').forEach(x => x.setAttribute('aria-pressed', String(x === c))); };
     $('d-n').onclick = close;
@@ -1902,6 +1955,7 @@ $('delbtn').onclick = () => {
       const reason = why + ($('d-t').value.trim() ? ': ' + $('d-t').value.trim() : '') + ' (' + PEOPLE[S.who].name + ')';
       await removeTx(t.id, reason); if (lk) await removeTx(lk.id, reason);
       render(); close(); closeSheet(); toast('Deleted');
+      if (window.KS && KS.sweepBuys) [4000, 20000, 130000].forEach(ms => setTimeout(KS.sweepBuys, ms));   // 35.1: take its items off the shopping list too
     };
   });
 };
@@ -2297,6 +2351,23 @@ $('biobtn').onclick = async () => {
   } catch (e) { lockMsg(e && e.name === 'NotAllowedError' ? 'Fingerprint cancelled. Try again or use your PIN.' : 'Fingerprint did not work. Use your PIN.'); }
 };
 
+/* 35.2: the home number rolls to its new value (ease-out, 900 ms) instead of jumping */
+function heroCount(to) {
+  const el = $('herobig'), from = el.__v === undefined ? (S.hideBal ? to : 0) : el.__v, put = v => { el.innerHTML = '<small>KES</small>' + (v < 0 ? '−' : '') + fmt(Math.abs(Math.round(v))); };
+  el.__v = to; cancelAnimationFrame(el.__raf);
+  if (from === to || matchMedia('(prefers-reduced-motion: reduce)').matches) return put(to);
+  const t0 = performance.now(), d = 900, step = t => { const k = Math.min(1, (t - t0) / d), e = 1 - Math.pow(2, -10 * k); put(from + (to - from) * (k >= 1 ? 1 : e)); if (k < 1) el.__raf = requestAnimationFrame(step); };
+  el.__raf = requestAnimationFrame(step);
+}
+/* 35.2: tap the home card to drop a coin into the money tank */
+$('hero').addEventListener('click', e => {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const H = $('hero'), r = H.getBoundingClientRect(), x = e.clientX - r.left, tank = H.querySelector('.htank'), wl = tank.getBoundingClientRect().top - r.top;
+  const c = document.createElement('i'); c.className = 'hdrop'; c.style.left = x + 'px'; c.style.top = Math.max(8, e.clientY - r.top - 40) + 'px'; c.style.setProperty('--fall', Math.max(30, wl - (e.clientY - r.top - 40) + 6) + 'px'); H.appendChild(c);
+  setTimeout(() => { const sp = document.createElement('i'); sp.className = 'hsplash'; sp.style.left = x + 'px'; sp.style.top = (wl - 2) + 'px'; H.appendChild(sp); setTimeout(() => sp.remove(), 750); try { localStorage.getItem('kibubu-haptics') !== 'off' && navigator.vibrate && navigator.vibrate([8, 30, 8]); } catch (x) {} }, 760);
+  setTimeout(() => c.remove(), 950);
+});
+
 /* ---------- 35.0: movable docks (savings bubble, side tab) ----------
    Hold, or drag up or down, to move. Drop on either half of the screen to stick to that edge.
    The spot is kept in this phone's storage (kibubu-dock-<name>), which logging out does not clear. */
@@ -2610,7 +2681,16 @@ async function loadWB() {
 
 /* ---------- Android back button / back swipe: step back inside Kibubu instead of closing ---------- */
 const tabTrail = [];
-function armBack() { try { if (!(history.state && history.state.kb)) history.pushState({ kb: 1 }, ''); } catch (e) {} }
+/* 35.1: Chrome skips back-trap entries that a page adds without a tap, so a back swipe sometimes left Kibubu without asking.
+   Now up to 3 trap entries are kept, each added only right after a tap or key press (one per tap), and none from inside a back step. */
+function armBack() {
+  try {
+    const n = (history.state && history.state.kb) || 0, act = !navigator.userActivation || navigator.userActivation.isActive;
+    if (n < 3 && act && S.who && $('lock').hidden && $('verify').hidden) history.pushState({ kb: n + 1 }, '');
+  } catch (e) {}
+}
+['click', 'keydown'].forEach(ev => addEventListener(ev, () => armBack(), true));
+function unwindBack() { try { const n = (history.state && history.state.kb) || 0; if (n) history.go(-n); } catch (e) {} }
 function stepBack() {
   if (window.KS && KS.edgeOpen()) { KS.closeEdge(); return; }
   if (!$('dlg').hidden) { $('dlg').hidden = true; $('dlgbox').innerHTML = ''; return; }
@@ -2629,7 +2709,7 @@ function stepBack() {
 }
 addEventListener('popstate', () => {
   if (!S.who || !$('lock').hidden || !$('verify').hidden) return;      // on the lock screen the next back closes Kibubu as normal
-  stepBack(); armBack();
+  stepBack();
 });
 
 /* ---------- hide balances ---------- */
