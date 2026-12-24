@@ -31,8 +31,8 @@
     if (r - due > 15 * 864e5) due = new Date(r.getFullYear(), r.getMonth() + 1, b.due, 12);
     return { due, from: iso(new Date(due - 15 * 864e5)), to: iso(new Date(+due + 15 * 864e5)) };
   }
-  function billStatus(b, ref) {
-    const c = cycle(b, ref), pays = mains().filter(t => t.type === 'Expenses' && t.cat === b.cat && t.d >= c.from && t.d < c.to);
+  function billStatus(b, ref, rows) {   // 35.5: rows = workbook history + Kibubu (the report passes them); default Kibubu entries
+    const c = cycle(b, ref), pays = (rows || mains()).filter(t => t.type === 'Expenses' && t.cat === b.cat && t.d >= c.from && t.d < c.to);
     const paid = pays.reduce((a, t) => a + Math.abs(t.amt), 0), amt = +b.amt || 0, left = Math.max(0, Math.round((amt - paid) * 100) / 100);
     const daysTo = Math.round((c.due - dOf(ref || today())) / 864e5);
     return { c, paid, amt, left, done: amt > 0 ? left <= 0 : paid > 0, daysTo, pays };
@@ -243,7 +243,12 @@
     if (months && months.steady !== null) ins.push('Monthly spending ' + (months.steady < 20 ? 'is steady' : months.steady < 45 ? 'swings a little' : 'swings a lot') + ' (about ' + months.steady + '% up or down from the average month).');
     const fees = P.kind === 'month' ? ['henry', 'essie'].reduce((a, w) => a + (fzState(w).fees[P.from.slice(0, 7)] || 0), 0) : 0;
     const nowIn = today() >= P.from && today() <= P.to;   // 35.4: this month shows the bill you are paying now (a payment on the 24th counts for the next due date)
-    const bl = P.kind === 'month' ? bills().map(b => [b, billStatus(b, nowIn ? today() : P.from.slice(0, 7) + '-' + pad(Math.min(b.due, 28)))]) : [];
+    const exRows = rows.filter(x => x.type === 'Expenses');
+    const bl = P.kind === 'month' ? bills().map(b => { const s = billStatus(b, nowIn ? today() : P.from.slice(0, 7) + '-' + pad(Math.min(b.due, 28)), exRows);
+      // 35.5: nothing at all was logged around the due date (a gap in tracking): say "no record", not "not paid"
+      if (!s.done && !s.paid && s.c.due <= dOf(today())) { const a = iso(new Date(+s.c.due - 7 * 864e5)), z = iso(new Date(+s.c.due + 7 * 864e5)); s.norec = !rows.some(x => x.d >= a && x.d <= z); }
+      return [b, s]; }) : [];
+    const logged = rows.filter(x => x.d >= P.from && x.d <= P.to).length;
     // ---- 31.2: score, watch list, forecast, running totals ----
     const isNow = P.from <= today() && P.to >= today(), frac = total ? elapsed / total : 1;
     const ratio = planSoFar > 0 ? A.spent / planSoFar : null, keptRate = A.income > 0 ? (A.income - A.spent) / A.income : null, potRate = A.income > 0 ? A.pots / A.income : null;
@@ -256,7 +261,7 @@
     const watch = isNow && P.kind !== 'day' && frac > 0 && frac < 1 ? lines.filter(x => x.plan > 0 && !billCats.has(x.c) && x.act > 0).map(x => ({ c: x.c, proj: x.act / frac, plan: x.plan, act: x.act })).filter(x => x.proj > x.plan * 1.05 && x.act <= x.plan * 1.5).sort((a, b) => (b.proj - b.plan) - (a.proj - a.plan)).slice(0, 4) : [];
     const forecast = isNow && P.kind !== 'day' && P.kind !== 'all' && frac > 0 && frac < 1 ? A.spent / frac : null;
     let run = 0; const cum = (P.kind === 'week' || P.kind === 'month') ? trend.map((t, i) => ({ label: t.label, k: t.k, v: t.k <= today() ? (run += t.spent) : null, pace: planTot * (i + 1) / trend.length })) : [];
-    return { score, grade, scoreWhy, watch, forecast, cum, isNow, deep, P, Pv, A, B, plan, planTot, planSoFar, cats, lines, over, movers, big, dow, who, trend, elapsed, total, avg, proj, ins, fees, bl, goals: goals().map(g => [g, goalStatus(g)]) };
+    return { logged, score, grade, scoreWhy, watch, forecast, cum, isNow, deep, P, Pv, A, B, plan, planTot, planSoFar, cats, lines, over, movers, big, dow, who, trend, elapsed, total, avg, proj, ins, fees, bl, goals: goals().map(g => [g, goalStatus(g)]) };
   }
   // ---- 31.2: report visuals (screen) ----
   const kf = n => { const a = Math.abs(n); return (n < 0 ? '−' : '') + (a >= 1e6 ? (a / 1e6).toFixed(a >= 1e7 ? 0 : 1) + 'M' : a >= 1e3 ? (a / 1e3).toFixed(a >= 1e4 ? 0 : 1) + 'k' : Math.round(a)); };
@@ -332,6 +337,7 @@
     if (X.movers.length) h += '<div class="rpcard"><h5>Biggest changes</h5>' + X.movers.slice(0, 4).map(m => '<div class="rprow"><span>' + esc(m.c) + '</span><b class="' + (m.d > 0 ? 'neg' : 'pos') + '">' + (m.d > 0 ? '+' : '−') + kf(Math.abs(m.d)) + '</b></div>').join('') + '</div>';
     if (X.P.kind === 'day' && X.big.length) h += '<div class="rpcard"><h5>Today\'s spends</h5>' + X.big.map(x => '<div class="rprow"><span>' + esc(x.cat) + (x.note ? ' <small class="rpmute">' + esc(String(x.note).slice(0, 28)) + '</small>' : '') + '</span><b>' + kf(x.amt) + '</b></div>').join('') + '</div>';
     if (X.bl.length) h += '<div class="rpcard"><h5>Bills</h5>' + X.bl.map(([b, s]) => { const pc = s.amt ? Math.min(100, s.paid / s.amt * 100) : (s.paid ? 100 : 0), dl = s.c.due.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }), col = s.done ? 'var(--pos,#1a7f4b)' : s.paid ? '#f0a21a' : 'var(--neg,#c2362b)';
+        if (s.norec) return '<div class="rpbill"><div class="rprow"><span>' + esc(b.name) + '<small> · due ' + dl + '</small></span><b style="color:var(--mute)">No record</b></div><div class="rpbsub">Nothing was logged around ' + dl + '. If you paid it, <button class="rplink" data-recbill="' + esc(b.id) + '" data-due="' + iso(s.c.due) + '" data-amt="' + (s.left || s.amt) + '">record the payment</button>.</div></div>';
         return '<div class="rpbill"><div class="rprow"><span>' + esc(b.name) + '<small> · due ' + dl + '</small></span><b style="color:' + col + '">' + (s.done ? '✓ Paid ' + kf(s.paid) : s.paid ? 'Part paid' : 'Not paid') + '</b></div>'
           + '<div class="rpbtrack"><i class="rpgrow" style="width:' + pc.toFixed(1) + '%;background:' + col + '"></i></div><div class="rpbsub">' + (s.done ? kf(s.paid) + ' of ' + kf(s.amt) + ' · all done' : s.paid ? kf(s.paid) + ' paid · <b>' + kf(s.left) + ' left</b> of ' + kf(s.amt) : kf(s.amt) + ' to pay') + '</div></div>'; }).join('') + '</div>';
     if (X.goals.length && X.P.kind !== 'day' && X.P.kind !== 'week') h += '<div class="rpcard"><h5>Goals</h5>' + X.goals.map(([g, s]) => '<div class="rprow"><span>' + esc(g.name) + '</span><b>' + Math.round(s.pct) + '%</b></div><div class="rpbtrack"><i style="width:' + s.pct + '%;background:' + C.pots + '"></i></div>').join('') + '</div>';
@@ -402,7 +408,7 @@
     }
     if (D.months) { yy = card(96, 'The average month'); [['Income', kf(D.months.avgIncome)], ['Spending', kf(D.months.avgSpent)], ['Kept', kf(D.months.avgKept)]].forEach(([l, v], i) => { text(56 + i * 160, yy - 4, l, 8.5, false, '#7a8194'); text(56 + i * 160, yy - 20, v, 13, true); }); text(56, yy - 42, 'Money left over in ' + D.months.surplus + ' of ' + D.months.n + ' months  -  over budget in ' + D.months.overBudget + ' of ' + D.months.n + (D.months.steady !== null ? '  -  monthly swing +/-' + D.months.steady + '%' : ''), 9.5); y -= 96; }
     if (X.movers.length) { const mv = X.movers.slice(0, 4); yy = card(34 + mv.length * 16, 'Biggest changes'); mv.forEach((m, i) => { text(56, yy - 4 - i * 16, m.c, 10); text(540, yy - 4 - i * 16, (m.d > 0 ? '+' : '-') + kes(Math.abs(m.d)), 10, true, m.d > 0 ? '#e5484d' : '#1fb37a', true); }); y -= 34 + mv.length * 16; }
-    if (X.bl.length) { yy = card(34 + X.bl.length * 16, 'Bills'); X.bl.forEach(([b, s], i) => { text(56, yy - 4 - i * 16, b.name, 10); text(540, yy - 4 - i * 16, s.done ? 'Paid ' + kes(s.paid) : s.paid ? kes(s.paid) + ' paid, ' + kes(s.left) + ' left' : 'Not paid (' + kes(s.amt) + ')', 10, true, s.done ? '#1fb37a' : s.paid ? '#c98100' : '#1a1f2b', true); }); y -= 34 + X.bl.length * 16; }
+    if (X.bl.length) { yy = card(34 + X.bl.length * 16, 'Bills'); X.bl.forEach(([b, s], i) => { text(56, yy - 4 - i * 16, b.name, 10); text(540, yy - 4 - i * 16, s.norec ? 'No record' : s.done ? 'Paid ' + kes(s.paid) : s.paid ? kes(s.paid) + ' paid, ' + kes(s.left) + ' left' : 'Not paid (' + kes(s.amt) + ')', 10, true, s.done ? '#1fb37a' : s.paid ? '#c98100' : '#1a1f2b', true); }); y -= 34 + X.bl.length * 16; }
     if (X.goals.length && X.P.kind !== 'day' && X.P.kind !== 'week') { yy = card(34 + X.goals.length * 26, 'Goals'); X.goals.forEach(([g, s], i) => { const ly = yy - i * 26; text(56, ly - 4, g.name + ' - ' + kes(s.target) + ' by ' + monthLabel(dueOf(g)), 9.5); text(540, ly - 4, Math.round(s.pct) + '%', 10, true, '#1a1f2b', true); rect(56, ly - 16, 484, 5, '#e3e6ee'); rect(56, ly - 16, s.pct / 100 * 484, 5, '#6c8cff'); }); y -= 34 + X.goals.length * 26; }
     const objs = ['<< /Type /Catalog /Pages 2 0 R >>', null, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'], kids = [];
     pages.forEach((p, i) => { p.push('0.55 0.58 0.65 rg BT /F1 8 Tf 40 28 Td (' + pe('Kibubu  -  ' + X.P.label + '  -  made ' + new Date().toLocaleDateString('en-GB') + '  -  page ' + (i + 1) + ' of ' + pages.length) + ') Tj ET'); const c = p.join('\n'); objs.push('<< /Length ' + c.length + ' >>\nstream\n' + c + '\nendstream'); const cid = objs.length; objs.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' + cid + ' 0 R >>'); kids.push(objs.length); });
@@ -435,6 +441,11 @@
   .mptabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);box-shadow:none}
   .mpbody{flex:1;overflow-y:auto;padding:2px 16px 28px;overscroll-behavior:contain}
   .mpbody h4{margin:18px 2px 8px;font:800 12px/1 var(--fb);letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+  .rplink{display:inline;padding:0;font:inherit;font-weight:700;color:var(--red);text-decoration:underline;text-underline-offset:2px}
+  .rpempty{text-align:center;padding:26px 10px 6px;animation:gIn .6s cubic-bezier(.22,1,.36,1) both}.rpempty b{display:block;font:800 20px/1.25 var(--fh);margin:12px 0 8px}.rpempty p{color:var(--mute);font-size:14.5px;line-height:1.5;max-width:34ch;margin:0 auto 14px}
+  .rpempty .mpadd{display:inline-flex;align-items:center;justify-content:center;width:auto;min-height:50px;padding:0 24px;border:0;border-radius:999px;background:var(--ink);color:var(--bg);font-weight:800;margin:4px 0 10px;box-shadow:0 10px 24px -12px rgba(0,0,0,.5)}
+  .rpeic{width:72px;height:72px;margin:0 auto;border-radius:22px;display:grid;place-items:center;background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}.rpeic svg{width:38px;height:38px;fill:none;stroke:var(--mute);stroke-width:2.4;stroke-linecap:round}
+  .bfl{display:grid;gap:8px;margin:6px 0 12px}.bfrow{display:flex;align-items:center;gap:10px;font-weight:600}.bfrow span{flex:1}.bfrow small{color:var(--mute);font-weight:500}.bfrow input[type=checkbox]{width:20px;height:20px}.bfa{width:96px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:16px;text-align:right}
   .rpbill{padding:4px 0 8px}.rpbill small{color:var(--mute);font-weight:500}.rpbill .rpbtrack{margin:2px 0 4px}.rpbsub{font-size:12.5px;color:var(--mute)}.rpbsub b{color:var(--ink)}
   .chkrow{display:flex!important;gap:10px;align-items:flex-start;font-weight:600;font-size:13.5px}.chkrow input{width:20px;height:20px;flex:none;margin-top:2px}
   .mpcard{background:var(--card);border-radius:18px;padding:14px;box-shadow:inset 0 0 0 1px var(--line);margin-bottom:10px}
@@ -756,12 +767,41 @@
         + (st.log.length ? '<p class="mpmute" style="margin-top:8px">' + st.log.slice(0, 5).map(x => esc(x.d) + ': ' + (x.kind === 'draw' ? 'borrowed ' + kes(x.amt) + (x.fee ? ' (fee ' + kes(x.fee) + ')' : '') : 'repaid ' + kes(x.amt))).join('<br>') + '</p>' : '') + '</div>'; }).join('')
       + '<p class="mpmute">Kibubu reads Fuliza messages as they arrive. The fee goes to M-Pesa on hold for you to approve (under Fuliza). Repayments are not new spending, because the original payment is already logged, so they only lower what you owe.</p>';
   }
+  /* 35.5: a period with no entries at all (tracking paused) */
+  function gapAround(P) {
+    const ds = rowsAll().map(x => x.d).sort(), before = ds.filter(d => d < P.from).pop(), after = ds.find(d => d > P.to);
+    const f = d => dOf(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    return before && after ? 'between ' + f(before) + ' and ' + f(after) : before ? 'after ' + f(before) : after ? 'before ' + f(after) : '';
+  }
+  function emptyPeriod(Pd) {
+    const g = gapAround(Pd), isMonth = rp.kind === 'month' && Pd.to >= firstDay();   // no back-filling before tracking began
+    return '<div class="rpempty"><div class="rpeic" aria-hidden="true"><svg viewBox="0 0 48 48"><rect x="8" y="10" width="32" height="30" rx="6"/><path d="M8 18h32M16 6v8M32 6v8M18 28h12"/></svg></div><b>Nothing was recorded for ' + esc(Pd.label) + '</b>'
+      + '<p>Neither Kibubu nor the workbook has any entries ' + (g ? g : 'for this period') + ', so there is nothing honest to analyse. Your bills were probably paid; they just were not logged.</p>'
+      + (isMonth && bills().length ? '<button class="mpadd" id="rp-backfill">Record ' + esc(Pd.label.split(' ')[0]) + '’s bills</button><p class="mpmute">Adds the bills you tick as paid, dated on their due dates. You choose whether they come out of an account.</p>' : '') + '</div>';
+  }
+  function backfill(ym) {
+    const L = bills(), A = K().ACCTS(), lab = monthLabel(ym);
+    K().dialog('<h3>Record ' + esc(lab) + '’s bills</h3><p>Tick what was paid and check the amounts. Each is logged as an expense on its due date.</p><div class="bfl">'
+      + L.map((b, i) => '<label class="bfrow"><input type="checkbox" data-bf="' + i + '" checked><span>' + esc(b.name) + '<small> · ' + ord(b.due) + ' ' + esc(lab.split(' ')[0]) + '</small></span><input class="bfa" data-bfa="' + i + '" inputmode="decimal" value="' + (+b.amt || '') + '"></label>').join('')
+      + '</div><label style="font-weight:600;font-size:14px">Paid from<select id="bf-acc" class="dlg-in" style="font-size:16px"><option value="">No account (balances stay as they are)</option>' + A.map(a => '<option>' + esc(a) + '</option>').join('') + '</select></label>'
+      + '<div class="btns"><button class="btn red" id="bf-y">Record them</button><button class="btn ghost" id="bf-n">Cancel</button></div>', c => {
+      $('bf-n').onclick = c;
+      $('bf-y').onclick = async () => {
+        const acct = $('bf-acc').value, pick = L.map((b, i) => ({ b, on: document.querySelector('[data-bf="' + i + '"]').checked, amt: +String(document.querySelector('[data-bfa="' + i + '"]').value).replace(/,/g, '') || 0 })).filter(x => x.on && x.amt > 0);
+        if (!pick.length) return c();
+        c();
+        for (const x of pick) await K().addEntry({ type: 'Expenses', cat: x.b.cat, amt: String(x.amt), d: ym + '-' + pad(Math.min(x.b.due, 28)), acct, note: x.b.name + ' (recorded later)' });
+        K().toast(pick.length + (pick.length === 1 ? ' bill' : ' bills') + ' recorded for ' + lab + ' · KES ' + fmt(pick.reduce((a, x) => a + x.amt, 0)));
+        setTimeout(() => draw(), 400);
+      };
+    });
+  }
   function reportTab() {
     if (!WBR) { wbRows().then(() => { if (tab === 'report' && !P.hidden) draw(); }); return '<p class="mpmute">Loading your history…</p>'; }
     const Pd = periodOf(rp.kind, rp.ref || today()), X = analyse(Pd); curX = X;
     return '<div class="mpseg">' + [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year'], ['all', 'All']].map(([k, l]) => '<button data-rk="' + k + '" aria-pressed="' + (k === rp.kind) + '">' + l + '</button>').join('') + '</div>'
       + '<div class="mpnav">' + (rp.kind === 'all' ? '<span></span>' : '<button id="rp-prev" aria-label="Earlier">‹</button>') + '<b>' + esc(Pd.label) + '</b>' + (rp.kind === 'all' || Pd.to >= today() ? '<span></span>' : '<button id="rp-next" aria-label="Later">›</button>') + '</div>'
-      + '<div class="rpwrap"><div class="rpsticky" aria-hidden="true"><span>' + esc(Pd.label) + '</span><b>Spent ' + kes(X.A.spent) + '</b><i>' + X.score + '</i></div>' + analysisHtml(X) + '</div><button class="rppdf" id="rp-pdf"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg>Save as PDF</button>';
+      + (!X.logged && rp.kind !== 'all' ? emptyPeriod(Pd) : '<div class="rpwrap"><div class="rpsticky" aria-hidden="true"><span>' + esc(Pd.label) + '</span><b>Spent ' + kes(X.A.spent) + '</b><i>' + X.score + '</i></div>' + analysisHtml(X) + '</div>') + (!X.logged && rp.kind !== 'all' ? '' : '<button class="rppdf" id="rp-pdf"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg>Save as PDF</button>');
   }
   let curX = null;
   function saveList(key, list, note) { K().setSetting(key, list); K().toast(note); }
@@ -824,6 +864,8 @@
     if ($('mp-more')) $('mp-more').onclick = () => { showAll = true; const y = B.scrollTop; draw(); B.scrollTop = y; };
     const big = B.querySelector('.rpbig[data-v]'); if (big && !matchMedia('(prefers-reduced-motion: reduce)').matches) { const to = +big.dataset.v, t0 = performance.now(); const step = t => { const k = Math.min(1, (t - t0) / 700), e = 1 - Math.pow(1 - k, 3); big.textContent = kes(Math.round(to * e)); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }
     if ($('rp-pdf')) $('rp-pdf').onclick = () => curX && savePdf(curX);
+    if ($('rp-backfill')) $('rp-backfill').onclick = () => backfill(periodOf(rp.kind, rp.ref || today()).from.slice(0, 7));
+    B.querySelectorAll('[data-recbill]').forEach(x => x.onclick = () => { const b = bills().find(y => y.id === x.dataset.recbill); if (!b) return; close(); K().openNew({ type: 'Expenses', cat: b.cat, amt: String(Math.round(+x.dataset.amt || 0)), d: x.dataset.due, note: b.name + ' (recorded later)', acct: '' }); });
   }
   addEventListener('keydown', e => { if (e.key === 'Escape' && !P.hidden) close(); });
   window.KM = { splitFor, rentWater, writeSnap, allGoals, ownerOf, dueOf, analyse, periodOf, analysisPdf, wbRows, open, close, isOpen: () => !P.hidden, bills, billStatus, billCatFor, cycle, goals, goalStatus, parseFuliza, applyFuliza, fzState, checkBudget, report, reportPdf: X => analysisPdf(X) };

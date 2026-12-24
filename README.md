@@ -433,3 +433,6 @@ Google Apps Script's free limits are far above what two people logging spending 
 - Rent and Water paid as one payment are split automatically: rent stays fixed (KES 13,000), the rest is Water, and part payments fill rent first. Untick "Paid together with Water" on the Rent bill to stop this.
 - Notifications are sent as urgent, so they arrive the moment a payment happens, even with Kibubu closed. Every kind of notification has its own fun lines that do not repeat until all the others have been used. Goal reminders alternate with teasers.
 - The back swipe steps back inside Kibubu with the app's own glide, and no browser swipe navigation.
+
+### 35.5
+- Reports count the workbook history for bills. A month with no records says so, with a one-tap way to record that month's bills, instead of showing them as unpaid.
