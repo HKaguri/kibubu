@@ -434,3 +434,7 @@ Workbook: v8 (Things to figure out), v9 (gas and Sokoni fixes), v10 (Ref column)
 - `html,body{overscroll-behavior-y:none}` turns off Chrome's pull-to-refresh, which reloaded the page and locked the app.
 - Motion: main tabs use `goMorph` (View Transitions, directional slide + blur, active tab glides); Money plan tabs and report periods use `morph`; report charts draw in (line paths, donut, rings, bars, weekday tiles) and the hero number counts up. All off with reduced-motion.
 - Report: the all-transactions list is removed (screen and PDF). New `deep` block in `analyse`: fixed (bill categories) / everyday needs / wants (WANT regex on category names), top-3 share, median spend, spend-size bands, most frequent lines, savings rate (pots ÷ income), and for year/all the average month, months with a surplus, months over budget and how much spending swings. Extra insights about wants and small spends.
+
+## Kibubu 32.0 — app manners
+- No text selection, long-press menus, image dragging, tap highlight, pinch/double-tap zoom, scrollbars, translate prompt, phone/date auto-detection or autofill pop-ups (inputs still selectable). Buttons scale in on press with a 7 ms vibration (`localStorage kibubu-haptics = 'off'` disables it). theme-color #111111.
+- APK 32.0 (versionCode 4): dark splash (#111111) and four launcher shortcuts (New expense, New income, M-Pesa on hold, Shopping) in res/xml/shortcuts.xml with vector icons.

@@ -1,11 +1,13 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" translate="no" class="notranslate">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="google" content="notranslate">
+<meta name="format-detection" content="telephone=no, date=no, email=no, address=no">
 <title>Kibubu</title>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#ff4a1c">
+<meta name="theme-color" content="#111111">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -928,6 +930,19 @@ header.top #hidebal,header.top #aibtn{width:38px;height:38px;font-size:18px;flex
 .bchg{margin-top:12px;width:100%}
 ::view-transition-group(budpc){animation-duration:.45s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.3s}
+/* 32.0: behave like an installed app, not a web page */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:pan-x pan-y}
+*{-webkit-tap-highlight-color:transparent;scrollbar-width:none}
+*::-webkit-scrollbar{display:none}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,select,[contenteditable],.selectable{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+img,svg,a{-webkit-user-drag:none}
+button,a,label,select,[role=button],[data-go],.chip{touch-action:manipulation}
+:focus:not(:focus-visible){outline:none}
+button,[role=button],.chip,[data-go]{transition:scale .14s cubic-bezier(.2,.8,.2,1),filter .14s}
+button:not(:disabled):active,[role=button]:active,.chip:active,[data-go]:active{scale:.965;filter:brightness(.96)}
+#keypad button:active,#edgetab:active{scale:.94}
+input,select,textarea{font-size:max(16px,1em)}
 /* 31.2: no pull-to-refresh (it reloads the page and locks Kibubu) */
 html,body{overscroll-behavior-y:none}
 /* 31.2 modern motion */
@@ -1063,9 +1078,9 @@ const QUOTES = [
  {"k":"Modern","t":"Small daily improvements over time lead to stunning results.","e":"","s":"Robin Sharma"}
 ]
 ;
-const APP_VERSION = 31.2; window.KIBUBU_VERSION = APP_VERSION;
+const APP_VERSION = 32.0; window.KIBUBU_VERSION = APP_VERSION;
 const APP_RELEASED = '22 December 2026';
-const WHATS_NEW = ['A new-look report: bold summary card, budget ring, Kibubu score, highlights, a watch list, a forecast and cleaner charts that draw themselves in', 'Smooth morph transitions between tabs and periods; pages slide the way you move', 'Pulling down no longer reloads or locks Kibubu, and pop-ups (like M-Pesa) open over a blurred background'];
+const WHATS_NEW = ['Kibubu now behaves like a Play Store app: no text selection or copy menus on long-press, no zooming, no blue tap flashes, no scrollbars', 'Buttons press in with a light tap vibration', 'Long-press the Kibubu icon for shortcuts: New expense, New income, M-Pesa on hold, Shopping (needs the new app version)'];
 const PEOPLE = { henry: { name: 'Henry', i: 'H', cls: '' }, essie: { name: 'Essie', i: 'E', cls: 'e' } };
 const DEFAULT_PIN = '2027';
 const $ = id => document.getElementById(id);
@@ -1327,6 +1342,12 @@ function go(tab, fromBack) {
   document.querySelectorAll('#tabs [data-go]').forEach(b => b.dataset.go === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   render(); window.scrollTo(0, 0); snap();
 }
+/* 32.0: app manners */
+document.addEventListener('contextmenu', e => { if (!e.target.closest('input,textarea,[contenteditable],.selectable')) e.preventDefault(); });
+document.addEventListener('dragstart', e => { if (!e.target.closest('[draggable=true]')) e.preventDefault(); });
+document.addEventListener('focusin', e => { const i = e.target; if (i.matches && i.matches('input:not([type=password]),textarea') && !i.hasAttribute('autocomplete')) { i.setAttribute('autocomplete', 'off'); i.setAttribute('autocorrect', 'off'); } });
+const haptic = () => { try { if (localStorage.getItem('kibubu-haptics') !== 'off' && navigator.vibrate) navigator.vibrate(7); } catch (e) {} };
+document.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' && e.target.closest('button:not(:disabled),[role=button],[data-go],.chip,#edgetab')) haptic(); }, { passive: true });
 const TAB_ORDER = ['home', 'budget', 'savings', 'history', 'me'];
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches || !document.startViewTransition;
 function goMorph(tab) {   // 31.2: pages slide and fade in the direction you move, the active tab glides

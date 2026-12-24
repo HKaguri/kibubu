@@ -53,9 +53,9 @@
       ]
     },
     {
-      "name": "Transfer between accounts",
-      "short_name": "Transfer",
-      "url": "./?add=Transfer",
+      "name": "M-Pesa on hold",
+      "short_name": "M-Pesa",
+      "url": "./?smsq=1",
       "icons": [
         {
           "src": "icon-192.png",
@@ -64,9 +64,9 @@
       ]
     },
     {
-      "name": "Paste M-Pesa SMS",
-      "short_name": "M-Pesa SMS",
-      "url": "./?sms=1",
+      "name": "Shopping",
+      "short_name": "Shopping",
+      "url": "./?shop",
       "icons": [
         {
           "src": "icon-192.png",
