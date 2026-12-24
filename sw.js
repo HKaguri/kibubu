@@ -1,5 +1,5 @@
 /* Kibubu offline shell. Change VERSION on every release so phones get the "new revamped update" banner. */
-const VERSION = 'kibubu-35.5';
+const VERSION = 'kibubu-35.6';
 const SHELL = ['./', 'index.html', 'sync.js', 'features.js', 'assistant.js', 'calc.js', 'shop.js', 'money.js', 'meals.json', 'hist.json', 'xlsxfill.js', 'workbook.json', 'jszip.min.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'config.js', 'badge-96.png', 'notif-reminder.jpg', 'notif-entry.jpg', 'notif-morning.jpg', 'notif-evening.jpg'];
 const fillShell = () => caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' }))));
 self.addEventListener('install', e => {
@@ -59,31 +59,40 @@ const KINDS = {
   mpesa: { actions: [{ action: 'open', title: 'Review' }] },
   update: { actions: [{ action: 'open', title: 'Update now' }] }
 };
+/* 35.6: the picture matches the time of day (the sunrise card says "Good morning", so it only shows in the morning) */
+function timeImg() { const h = new Date().getHours(); return h >= 5 && h < 11 ? 'notif-morning.jpg' : h >= 17 || h < 5 ? 'notif-evening.jpg' : 'notif-reminder.jpg'; }
 function optsFor(it) {
   const k = KINDS[it.kind] ? it.kind : 'reminder';
   // 30.1: one M-Pesa notification that stays until everything is approved or deleted (the app clears it)
   if (k === 'mpesa') return { body: it.body || '', icon: 'icon-192.png', badge: 'badge-96.png', image: 'notif-entry.jpg', tag: 'kibubu-mpesa', renotify: !it.quiet, silent: !!it.quiet,
     requireInteraction: true, ...(it.quiet ? {} : { vibrate: [2500] }), timestamp: it.ts || Date.now(), actions: KINDS.mpesa.actions, data: { url: it.url || './?smsq=1', kind: 'mpesa' } };
-  if (k === 'alert' || k === 'bill' || k === 'report' || k === 'goal') return { body: it.body || '', icon: 'icon-192.png', badge: 'badge-96.png', image: k === 'report' ? 'notif-evening.jpg' : k === 'goal' ? 'notif-morning.jpg' : 'notif-reminder.jpg', tag: it.tag || ('kibubu-' + k + '-' + (it.ts || Date.now())), renotify: true, vibrate: k === 'alert' ? [200, 100, 200] : [80, 60, 80],
+  if (k === 'alert' || k === 'bill' || k === 'report' || k === 'goal') return { body: it.body || '', icon: 'icon-192.png', badge: 'badge-96.png', image: timeImg(), tag: it.tag || ('kibubu-' + k + '-' + (it.ts || Date.now())), renotify: true, vibrate: k === 'alert' ? [200, 100, 200] : [80, 60, 80],
     timestamp: it.ts || Date.now(), actions: [{ action: 'open', title: k === 'report' ? 'See the report' : k === 'bill' ? 'Open bills' : k === 'goal' ? 'Open goals' : 'Open Kibubu' }], data: { url: it.url || './', kind: k } };
-  if (k === 'update') return { body: it.body || '', icon: 'icon-192.png', badge: 'badge-96.png', image: 'notif-morning.jpg', tag: 'kibubu-update', renotify: true, vibrate: [60, 40, 60],
+  if (k === 'update') return { body: it.body || '', icon: 'icon-192.png', badge: 'badge-96.png', image: timeImg(), tag: 'kibubu-update', renotify: true, vibrate: [60, 40, 60],
     timestamp: it.ts || Date.now(), actions: KINDS.update.actions, data: { url: './?updated=1', kind: 'update' } };
-  return { body: it.body || '', icon: 'icon-192.png', badge: 'badge-96.png', image: 'notif-' + (k === 'mpesa' ? 'entry' : k) + '.jpg', tag: 'kibubu-' + k + (k === 'entry' || k === 'mpesa' ? '-' + (it.ts || Date.now()) : ''), renotify: true,
+  return { body: it.body || '', icon: 'icon-192.png', badge: 'badge-96.png', image: k === 'morning' ? 'notif-morning.jpg' : k === 'evening' ? 'notif-evening.jpg' : k === 'entry' ? 'notif-entry.jpg' : timeImg(), tag: 'kibubu-' + k + (k === 'entry' || k === 'mpesa' ? '-' + (it.ts || Date.now()) : ''), renotify: true,
     timestamp: it.ts || Date.now(), vibrate: k === 'mpesa' ? [2500] : k === 'entry' ? [40, 60, 40] : [70, 50, 70], requireInteraction: k === 'mpesa', actions: KINDS[k].actions, data: { url: it.url || './', kind: k } };
 }
+/* 35.6: fetch the waiting notifications, retrying while the phone wakes up (Apps Script can be slow on a cold start).
+   If another push already collected them, show nothing extra instead of a stand-in message. */
+async function fetchInbox() {
+  const a = await (await caches.open('kibubu-user')).match('_auth'); const p = a ? await a.json() : {};
+  if (!(p.url && p.key && p.dev)) return { ok: false, items: [] };
+  for (let i = 0; i < 3; i++) {
+    try {
+      const ac = new AbortController(), t = setTimeout(() => ac.abort(), 15000);
+      const r = await fetch(p.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: p.key, dev: p.dev, op: 'inbox' }), redirect: 'follow', signal: ac.signal });
+      clearTimeout(t); const j = await r.json(); return { ok: true, items: (j && j.items) || [] };
+    } catch (e) { await new Promise(r => setTimeout(r, i ? 4000 : 1500)); }
+  }
+  return { ok: false, items: [] };
+}
 async function showInbox() {
-  let items = [];
-  try {
-    const a = await (await caches.open('kibubu-user')).match('_auth'); const p = a ? await a.json() : {};
-    if (p.url && p.key && p.dev) {
-      const r = await fetch(p.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: p.key, dev: p.dev, op: 'inbox' }), redirect: 'follow' });
-      const j = await r.json(); items = (j && j.items) || [];
-    }
-  } catch (e) {}
+  const got = await fetchInbox(); let items = got.items;
   if (!items.length) {
     const shown = await self.registration.getNotifications();
-    if (shown.length) { const n = shown[shown.length - 1]; return self.registration.showNotification(n.title, { body: n.body, icon: n.icon, badge: n.badge, image: n.image, tag: n.tag, data: n.data, actions: n.actions, silent: true, renotify: false }); }
-    items = [{ kind: 'reminder', title: 'Kibubu', body: 'Spent, earned or saved anything? Tap to log it.', url: './?add=Expenses' }];
+    if (shown.length || got.ok) return;   // already on screen, or a parallel push already showed them
+    items = [{ kind: 'reminder', title: 'Kibubu has news for you', body: 'Tap to open Kibubu and see what’s new.', url: './' }];
   }
   const lastMp = items.filter(x => x.kind === 'mpesa').pop();
   items = items.filter(x => x.kind !== 'mpesa' || x === lastMp);

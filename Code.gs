@@ -354,14 +354,16 @@ function vapidHeader_(endpoint) {
 }
 
 /* Queue notes for a person and wake their phones. Phones fetch the text from their inbox (op "inbox"). */
+let PUSHQ_ = null;   // 35.6: while the hourly job runs, notifications are gathered and sent as one push per person
 function pushTo_(who, notes, opts) {
   opts = opts || {};
   if (!notes.length) return 0;
+  if (PUSHQ_) { (PUSHQ_[who] = PUSHQ_[who] || []).push.apply(PUSHQ_[who], notes); return 1; }
   const d = devRows_(), reqs = [], rows = [];
   d.vals.forEach((r, i) => {
     if (r[D.who] !== who || r[D.status] !== 'active' || !r[D.ep]) return;
     let box = []; try { box = JSON.parse(r[D.inbox] || '[]'); } catch (e) {}
-    box = box.concat(notes.map(n => Object.assign({ ts: Date.now() }, n))).slice(-6);
+    box = box.concat(notes.map(n => Object.assign({ ts: Date.now() }, n))).slice(-8);
     d.sh.getRange(i + 2, D.inbox + 1).setValue(JSON.stringify(box));
     reqs.push({ url: String(r[D.ep]), method: 'post', headers: { Authorization: vapidHeader_(String(r[D.ep])), TTL: '43200', Urgency: (opts.urgent || notes.some(n => !n.quiet && !/^(reminder|morning|evening)$/.test(n.kind))) ? 'high' : 'normal' }, payload: '', muteHttpExceptions: true });
     rows.push(i + 2);
@@ -397,6 +399,10 @@ function notifyPartner_(fresh, actor) {
 
 /* Runs every hour (setupNotifications installs it). Alerts (M-Pesa waiting, new version) go out at any hour; the routine log-something nudges stay 7am–9pm. */
 function kibubuHourly() {
+  PUSHQ_ = {};
+  try { kibubuHourlyRun_(); } finally { const q = PUSHQ_; PUSHQ_ = null; Object.keys(q).forEach(w => { try { pushTo_(w, q[w]); } catch (e) {} }); }
+}
+function kibubuHourlyRun_() {
   PropertiesService.getScriptProperties().setProperty('LAST_HOURLY', String(Date.now()));
   checkUpdate_();
   const inW = inWindow_();

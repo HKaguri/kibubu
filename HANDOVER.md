@@ -489,3 +489,10 @@ Workbook: v8 (Things to figure out), v9 (gas and Sokoni fixes), v10 (Ref column)
   - counts bills from workbook history plus Kibubu (`billStatus(b, ref, rows)`)
   - shows a bill as **No record** (with a "record the payment" link that opens a pre-filled entry) when nothing at all was logged within 7 days of its due date
   - replaces the whole analysis with an honest empty state (`emptyPeriod`, `gapAround`) for a period with no entries. From tracking start (26 Apr 2026) onward, that state offers **Record <Month>’s bills** (`backfill`): bills to tick, editable amounts, dated on their due dates, from an account or "No account".
+
+## 35.6
+- Savings panel: `#svscrim` (blur 14 px) sits behind `#svpanel`, with a MutationObserver keeping the two in step. Tapping the blur closes the panel.
+- Notification pictures: `timeImg()` in sw.js. The sunrise card ("Good morning") shows 5–11, the clock card 11–17 and the night card 17–5. The morning and evening kinds keep their own pictures, and partner entries use the family card.
+- No more stand-in notifications: `fetchInbox()` retries 3 times (15 s timeout, 1.5 s and 4 s waits). When the inbox is empty because a parallel push already showed the items, nothing extra is shown. A neutral "Kibubu has news for you" appears only if the inbox could not be reached and nothing is on screen.
+- `kibubuHourly` gathers every notification of a run in `PUSHQ_` and sends one push per person at the end (the inbox keeps 8). One push now carries everything.
+- Sound: web notifications use the sound of the app's notification channel, which can't be set from the page. "Kibubu chime.ogg" (1.25 s, soft three-note kalimba, peak about −4.4 dB) is provided for the user to choose in Android › Apps › Kibubu › Notifications › Sound.

@@ -436,3 +436,8 @@ Google Apps Script's free limits are far above what two people logging spending 
 
 ### 35.5
 - Reports count the workbook history for bills. A month with no records says so, with a one-tap way to record that month's bills, instead of showing them as unpaid.
+
+### 35.6
+- The savings panel opens over a blurred background. Tap the blur to close it.
+- Notification pictures match the time of day. No more stand-in notifications, and each hourly run sends a single push.
+- A soft notification sound, "Kibubu chime.ogg", to choose in Android's settings.
