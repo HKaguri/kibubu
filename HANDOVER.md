@@ -518,3 +518,8 @@ Workbook: v8 (Things to figure out), v9 (gas and Sokoni fixes), v10 (Ref column)
   - M-Pesa on hold lists waiting payments, with **Log now** and **Cancel**.
 - Shopping: the pay dialog has **Pay with M-Pesa** (and **Already paid · log**). Its intent carries the groups and items, and `KS.payFromIntent` logs the groups, records the purchases and clears the picks when the SMS arrives.
 - The side panel has a new **Pay** tile. `window.__kbNoNav` stops navigation in tests.
+
+## 36.0
+- Pay with M-Pesa: **Open Safaricom SIM toolkit** is the main button. The SIM choice is saved in localStorage `kibubu-stksim`: 1 = `com.android.stk`, 2 = `com.android.stk2`, 3 = `com.android.stk/.StkLauncherActivityII` (MediaTek phones). The M-PESA app and *334# remain as alternatives.
+- Before opening, a card shows the exact menu path (Buy Goods / Pay Bill / Send to Pochi la Biashara / Send Money), the number (copied, ready to paste), the account, the amount and the PIN step.
+- No app can type into the SIM toolkit: Android only accepts the user's own typing there. The number is put on the clipboard instead.

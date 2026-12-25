@@ -452,3 +452,6 @@ Google Apps Script's free limits are far above what two people logging spending 
 
 ### 35.9
 - **Pay with M-Pesa**: from the shopping list, or the new Pay tile in the side panel (fare, soko, Pochi la Biashara, any till or paybill). Kibubu copies the number and opens the M-PESA app, the SIM toolkit or *334#. When the confirmation SMS arrives, it files the payment (and the shopping items) by itself, with the transaction cost. Saved payees fill in the number for you.
+
+### 36.0
+- Pay with M-Pesa opens the Safaricom SIM toolkit (choose SIM 1 or SIM 2 once) and shows the exact menu path and what to paste and type.
