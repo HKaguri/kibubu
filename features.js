@@ -863,13 +863,18 @@
      shared or pasted) with the same amount, it is filed against that intent straight away: no approve step, because you
      started it here. Intents stay on this phone for 2 hours. Saved payees (tills, paybills, Pochi la Biashara, phones) sync. */
   const PI = 'kibubu-payintents', PI_TTL = 2 * 3600e3;
-  const intents = () => (LS.get(PI, []) || []).filter(x => Date.now() - x.at < PI_TTL);
+  /* 36.2: a waiting payment never expires while the phone is offline. Its 2 hours count from when the internet came back
+     (kibubu-onlinesince), so the forwarded SMS still files it automatically after a long offline stretch. */
+  const markNet = () => { try { if (!navigator.onLine) LS.set('kibubu-wasoffline', Date.now()); else if (LS.get('kibubu-wasoffline', 0)) { LS.set('kibubu-onlinesince', Date.now()); LS.set('kibubu-wasoffline', 0); } } catch (e) {} };
+  addEventListener('online', markNet); addEventListener('offline', markNet); document.addEventListener('visibilitychange', markNet); markNet();
+  const alive = x => !navigator.onLine || Date.now() - Math.max(x.at, +LS.get('kibubu-onlinesince', 0) || 0) < PI_TTL;
+  const intents = () => (LS.get(PI, []) || []).filter(alive);
   function addIntent(x) { const L = intents(); x.id = 'pi' + Date.now().toString(36); x.at = Date.now(); L.push(x); LS.set(PI, L); return x; }
   function dropIntent(id) { LS.set(PI, intents().filter(x => x.id !== id)); }
   function intentFor(p) {
-    if (!p || p.kind === 'Income' || p.how === 'From bank' || p.how === 'Withdrawn' || /shwari/i.test(p.party || '')) return null;
-    const ts = p.ts || Date.now();
-    return intents().find(x => Math.abs(x.amt - p.amt) < 0.5 && ts >= x.at - 10 * 60e3 && ts <= x.at + PI_TTL) || null;
+    if (!p || p.kind === 'Income' || p.how === 'From bank') return null;
+    const move = p.how === 'Withdrawn' || /shwari/i.test(p.party || ''), ts = p.ts || Date.now();   // 36.3: moves to M-Shwari / cash only match an entry you started
+    return intents().find(x => Math.abs(x.amt - p.amt) < 0.5 && ts >= x.at - 10 * 60e3 && (!move || x.kind === 'tx')) || null;   // 36.2: any later SMS while the payment is still waiting
   }
   const payKey = () => 'payees:' + S().who;
   const payees = () => { const v = ((S().set || {})[payKey()] || {}).v; return Array.isArray(v) ? v : []; };
@@ -881,8 +886,9 @@
     const acct = mpesaAcct(), codeN = p.code ? ' · M-Pesa ' + p.code : '', party = p.party ? ' · ' + p.party : '';
     try {
       if (x.kind === 'shop' && window.KS && KS.payFromIntent) await KS.payFromIntent(x, p.d, acct, codeN);
+      else if (x.kind === 'tx' && x.draft) await K.addEntry(Object.assign({}, x.draft, { amt: String(p.amt), d: p.d, note: (x.draft.note ? x.draft.note + ' · ' : '') + (p.party || 'M-Pesa') + codeN }));   // 36.3
       else await K.addEntry({ type: 'Expenses', cat: x.cat, amt: String(p.amt), d: p.d, acct, note: (x.note || x.label) + (x.payee ? '' : party) + codeN });
-      if (p.fee > 0) await K.addEntry({ type: 'Expenses', cat: feeCat(), amt: String(p.fee), d: p.d, acct, note: 'Transaction cost · ' + x.label + codeN });
+      if (p.fee > 0) await K.addEntry({ type: 'Expenses', cat: feeCat(), amt: String(p.fee), d: p.d, acct: (x.draft && x.draft.acct) || acct, note: 'Transaction cost · ' + x.label + codeN });
       [].concat(mqIds || []).forEach(id => markMq(id, 'approved'));
       if (p.party && x.kind !== 'shop' && x.cat) { const L = LS.get('kibubu-smscat', {}); L[p.party.toUpperCase()] = { type: 'Expenses', cat: x.cat, acct }; LS.set('kibubu-smscat', L); }
       try { K.sfx && K.sfx('expense'); } catch (e) {}
@@ -919,14 +925,16 @@
   /* the sheet: what for, who to, how much, then open M-Pesa */
   function payNow(pre) {
     pre = pre || {};
+    if (K.mpOn && !K.mpOn()) return K.toast('Pay with M-Pesa is off for you. Turn it on in Settings › Notifications.');
+    const fixedKind = pre.kind === 'shop' || pre.kind === 'tx';
     const P = payees(), how = LS.get('kibubu-payhow', 'app'), fixed = !!pre.fixedAmt, C = catsOf('Expenses');
     let purpose = pre.kind || 'fare';
     const purposes = [['fare', '🚌', 'Fare'], ['soko', '🥬', 'Soko'], ['shop', '🛒', 'Shop / till'], ['other', '•••', 'Other']];
     const body = () => '<h3>' + esc(pre.title || 'Pay with M-Pesa') + '</h3>'
-      + (pre.kind === 'shop' ? '' : '<div class="pyp">' + purposes.map(([k, ic, l]) => '<button data-pp="' + k + '" aria-pressed="' + (purpose === k) + '"><span>' + ic + '</span>' + l + '</button>').join('') + '</div>'
+      + (fixedKind ? '' : '<div class="pyp">' + purposes.map(([k, ic, l]) => '<button data-pp="' + k + '" aria-pressed="' + (purpose === k) + '"><span>' + ic + '</span>' + l + '</button>').join('') + '</div>'
         + '<label class="pyl" id="py-catw"' + (purpose === 'other' ? '' : ' hidden') + '>Category<select id="py-cat" class="dlg-in">' + C.map(c => '<option>' + esc(c) + '</option>').join('') + '</select></label>')
       + '<label class="pyl">Amount (KES)<input id="py-a" class="dlg-in" inputmode="decimal" value="' + (pre.amt ? Math.round(pre.amt * 100) / 100 : '') + '"' + (fixed ? ' readonly' : '') + ' placeholder="e.g. 100"></label>'
-      + (pre.kind === 'shop' ? '' : '<label class="pyl">Paid from<select id="py-ac" class="dlg-in">' + K.ACCTS().map(a => '<option' + (a === mpesaAcct() ? ' selected' : '') + '>' + esc(a) + '</option>').join('') + '</select></label>')
+      + (fixedKind ? '' : '<label class="pyl">Paid from<select id="py-ac" class="dlg-in">' + K.ACCTS().map(a => '<option' + (a === mpesaAcct() ? ' selected' : '') + '>' + esc(a) + '</option>').join('') + '</select></label>')
       + '<label class="pyl" id="py-tow">Pay to<select id="py-to" class="dlg-in"><option value="">Choose when paying (no number to copy)</option>' + P.map((y, i) => '<option value="' + i + '">' + esc(y.name) + ' · ' + PTYPE[y.type] + ' ' + esc(y.no) + (y.acc ? ' acc ' + esc(y.acc) : '') + '</option>').join('') + '<option value="new">+ New payee…</option></select></label>'
       + '<div id="py-new" hidden class="pynew"><input id="py-nn" class="dlg-in" placeholder="Name, e.g. Mama Njeri (soko)"><div class="pyrow"><select id="py-nt" class="dlg-in"><option value="till">Till</option><option value="paybill">Paybill</option><option value="pochi">Pochi la Biashara</option><option value="phone">Send money (phone)</option></select><input id="py-no" class="dlg-in" inputmode="numeric" placeholder="Number"></div><input id="py-acc" class="dlg-in" placeholder="Account number (paybill only)" hidden><label class="chk"><input type="checkbox" id="py-sv" checked> Save this payee</label></div>'
       + '<div class="pylog" id="py-lg" hidden><p class="pyhint">The M-Pesa steps are only for your own M-Pesa. From this account it is simply logged.</p><button class="btn red" id="py-lgb">Log it</button></div>'
@@ -955,14 +963,14 @@
           let y = null;
           if ($('py-to').value === 'new') {
             const no = $('py-no').value.replace(/\s/g, ''); if (!no) { $('py-no').focus(); return K.toast('Type the till, paybill or phone number'); }
-            y = { name: $('py-nn').value.trim() || PTYPE[$('py-nt').value] + ' ' + no, type: $('py-nt').value, no, acc: $('py-acc').value.trim(), kind: pre.kind === 'shop' ? 'shop' : purpose };
+            y = { name: $('py-nn').value.trim() || PTYPE[$('py-nt').value] + ' ' + no, type: $('py-nt').value, no, acc: $('py-acc').value.trim(), kind: fixedKind ? 'other' : purpose };
             if (purpose === 'other' && $('py-cat')) y.cat = $('py-cat').value;
             if ($('py-sv').checked) K.setSetting(payKey(), payees().concat([y]));
           } else if ($('py-to').value !== '') y = P[+$('py-to').value];
-          const cat = pre.kind === 'shop' ? '' : purpose === 'other' ? $('py-cat').value : catFor(purpose);
-          if (pre.kind !== 'shop' && !cat) return K.toast('Pick a category under Other');
+          const cat = fixedKind ? '' : purpose === 'other' ? $('py-cat').value : catFor(purpose);
+          if (!fixedKind && !cat) return K.toast('Pick a category under Other');
           const label = pre.label || (purpose === 'fare' ? 'Fare' : purpose === 'soko' ? 'Soko' : purpose === 'shop' ? 'Shop' : cat) + (y ? ' · ' + y.name : '');
-          addIntent(Object.assign({ amt, cat, label, note: label, payee: !!y, kind: pre.kind === 'shop' ? 'shop' : purpose }, pre.payload || {}));
+          addIntent(Object.assign({ amt, cat, label, note: label, payee: !!y, kind: fixedKind ? pre.kind : purpose }, pre.payload || {}));
           const copy = y ? y.no : String(amt);
           try { await navigator.clipboard.writeText(copy); } catch (e) {}
           close();

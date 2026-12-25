@@ -458,3 +458,10 @@ Google Apps Script's free limits are far above what two people logging spending 
 
 ### 36.1
 - The SIM toolkit button opens the SIM toolkit labelled Safaricom, and the M-PESA app button opens the M-PESA app (needs the Kibubu 36.1 app). The M-Pesa steps appear only when paying from your own M-Pesa; other accounts just log.
+
+### 36.2
+- Offline: a payment started in Kibubu keeps waiting for its M-Pesa SMS for as long as you are offline (plus 2 hours once you're back), then files itself. Sharing the SMS to Kibubu files it straight away, even offline.
+
+### 36.3 (includes 36.2)
+- Pay with M-Pesa for any entry you log from your own M-Pesa: expenses, moving money to M-Shwari, the bank or another savings account, and savings deposits. Kibubu saves the entry when the M-Pesa SMS arrives, with its transaction cost.
+- Each of you turns this on or off for your own M-Pesa in Settings › Notifications › Pay with M-Pesa.

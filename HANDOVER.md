@@ -534,3 +534,16 @@ Workbook: v8 (Things to figure out), v9 (gas and Sokoni fixes), v10 (Ref column)
   - Manifest `<queries>`: MAIN/LAUNCHER and the package com.safaricom.mpesa.lifestyle.
   - The web side opens `intent://open[?app=…]#Intent;scheme=kibubu-stk;package=io.github.hkaguri.twa;S.browser_fallback_url=…#stkfail=1;end`. Without the new APK, the fallback shows "Update the Kibubu app". The name rotation and SIM picker from 36.0 were removed.
 - **Own M-Pesa only:** the Pay sheet has "Paid from" (default: your own M-Pesa). Any other account hides the M-Pesa steps and shows **Log it**. In the shopping dialog, "Pay with M-Pesa" shows only when the account is your own M-Pesa; otherwise the main button is "Log KES x".
+
+## 36.2
+- Waiting payments (pay intents) never expire while the phone is offline. `markNet()` records being offline (`kibubu-wasoffline`) and the moment the internet returns (`kibubu-onlinesince`). An intent expires only after 2 hours online, counted from max(its start, back-online time). `intentFor` accepts any SMS from 10 minutes before the intent onward while it is still waiting. Sharing the SMS while offline files it locally (outbox), and a later forwarded copy is caught as a duplicate by its M-Pesa code.
+
+## 36.3 (includes 36.2)
+- **Pay with M-Pesa from the entry screen:** a green **Pay with M-Pesa** button shows beside Log it when `payMpOk()`:
+  - it is a new entry (not an edit)
+  - your switch is on (`mpOn()`, setting `mpesapay:<who>`, default on, changed only in your own Settings › Notifications)
+  - Paid from is your own M-Pesa (`ownMp()` = "M-Pesa <your name>")
+  - the type is Expenses, Transfer, or a Savings deposit
+- It closes the sheet and opens `KF.payNow({kind:'tx', payload:{draft}})`, which has no purpose, category or Paid-from fields because the entry already has them. When the SMS arrives, `fileIntent` saves the draft as it was, with the SMS amount and date, the payee and M-Pesa code in the note, and the transaction cost from the same account.
+- **Moving money to M-Shwari or cash:** those SMS (withdrawals, "transferred to M-Shwari") match only an entry you started (`kind 'tx'`), never a fare or shop payment.
+- **Switch off:** with your switch off, the Pay tile, the shopping Pay with M-Pesa button and the entry-screen button all disappear.

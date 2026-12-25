@@ -193,7 +193,7 @@
   const serious = () => document.documentElement.hasAttribute('data-ui');
   function drawPanel() {
     const n = ticked().length, m = mqN();
-    panel.innerHTML = '<button role="menuitem" data-e="shop"><span class="eic">' + (serious() ? SVG.shop : '🛒') + '</span>Shopping' + (n ? '<i class="ebadge">' + n + '</i>' : '') + '</button><button role="menuitem" data-e="calc"><span class="eic">' + (serious() ? SVG.calc : '🧮') + '</span>Calculator</button><button role="menuitem" data-e="pay"><span class="eic">' + (serious() ? SVG.pay : '💳') + '</span>Pay</button><button role="menuitem" data-e="money"><span class="eic">' + (serious() ? SVG.money : '📅') + '</span>Money plan</button><button role="menuitem" data-e="mpesa"' + (m ? ' class="alert"' : '') + '><span class="eic">' + (serious() ? SVG.mpesa : '📩') + '</span>M-Pesa' + (m ? '<i class="ebadge">' + m + '</i>' : '') + '</button>';
+    panel.innerHTML = '<button role="menuitem" data-e="shop"><span class="eic">' + (serious() ? SVG.shop : '🛒') + '</span>Shopping' + (n ? '<i class="ebadge">' + n + '</i>' : '') + '</button><button role="menuitem" data-e="calc"><span class="eic">' + (serious() ? SVG.calc : '🧮') + '</span>Calculator</button>' + (!K.mpOn || K.mpOn() ? '<button role="menuitem" data-e="pay"><span class="eic">' + (serious() ? SVG.pay : '💳') + '</span>Pay</button>' : '') + '<button role="menuitem" data-e="money"><span class="eic">' + (serious() ? SVG.money : '📅') + '</span>Money plan</button><button role="menuitem" data-e="mpesa"' + (m ? ' class="alert"' : '') + '><span class="eic">' + (serious() ? SVG.mpesa : '📩') + '</span>M-Pesa' + (m ? '<i class="ebadge">' + m + '</i>' : '') + '</button>';
   }
   const mqN = () => { try { return window.KF && KF.mqCount ? KF.mqCount() : 0; } catch (e) { return 0; } };
   /* 29.1: blink like a car indicator (about 90 flashes a minute) and buzz 2.5 s for new M-Pesa messages */
@@ -497,7 +497,7 @@
       + '<p style="font-size:13px;color:var(--mute)">Uses the quantities and prices you entered. You can still change an entry later in History.</p><div class="btns"><button class="btn red" id="lg-mp">Pay with M-Pesa</button><button class="btn ghost" id="lg-y">Already paid · log ' + kes(tot) + '</button><button class="btn ghost" id="lg-n">Cancel</button></div>', c => {
       $('lg-n').onclick = c;
       // 36.1: Pay with M-Pesa only when paying from your own M-Pesa; any other account just logs
-      const ownMp = 'M-Pesa ' + pname(me), lgT = () => { const o = $('lg-a').value === ownMp; $('lg-mp').hidden = !o; $('lg-y').className = o ? 'btn ghost' : 'btn red'; $('lg-y').textContent = (o ? 'Already paid · log ' : 'Log ') + kes(tot); };
+      const ownMp = 'M-Pesa ' + pname(me), lgT = () => { const o = $('lg-a').value === ownMp && (!K.mpOn || K.mpOn()); $('lg-mp').hidden = !o; $('lg-y').className = o ? 'btn ghost' : 'btn red'; $('lg-y').textContent = (o ? 'Already paid · log ' : 'Log ') + kes(tot); };
       $('lg-a').addEventListener('change', lgT); lgT();
       $('lg-mp').onclick = () => {   // 35.9: pay in the M-PESA app; the items are filed when the SMS arrives
         c();
