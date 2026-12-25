@@ -679,6 +679,7 @@
   /* 30.1: one phone notification that mirrors M-Pesa on hold: updated when it changes, cleared when it is empty */
   let notifSig = null;
   async function mqNotif() {
+    try { await matchIntents(); } catch (e) {}   // 35.9
     try {
       if (!('serviceWorker' in navigator) || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
       const L = mqParsed(), sig = L.map(x => [].concat(x.m.ids || x.m.id).join('+')).join(',');
@@ -714,6 +715,7 @@
     const code = p.code, line = esc(mqLine(p)) + (code ? '<br><small style="color:var(--mute)">M-Pesa ' + esc(code) + ' · ' + esc(p.d) + '</small>' : '');
     const done = code && tx().find(t => (t.note || '').includes(code));
     if (done) return K.dialog('<h3>Already approved</h3><p>' + line + '</p><p>This transaction is already in Kibubu: ' + esc(done.cat) + ', KES ' + fmt(Math.abs(done.amt)) + ', ' + esc(done.d) + ', logged by ' + esc((K.PEOPLE[done.by] || {}).name || '') + '. Nothing was added.</p><div class="btns"><button class="btn ghost" id="in-ok">OK</button></div>', c => { $('in-ok').onclick = c; });
+    { const hit = intentFor(p); if (hit) return fileIntent(hit, p, null); }   // 35.9: you started this payment in Kibubu
     const parked = code && mqParsed().find(x => x.p.code === code);
     if (parked) return K.dialog('<h3>Already parked</h3><p>' + line + '</p><p>This transaction is already waiting in M-Pesa on hold' + (parked.m.at ? ' since ' + esc(whenTxt(parked.m.at)) : '') + '. Nothing was added.</p><div class="btns"><button class="btn red" id="in-rv">Review now</button><button class="btn ghost" id="in-ok">OK</button></div>', c => { $('in-ok').onclick = c; $('in-rv').onclick = () => { c(); smsReview(); }; });
     const del = code && delMap()[code];
@@ -800,8 +802,8 @@
   }
   function smsReview() {
     const L = mqParsed();
-    if (!L.length) { K.dialog('<h3>M-Pesa on hold</h3><p>No M-Pesa messages waiting. When your phone forwards an M-Pesa SMS, it waits here until you approve or delete it. Nothing is logged without you.</p><div class="btns"><button class="btn red" id="mq-imp">Import several</button><button class="btn ghost" id="mq-set">Set up forwarding</button><button class="btn ghost" id="mq-t">Test the alert</button><button class="btn ghost" id="mq-c">Close</button></div>', c => { $('mq-c').onclick = c; $('mq-imp').onclick = () => { c(); importDialog(); }; $('mq-t').onclick = () => { c(); window.KS && KS.testAlert && KS.testAlert(); K.toast('Test: the side tab blinks and the phone buzzes for 2.5 seconds'); }; $('mq-set').onclick = () => { c(); K.go('me'); setTimeout(() => K.openSet('mpesa'), 80); }; }); render(); return; }
-    K.dialog('<h3>M-Pesa on hold</h3><p>' + L.length + (L.length === 1 ? ' message is' : ' messages are') + ' waiting. Nothing is logged until you approve. Approve opens it ready-filled so you can check the category and account, then save. Delete removes it from the queue.</p><div class="fx-mql">' + L.map((x, i) => '<div class="fx-al"><div class="x"><b>' + esc(mqLine(x.p)) + '</b><small>' + esc(x.p.d) + (x.p.fee ? ' · fee KES ' + fmt(x.p.fee) : '') + (x.m.local ? ' · parked by you' : '') + (x.p.n > 1 ? ' · grouped: ' + esc(x.p.codes.join(', ')) : '') + (x.p.mergeInto ? '<br><b style="color:var(--red)">Adds to the KES ' + fmt(x.p.mergeOld) + ' transfer you approved earlier → KES ' + fmt(x.p.mergeOld + x.p.amt) + '</b>' : '') + '</small></div><div class="go"><button data-ml="' + i + '">Approve</button><button data-ms="' + i + '" class="g">Delete</button></div></div>').join('') + '</div><div class="btns"><button class="btn ghost" id="mq-x">Later</button><button class="btn ghost" id="mq-imp">Import several</button>' + (L.length > 1 ? '<button class="btn ghost" id="mq-all">Delete all</button>' : '') + '</div>', close => {
+    if (!L.length) { K.dialog('<h3>M-Pesa on hold</h3>' + intentsHtml() + '<p>No M-Pesa messages waiting. When your phone forwards an M-Pesa SMS, it waits here until you approve or delete it. Nothing is logged without you.</p><div class="btns"><button class="btn red" id="mq-imp">Import several</button><button class="btn ghost" id="mq-set">Set up forwarding</button><button class="btn ghost" id="mq-t">Test the alert</button><button class="btn ghost" id="mq-c">Close</button></div>', c => { bindIntents(c); $('mq-c').onclick = c; $('mq-imp').onclick = () => { c(); importDialog(); }; $('mq-t').onclick = () => { c(); window.KS && KS.testAlert && KS.testAlert(); K.toast('Test: the side tab blinks and the phone buzzes for 2.5 seconds'); }; $('mq-set').onclick = () => { c(); K.go('me'); setTimeout(() => K.openSet('mpesa'), 80); }; }); render(); return; }
+    K.dialog('<h3>M-Pesa on hold</h3>' + intentsHtml() + '<p>' + L.length + (L.length === 1 ? ' message is' : ' messages are') + ' waiting. Nothing is logged until you approve. Approve opens it ready-filled so you can check the category and account, then save. Delete removes it from the queue.</p><div class="fx-mql">' + L.map((x, i) => '<div class="fx-al"><div class="x"><b>' + esc(mqLine(x.p)) + '</b><small>' + esc(x.p.d) + (x.p.fee ? ' · fee KES ' + fmt(x.p.fee) : '') + (x.m.local ? ' · parked by you' : '') + (x.p.n > 1 ? ' · grouped: ' + esc(x.p.codes.join(', ')) : '') + (x.p.mergeInto ? '<br><b style="color:var(--red)">Adds to the KES ' + fmt(x.p.mergeOld) + ' transfer you approved earlier → KES ' + fmt(x.p.mergeOld + x.p.amt) + '</b>' : '') + '</small></div><div class="go"><button data-ml="' + i + '">Approve</button><button data-ms="' + i + '" class="g">Delete</button></div></div>').join('') + '</div><div class="btns"><button class="btn ghost" id="mq-x">Later</button><button class="btn ghost" id="mq-imp">Import several</button>' + (L.length > 1 ? '<button class="btn ghost" id="mq-all">Delete all</button>' : '') + '</div>', close => { bindIntents(close);
       $('mq-x').onclick = close; $('mq-imp').onclick = () => { close(); importDialog(); };
       if ($('mq-all')) $('mq-all').onclick = () => { close(); K.dialog('<h3>Delete all ' + L.length + '?</h3><p>They will not be logged. The SMS stays on your phone.</p><div class="btns"><button class="btn red" id="mq-ay">Yes, delete all</button><button class="btn ghost" id="mq-an">No</button></div>', c2 => { $('mq-an').onclick = () => { c2(); smsReview(); }; $('mq-ay').onclick = () => { rememberDeleted(L); L.forEach(x => [].concat(x.m.ids || x.m.id).forEach(id => markMq(id, 'skipped'))); c2(); render(); K.toast('Deleted ' + L.length + ' messages'); }; }); };
       document.querySelectorAll('[data-ml]').forEach(b => b.onclick = () => { const x = L[+b.dataset.ml]; close(); applySms(x.p, x.m.ids || x.m.id); });
@@ -810,6 +812,7 @@
   }
   document.addEventListener('click', e => { if (e.target.closest('[data-mq="go"]')) smsReview(); });
   let mqSeen = -1;
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && intents().length && window.KibubuGo) { try { KibubuGo.Cloud.soon(300); } catch (e) {} [4000, 12000, 30000].forEach(ms => setTimeout(() => matchIntents(), ms)); } });
   if (window.KibubuGo) KibubuGo.Cloud.on(() => { const n = mq().length; if (n !== mqSeen) { mqSeen = n; if (S().who && S().tab === 'home') render(); try { window.KS && KS.edgeBadge && KS.edgeBadge(); } catch (e) {} } });
 
   /* ---------- 12. shortcuts and shared SMS ---------- */
@@ -853,6 +856,106 @@
     render();
   }
 
-  window.KF = { feeCat, mqNotif, parseAny, parseBank, groupHour, importDialog, intake, intakeMany, splitMpesa, mqIds: () => { try { return mqParsed().flatMap(x => [].concat(x.m.ids || x.m.id)); } catch (e) { return []; } }, mqCount: () => { try { return mqParsed().length; } catch (e) { return 0; } }, histPeriod: () => { const ym = S().month, d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 1); return HF.per === 'month' ? d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : HF.per === 'year' ? 'All of ' + ym.slice(0, 4) : HF.per === 'all' ? 'All time' : (HF.from || '…') + ' to ' + (HF.to || '…'); }, smsReview, sheetOpened() { sheetFor = null; drawSheetExtras(); }, render, histMatch, afterSave, onUnlock, parseMpesa, reconcile, reportText, _test: { occurrences, dueRecurring, chState, goalState, HF } };
+  /* ---------- 35.9: Pay with M-Pesa ----------
+     Kibubu can't move money from a personal M-Pesa (Safaricom offers no way to), so it does everything around it:
+     you choose what the payment is for and who it goes to; Kibubu copies the till / paybill / phone number, opens the M-PESA app
+     (or the SIM toolkit, or *334#), and remembers the payment as an "intent". When the confirmation SMS arrives (forwarded,
+     shared or pasted) with the same amount, it is filed against that intent straight away: no approve step, because you
+     started it here. Intents stay on this phone for 2 hours. Saved payees (tills, paybills, Pochi la Biashara, phones) sync. */
+  const PI = 'kibubu-payintents', PI_TTL = 2 * 3600e3;
+  const intents = () => (LS.get(PI, []) || []).filter(x => Date.now() - x.at < PI_TTL);
+  function addIntent(x) { const L = intents(); x.id = 'pi' + Date.now().toString(36); x.at = Date.now(); L.push(x); LS.set(PI, L); return x; }
+  function dropIntent(id) { LS.set(PI, intents().filter(x => x.id !== id)); }
+  function intentFor(p) {
+    if (!p || p.kind === 'Income' || p.how === 'From bank' || p.how === 'Withdrawn' || /shwari/i.test(p.party || '')) return null;
+    const ts = p.ts || Date.now();
+    return intents().find(x => Math.abs(x.amt - p.amt) < 0.5 && ts >= x.at - 10 * 60e3 && ts <= x.at + PI_TTL) || null;
+  }
+  const payKey = () => 'payees:' + S().who;
+  const payees = () => { const v = ((S().set || {})[payKey()] || {}).v; return Array.isArray(v) ? v : []; };
+  const PTYPE = { till: 'Till', paybill: 'Paybill', pochi: 'Pochi la Biashara', phone: 'Send money' };
+  const catFor = kind => { const C = catsOf('Expenses'); const re = { fare: /transport to work/i, fare2: /transport/i, soko: /soko/i, shop: /supermarket/i }; return kind === 'fare' ? (C.find(c => re.fare.test(c)) || C.find(c => re.fare2.test(c)) || '') : kind === 'soko' ? (C.find(c => re.soko.test(c)) || '') : kind === 'shop' ? (C.find(c => re.shop.test(c)) || '') : ''; };
+  const filing = new Set();
+  async function fileIntent(x, p, mqIds) {
+    const key = (p.code || '') + x.id; if (filing.has(key)) return; filing.add(key); dropIntent(x.id);
+    const acct = mpesaAcct(), codeN = p.code ? ' · M-Pesa ' + p.code : '', party = p.party ? ' · ' + p.party : '';
+    try {
+      if (x.kind === 'shop' && window.KS && KS.payFromIntent) await KS.payFromIntent(x, p.d, acct, codeN);
+      else await K.addEntry({ type: 'Expenses', cat: x.cat, amt: String(p.amt), d: p.d, acct, note: (x.note || x.label) + (x.payee ? '' : party) + codeN });
+      if (p.fee > 0) await K.addEntry({ type: 'Expenses', cat: feeCat(), amt: String(p.fee), d: p.d, acct, note: 'Transaction cost · ' + x.label + codeN });
+      [].concat(mqIds || []).forEach(id => markMq(id, 'approved'));
+      if (p.party && x.kind !== 'shop' && x.cat) { const L = LS.get('kibubu-smscat', {}); L[p.party.toUpperCase()] = { type: 'Expenses', cat: x.cat, acct }; LS.set('kibubu-smscat', L); }
+      try { K.sfx && K.sfx('expense'); } catch (e) {}
+      K.toast('Filed: ' + x.label + ' · KES ' + fmt(p.amt) + (p.fee > 0 ? ' + KES ' + fmt(p.fee) + ' cost' : '') + ' ✓');
+      render();
+    } catch (e) { filing.delete(key); }
+  }
+  async function matchIntents() {
+    if (!intents().length) return 0; let n = 0;
+    for (const m of mq()) { const p = parseAny(m.text); const x = p && !(p.code && tx().some(t => (t.note || '').includes(p.code))) ? intentFor(p) : null; if (x) { await fileIntent(x, p, m.id); n++; } }
+    return n;
+  }
+  function openMpesa(how) {
+    const url = how === 'stk' ? 'intent://#Intent;package=com.android.stk;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;end'
+      : how === 'ussd' ? 'tel:*334%23'
+      : 'intent://#Intent;package=com.safaricom.mpesa.lifestyle;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;S.browser_fallback_url=' + encodeURIComponent('https://play.google.com/store/apps/details?id=com.safaricom.mpesa.lifestyle') + ';end';
+    LS.set('kibubu-payhow', how);
+    if (window.__kbNoNav) { window.__kbOpened = url; return; }   // tests
+    setTimeout(() => { location.href = url; }, 120);
+  }
+  /* the sheet: what for, who to, how much, then open M-Pesa */
+  function payNow(pre) {
+    pre = pre || {};
+    const P = payees(), how = LS.get('kibubu-payhow', 'app'), fixed = !!pre.fixedAmt, C = catsOf('Expenses');
+    let purpose = pre.kind || 'fare';
+    const purposes = [['fare', '🚌', 'Fare'], ['soko', '🥬', 'Soko'], ['shop', '🛒', 'Shop / till'], ['other', '•••', 'Other']];
+    const body = () => '<h3>' + esc(pre.title || 'Pay with M-Pesa') + '</h3>'
+      + (pre.kind === 'shop' ? '' : '<div class="pyp">' + purposes.map(([k, ic, l]) => '<button data-pp="' + k + '" aria-pressed="' + (purpose === k) + '"><span>' + ic + '</span>' + l + '</button>').join('') + '</div>'
+        + '<label class="pyl" id="py-catw"' + (purpose === 'other' ? '' : ' hidden') + '>Category<select id="py-cat" class="dlg-in">' + C.map(c => '<option>' + esc(c) + '</option>').join('') + '</select></label>')
+      + '<label class="pyl">Amount (KES)<input id="py-a" class="dlg-in" inputmode="decimal" value="' + (pre.amt ? Math.round(pre.amt * 100) / 100 : '') + '"' + (fixed ? ' readonly' : '') + ' placeholder="e.g. 100"></label>'
+      + '<label class="pyl">Pay to<select id="py-to" class="dlg-in"><option value="">Choose when paying (no number to copy)</option>' + P.map((y, i) => '<option value="' + i + '">' + esc(y.name) + ' · ' + PTYPE[y.type] + ' ' + esc(y.no) + (y.acc ? ' acc ' + esc(y.acc) : '') + '</option>').join('') + '<option value="new">+ New payee…</option></select></label>'
+      + '<div id="py-new" hidden class="pynew"><input id="py-nn" class="dlg-in" placeholder="Name, e.g. Mama Njeri (soko)"><div class="pyrow"><select id="py-nt" class="dlg-in"><option value="till">Till</option><option value="paybill">Paybill</option><option value="pochi">Pochi la Biashara</option><option value="phone">Send money (phone)</option></select><input id="py-no" class="dlg-in" inputmode="numeric" placeholder="Number"></div><input id="py-acc" class="dlg-in" placeholder="Account number (paybill only)" hidden><label class="chk"><input type="checkbox" id="py-sv" checked> Save this payee</label></div>'
+      + '<div class="pyhow"><button class="btn red" data-go="app">Open M-PESA app</button><button class="btn ghost" data-go="stk">SIM toolkit</button><button class="btn ghost" data-go="ussd">Dial *334#</button></div>'
+      + '<p class="pyhint">Kibubu copies the number, opens M-Pesa and waits for the confirmation SMS. When it arrives, the payment' + (pre.kind === 'shop' ? ' and its items are' : ' is') + ' filed for you, with the transaction cost. <button class="rplink" id="py-x">Cancel</button></p>';
+    K.dialog(body(), close => {
+      const bind = () => {
+        $('py-x').onclick = close;
+        document.querySelectorAll('[data-pp]').forEach(b => b.onclick = () => { purpose = b.dataset.pp; document.querySelectorAll('[data-pp]').forEach(z => z.setAttribute('aria-pressed', z === b)); $('py-catw').hidden = purpose !== 'other';
+          const y = P[+$('py-to').value]; if (!(y && y.cat)) { /* nothing */ } });
+        $('py-to').onchange = () => { $('py-new').hidden = $('py-to').value !== 'new'; const y = P[+$('py-to').value]; if (y && y.kind && pre.kind !== 'shop') { purpose = y.kind; document.querySelectorAll('[data-pp]').forEach(z => z.setAttribute('aria-pressed', z.dataset.pp === purpose)); $('py-catw').hidden = purpose !== 'other'; if (y.kind === 'other' && y.cat) $('py-cat').value = y.cat; } };
+        if ($('py-nt')) $('py-nt').onchange = () => { $('py-acc').hidden = $('py-nt').value !== 'paybill'; };
+        document.querySelectorAll('[data-go]').forEach(b => b.onclick = async () => {
+          const amt = +String($('py-a').value).replace(/,/g, ''); if (!(amt > 0)) { $('py-a').focus(); return K.toast('Type the amount first'); }
+          let y = null;
+          if ($('py-to').value === 'new') {
+            const no = $('py-no').value.replace(/\s/g, ''); if (!no) { $('py-no').focus(); return K.toast('Type the till, paybill or phone number'); }
+            y = { name: $('py-nn').value.trim() || PTYPE[$('py-nt').value] + ' ' + no, type: $('py-nt').value, no, acc: $('py-acc').value.trim(), kind: pre.kind === 'shop' ? 'shop' : purpose };
+            if (purpose === 'other' && $('py-cat')) y.cat = $('py-cat').value;
+            if ($('py-sv').checked) K.setSetting(payKey(), payees().concat([y]));
+          } else if ($('py-to').value !== '') y = P[+$('py-to').value];
+          const cat = pre.kind === 'shop' ? '' : purpose === 'other' ? $('py-cat').value : catFor(purpose);
+          if (pre.kind !== 'shop' && !cat) return K.toast('Pick a category under Other');
+          const label = pre.label || (purpose === 'fare' ? 'Fare' : purpose === 'soko' ? 'Soko' : purpose === 'shop' ? 'Shop' : cat) + (y ? ' · ' + y.name : '');
+          addIntent(Object.assign({ amt, cat, label, note: label, payee: !!y, kind: pre.kind === 'shop' ? 'shop' : purpose }, pre.payload || {}));
+          const copy = y ? y.no : String(amt);
+          try { await navigator.clipboard.writeText(copy); } catch (e) {}
+          close();
+          K.toast(y ? PTYPE[y.type] + ' ' + y.no + ' copied' + (y.acc ? ' (account ' + y.acc + ')' : '') + '. Pay KES ' + fmt(amt) + ', then come back.' : 'Pay KES ' + fmt(amt) + ', then come back. Kibubu is watching for the SMS.');
+          openMpesa(b.dataset.go);
+        });
+      };
+      bind();
+    });
+  }
+  /* waiting payments: shown in M-Pesa on hold, with "log without the SMS" and "cancel" */
+  function intentsHtml() {
+    const L = intents(); if (!L.length) return '';
+    return '<div class="pyw"><b>Waiting for the M-Pesa SMS</b>' + L.map(x => '<div class="pywr"><span>' + esc(x.label) + ' · KES ' + fmt(x.amt) + '<small> · ' + new Date(x.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + '</small></span><button class="rplink" data-pil="' + x.id + '">Log now</button><button class="rplink" data-pic="' + x.id + '">Cancel</button></div>').join('') + '</div>';
+  }
+  function bindIntents(close) {
+    document.querySelectorAll('[data-pic]').forEach(b => b.onclick = () => { dropIntent(b.dataset.pic); close(); K.toast('Cancelled. Nothing was logged.'); smsReview(); });
+    document.querySelectorAll('[data-pil]').forEach(b => b.onclick = async () => { const x = intents().find(y => y.id === b.dataset.pil); if (!x) return; close(); await fileIntent(x, { amt: x.amt, d: today(), fee: 0, party: '', code: '' }, null); });
+  }
+  window.KF = { payNow, matchIntents, intents, feeCat, mqNotif, parseAny, parseBank, groupHour, importDialog, intake, intakeMany, splitMpesa, mqIds: () => { try { return mqParsed().flatMap(x => [].concat(x.m.ids || x.m.id)); } catch (e) { return []; } }, mqCount: () => { try { return mqParsed().length; } catch (e) { return 0; } }, histPeriod: () => { const ym = S().month, d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 1); return HF.per === 'month' ? d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : HF.per === 'year' ? 'All of ' + ym.slice(0, 4) : HF.per === 'all' ? 'All time' : (HF.from || '…') + ' to ' + (HF.to || '…'); }, smsReview, sheetOpened() { sheetFor = null; drawSheetExtras(); }, render, histMatch, afterSave, onUnlock, parseMpesa, reconcile, reportText, _test: { occurrences, dueRecurring, chState, goalState, HF } };
   if (S().who) render();
 })();

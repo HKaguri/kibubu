@@ -508,3 +508,13 @@ Workbook: v8 (Things to figure out), v9 (gas and Sokoni fixes), v10 (Ref column)
   - Landlord bill SMS: the same question appears before the month's amounts are set (`applyRentBill(total, extraAsRent)`).
   - Code.gs `rentBill_`: a forwarded bill with high water does not change the amounts. It sends a "check it" notification instead.
 - Wifi is paid to "Direct Pay Limited", account ATL1629137346. The default Wifi bill matches it, and Henry's phone adds missing match words once to the saved bills (`ADD` map for rent, wifi and kplc).
+
+## 35.9 Pay with M-Pesa
+- No API can send money from a personal M-Pesa, so Kibubu handles everything around the payment. In features.js:
+  - `payNow(pre)` is the sheet: purpose Fare / Soko / Shop / Other (category), amount, and payee (saved list `payees:<who>`, synced; types till, paybill (+ account), Pochi la Biashara, phone).
+  - It copies the number, saves a pay intent (localStorage `kibubu-payintents`, kept 2 h) and opens the M-PESA app (`intent://…package=com.safaricom.mpesa.lifestyle`, falling back to the Play Store), the SIM toolkit (`com.android.stk`; this varies by phone) or `tel:*334#`.
+- `intentFor(p)` matches an outgoing SMS on the same amount, from 10 minutes before the intent up to 2 hours after. `fileIntent` logs it straight away: the expense from the M-Pesa account, the transaction cost as its own expense, the queue item marked approved, and the payee learned for next time.
+  - Matching happens in `intake` (share or paste) and in `matchIntents()`, called from `mqNotif` and 4, 12 and 30 s after coming back to the app (with a cloud sync).
+  - M-Pesa on hold lists waiting payments, with **Log now** and **Cancel**.
+- Shopping: the pay dialog has **Pay with M-Pesa** (and **Already paid · log**). Its intent carries the groups and items, and `KS.payFromIntent` logs the groups, records the purchases and clears the picks when the SMS arrives.
+- The side panel has a new **Pay** tile. `window.__kbNoNav` stops navigation in tests.

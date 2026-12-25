@@ -449,3 +449,6 @@ Google Apps Script's free limits are far above what two people logging spending 
 ### 35.8
 - If a rent payment or bill would mean unusually high water (over KES 2,500), Kibubu asks whether it is all water or whether the extra belongs to Rent.
 - Wifi payments to Direct Pay Limited are filed as Wifi, with the transaction cost logged separately.
+
+### 35.9
+- **Pay with M-Pesa**: from the shopping list, or the new Pay tile in the side panel (fare, soko, Pochi la Biashara, any till or paybill). Kibubu copies the number and opens the M-PESA app, the SIM toolkit or *334#. When the confirmation SMS arrives, it files the payment (and the shopping items) by itself, with the transaction cost. Saved payees fill in the number for you.

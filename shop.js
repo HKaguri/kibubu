@@ -183,6 +183,7 @@
     shop: '<svg viewBox="0 0 24 24"><path d="M3 4h2.2l2.1 10.2a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 2-1.5L20.5 8H6.2"/><circle cx="10" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></svg>',
     mpesa: '<svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10 5.5h4M9 11.5l2 2 4-4M10 18.5h4"/></svg>',
     money: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4M8 14h3M8 17h6"/></svg>',
+    pay: '<svg viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M2.5 10h19M6.5 14.5h4"/></svg>',
     calc: '<svg viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M8.5 6.5h7M8.5 11h.01M12 11h.01M15.5 11h.01M8.5 14.5h.01M12 14.5h.01M15.5 14.5v3.5M8.5 18h.01M12 18h.01"/></svg>'
   };
   const tabBtn = document.createElement('button'); tabBtn.id = 'edgetab'; tabBtn.hidden = true; tabBtn.setAttribute('aria-label', 'Open shortcuts: shopping lists and calculator');
@@ -192,7 +193,7 @@
   const serious = () => document.documentElement.hasAttribute('data-ui');
   function drawPanel() {
     const n = ticked().length, m = mqN();
-    panel.innerHTML = '<button role="menuitem" data-e="shop"><span class="eic">' + (serious() ? SVG.shop : '🛒') + '</span>Shopping' + (n ? '<i class="ebadge">' + n + '</i>' : '') + '</button><button role="menuitem" data-e="calc"><span class="eic">' + (serious() ? SVG.calc : '🧮') + '</span>Calculator</button><button role="menuitem" data-e="money"><span class="eic">' + (serious() ? SVG.money : '📅') + '</span>Money plan</button><button role="menuitem" data-e="mpesa"' + (m ? ' class="alert"' : '') + '><span class="eic">' + (serious() ? SVG.mpesa : '📩') + '</span>M-Pesa' + (m ? '<i class="ebadge">' + m + '</i>' : '') + '</button>';
+    panel.innerHTML = '<button role="menuitem" data-e="shop"><span class="eic">' + (serious() ? SVG.shop : '🛒') + '</span>Shopping' + (n ? '<i class="ebadge">' + n + '</i>' : '') + '</button><button role="menuitem" data-e="calc"><span class="eic">' + (serious() ? SVG.calc : '🧮') + '</span>Calculator</button><button role="menuitem" data-e="pay"><span class="eic">' + (serious() ? SVG.pay : '💳') + '</span>Pay</button><button role="menuitem" data-e="money"><span class="eic">' + (serious() ? SVG.money : '📅') + '</span>Money plan</button><button role="menuitem" data-e="mpesa"' + (m ? ' class="alert"' : '') + '><span class="eic">' + (serious() ? SVG.mpesa : '📩') + '</span>M-Pesa' + (m ? '<i class="ebadge">' + m + '</i>' : '') + '</button>';
   }
   const mqN = () => { try { return window.KF && KF.mqCount ? KF.mqCount() : 0; } catch (e) { return 0; } };
   /* 29.1: blink like a car indicator (about 90 flashes a minute) and buzz 2.5 s for new M-Pesa messages */
@@ -222,7 +223,7 @@
   let sx = null; tabBtn.addEventListener('pointerdown', e => { sx = e.clientX; });
   addEventListener('pointerup', e => { if (sx !== null && !tabBtn.dataset.dragged && (tabBtn.classList.contains('dock-l') ? e.clientX - sx : sx - e.clientX) > 20) openEdge(); sx = null; });
   if (window.KDock) KDock.attach(tabBtn, 'edge', { h: 84, onStart: closeEdge });
-  panel.addEventListener('click', e => { const b = e.target.closest('[data-e]'); if (!b) return; closeEdge(); if (b.dataset.e === 'calc') window.KC && KC.open(); else if (b.dataset.e === 'money') window.KM && KM.open('bills'); else if (b.dataset.e === 'mpesa') window.KF && KF.smsReview(); else open(); });
+  panel.addEventListener('click', e => { const b = e.target.closest('[data-e]'); if (!b) return; closeEdge(); if (b.dataset.e === 'calc') window.KC && KC.open(); else if (b.dataset.e === 'money') window.KM && KM.open('bills'); else if (b.dataset.e === 'mpesa') window.KF && KF.smsReview(); else if (b.dataset.e === 'pay') window.KF && KF.payNow(); else open(); });
   function sync() { tabBtn.hidden = !S().who || !$('lock').hidden; if (tabBtn.hidden) { closeEdge(); setBlink(false); } else edgeBadge(); }
   setInterval(() => { if (!document.hidden && S().who) sync(); }, 4000);
 
@@ -493,8 +494,13 @@
     K.dialog('<h3>Pay for ' + esc(ln) + ' · ' + kes(tot) + '</h3><p>' + pk.length + (pk.length === 1 ? ' item' : ' items') + ' in ' + G.length + (G.length === 1 ? ' tracker entry' : ' tracker entries') + ' (one per budget line and person), logged by you:</p><div class="fx-mql">' + G.map(g => '<div class="fx-al"><div class="x"><b>' + esc(g.cat) + ' · ' + kes(g.amt) + '</b><small>' + (g.w === me ? 'Your budget' : 'For ' + esc(pname(g.w)) + '\'s budget') + ': ' + g.items.map(x => esc(x.it.n) + ' × ' + x.q + ' @ ' + kes(x.p)).join(', ') + '</small></div></div>').join('') + '</div>'
       + '<label style="font-weight:600;font-size:14px">Paid from<select id="lg-a" class="dlg-in" style="font-size:16px"><option value="">No account</option>' + acc.map(a => '<option' + (a === def ? ' selected' : '') + '>' + esc(a) + '</option>').join('') + '</select></label>'
       + '<label style="font-weight:600;font-size:14px">Date<input id="lg-d" type="date" class="dlg-in" value="' + K.todayStr() + '"></label>'
-      + '<p style="font-size:13px;color:var(--mute)">Uses the quantities and prices you entered. You can still change an entry later in History.</p><div class="btns"><button class="btn red" id="lg-y">Pay and log ' + kes(tot) + '</button><button class="btn ghost" id="lg-n">Cancel</button></div>', c => {
+      + '<p style="font-size:13px;color:var(--mute)">Uses the quantities and prices you entered. You can still change an entry later in History.</p><div class="btns"><button class="btn red" id="lg-mp">Pay with M-Pesa</button><button class="btn ghost" id="lg-y">Already paid · log ' + kes(tot) + '</button><button class="btn ghost" id="lg-n">Cancel</button></div>', c => {
       $('lg-n').onclick = c;
+      $('lg-mp').onclick = () => {   // 35.9: pay in the M-PESA app; the items are filed when the SMS arrives
+        c();
+        const groups = G.map(g => ({ cat: g.cat, w: g.w, amt: Math.round(g.amt * 100) / 100, note: g.items.map(x => x.it.n + ' × ' + x.q + ' @ ' + Math.round(x.p * 100) / 100).join(', ') + (g.w !== me ? ' (for ' + pname(g.w) + '\'s budget)' : ''), items: g.items.map(x => ({ k: x.k, id: x.it.id, q: x.q, p: x.p })) }));
+        window.KF && KF.payNow({ kind: 'shop', title: 'Pay ' + ln + ' · ' + kes(tot), amt: tot, label: 'Shopping: ' + ln, payload: { groups, onlyCart: !!onlyCart } });
+      };
       $('lg-y').onclick = async () => {
         const acct = $('lg-a').value, d = $('lg-d').value || K.todayStr();
         for (const g of G) {   // 28.7: one entry per budget line and person, listing every item
@@ -509,6 +515,17 @@
         K.toast('Paid ' + kes(tot) + ' for ' + ln + ' · ' + G.length + (G.length === 1 ? ' entry' : ' entries') + ' in the tracker'); if (field && !picks().length) field = false; draw();
       };
     });
+  }
+  async function payFromIntent(x, d, acct, codeN) {   // 35.9: the M-Pesa SMS for a shopping payment arrived
+    const pk = [];
+    for (const g of x.groups || []) {
+      const eid = await K.addEntry({ type: 'Expenses', cat: g.cat, amt: String(g.amt), d, acct, note: g.note + codeN });
+      g.items.forEach(o => pk.push({ k: o.k, it: { id: o.id }, q: o.q, p: o.p, x: eid }));
+    }
+    await recordBuys(pk, d);
+    pk.forEach(o => setPick(o.k, o.it.id, null));
+    if (!picks().length) { LS.set('kibubu-shopcarry', null); field = false; }
+    if (!P.hidden) draw();
   }
   /* ---------- PDF of today's picks (written by hand, no library needed) ---------- */
   function makePdf(pk) {
@@ -627,6 +644,6 @@
     if (x.at > seenAt) { if (seenAt && x.by && x.by !== S().who) K.toast(((K.PEOPLE[x.by] || {}).name || 'Someone') + ' updated the shopping lists'); seenAt = x.at; LS.set('kibubu-shopseen', seenAt); if (!P.hidden && !editing && !adding && !field) draw(); }
   }
 
-  window.KS = { sweepBuys, edgeBadge, testAlert: () => { testUntil = Date.now() + 6000; edgeBadge(); buzz(); setTimeout(edgeBadge, 6100); }, openField: () => open(null, true), _pdf: () => makePdf(picks()), open, planFor, covers, sync: () => { sync(); watch(); }, isOpen: () => !P.hidden, close, edgeOpen: () => !panel.hidden, closeEdge, _test: { totals, changes: () => changes() } };
+  window.KS = { payFromIntent, sweepBuys, edgeBadge, testAlert: () => { testUntil = Date.now() + 6000; edgeBadge(); buzz(); setTimeout(edgeBadge, 6100); }, openField: () => open(null, true), _pdf: () => makePdf(picks()), open, planFor, covers, sync: () => { sync(); watch(); }, isOpen: () => !P.hidden, close, edgeOpen: () => !panel.hidden, closeEdge, _test: { totals, changes: () => changes() } };
   sync(); setTimeout(() => K.render(), 0);
 })();
