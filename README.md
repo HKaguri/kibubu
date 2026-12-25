@@ -465,3 +465,6 @@ Google Apps Script's free limits are far above what two people logging spending 
 ### 36.3 (includes 36.2)
 - Pay with M-Pesa for any entry you log from your own M-Pesa: expenses, moving money to M-Shwari, the bank or another savings account, and savings deposits. Kibubu saves the entry when the M-Pesa SMS arrives, with its transaction cost.
 - Each of you turns this on or off for your own M-Pesa in Settings › Notifications › Pay with M-Pesa.
+
+### 36.4
+- Menu helper (needs the Kibubu 36.4 app): Pay with M-Pesa goes straight through the SIM toolkit to Send Money, Pochi La Biashara, Buy Goods or Pay Bill, types the number, account and amount, and stops at your PIN. Set it up from Pay › "⚡ Skip the menus".

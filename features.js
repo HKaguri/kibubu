@@ -914,10 +914,30 @@
   }
   const failCheck = () => { if (/^#stkfail/.test(location.hash)) { history.replaceState(history.state, '', location.href.split('#')[0]); stkFailed(); } };
   addEventListener('hashchange', failCheck); setTimeout(failCheck, 1500);
-  function openMpesa(how) {
+  /* 36.4: the menu steps for Kibubu Pay helper (from your Safaricom SIM toolkit). t: tap, t?: tap if shown, i:<word>:<value> type */
+  function stkSteps(y, amt) {
+    const A = String(Math.round(+amt || 0)), M = 't:M-PESA', L = 't:Lipa na M-PESA';
+    if (!y) return M;
+    const no = String(y.no).replace(/\s/g, '');
+    return y.type === 'till' ? [M, L, 't:Buy Goods and Services', 't?:Enter till no', 'i:till:' + no, 'i:amount:' + A].join('|')
+      : y.type === 'paybill' ? [M, L, 't:Pay Bill', 't?:Enter business no.', 'i:business:' + no].concat(y.acc ? ['i:account:' + String(y.acc).replace(/\s/g, '')] : []).concat(['i:amount:' + A]).join('|')
+      : y.type === 'pochi' ? [M, L, 't:Pochi La Biashara', 't?:Enter phone no.', 'i:phone:' + no, 'i:amount:' + A].join('|')
+      : [M, 't:Send Money', 't?:Enter phone no.', 'i:phone:' + no, 'i:amount:' + A].join('|');
+  }
+  const helperOn = () => !!LS.get('kibubu-helperon', false);
+  function helperSetup() {
+    K.dialog('<h3>Skip the menus</h3><p><b>Kibubu Pay helper</b> taps through the Safaricom SIM toolkit for you: M-PESA › Lipa na M-PESA › Pay Bill, then types the number, account and amount. <b>It stops at the PIN screen.</b> You check the details and enter your PIN yourself. It never reads or types your PIN.</p>'
+      + '<ol class="pysteps"><li>Tap <b>Open Accessibility settings</b>.</li><li>Find <b>Kibubu Pay helper</b> (sometimes under <i>Downloaded apps</i> or <i>Installed apps</i>) and switch it on.</li><li>If Android says it is a <i>restricted setting</i>: open Settings › Apps › Kibubu › ⋮ (top right) › <b>Allow restricted settings</b>, then try again.</li><li>Come back and tap <b>It’s on</b>.</li></ol>'
+      + '<div class="btns"><button class="btn red" id="hp-open">Open Accessibility settings</button><button class="btn ghost" id="hp-on">It’s on</button><button class="btn ghost" id="hp-off">' + (helperOn() ? 'Turn off (use the menus myself)' : 'Not now') + '</button></div>', c => {
+      $('hp-open').onclick = () => openMpesa('settings');
+      $('hp-on').onclick = () => { c(); LS.set('kibubu-helperon', true); K.toast('Menu helper on. Pay with M-Pesa now goes straight to the right screen.'); };
+      $('hp-off').onclick = () => { c(); if (helperOn()) { LS.set('kibubu-helperon', false); K.toast('Menu helper off for Kibubu. You can also switch it off in Accessibility.'); } };
+    });
+  }
+  function openMpesa(how, steps) {
     const back = encodeURIComponent(location.href.split('#')[0] + '#stkfail=1');
     const url = how === 'ussd' ? 'tel:*334%23'
-      : 'intent://open' + (how === 'app' ? '?app=com.safaricom.mpesa.lifestyle' : '') + '#Intent;scheme=kibubu-stk;package=' + HELPER + ';S.browser_fallback_url=' + back + ';end';
+      : 'intent://open' + (how === 'app' ? '?app=com.safaricom.mpesa.lifestyle' : how === 'settings' ? '?settings=1' : steps && helperOn() ? '?steps=' + encodeURIComponent(steps) : '') + '#Intent;scheme=kibubu-stk;package=' + HELPER + ';S.browser_fallback_url=' + back + ';end';
     LS.set('kibubu-payhow', how);
     if (window.__kbNoNav) { window.__kbOpened = url; return; }   // tests
     setTimeout(() => { location.href = url; }, 120);
@@ -938,7 +958,7 @@
       + '<label class="pyl" id="py-tow">Pay to<select id="py-to" class="dlg-in"><option value="">Choose when paying (no number to copy)</option>' + P.map((y, i) => '<option value="' + i + '">' + esc(y.name) + ' · ' + PTYPE[y.type] + ' ' + esc(y.no) + (y.acc ? ' acc ' + esc(y.acc) : '') + '</option>').join('') + '<option value="new">+ New payee…</option></select></label>'
       + '<div id="py-new" hidden class="pynew"><input id="py-nn" class="dlg-in" placeholder="Name, e.g. Mama Njeri (soko)"><div class="pyrow"><select id="py-nt" class="dlg-in"><option value="till">Till</option><option value="paybill">Paybill</option><option value="pochi">Pochi la Biashara</option><option value="phone">Send money (phone)</option></select><input id="py-no" class="dlg-in" inputmode="numeric" placeholder="Number"></div><input id="py-acc" class="dlg-in" placeholder="Account number (paybill only)" hidden><label class="chk"><input type="checkbox" id="py-sv" checked> Save this payee</label></div>'
       + '<div class="pylog" id="py-lg" hidden><p class="pyhint">The M-Pesa steps are only for your own M-Pesa. From this account it is simply logged.</p><button class="btn red" id="py-lgb">Log it</button></div>'
-      + '<div class="pyhow" id="py-how"><button class="btn red" data-go="stk">Open Safaricom SIM toolkit</button><button class="btn ghost" data-go="app">M-PESA app</button><button class="btn ghost" data-go="ussd">Dial *334#</button></div>'
+      + '<div class="pyhow" id="py-how"><button class="btn red" data-go="stk">Open Safaricom SIM toolkit</button><button class="rplink pyhelp" id="py-help">' + (helperOn() ? '⚡ Menu helper is on' : '⚡ Skip the menus: set up the menu helper') + '</button><button class="btn ghost" data-go="app">M-PESA app</button><button class="btn ghost" data-go="ussd">Dial *334#</button></div>'
       + '<p class="pyhint">Kibubu copies the number, opens M-Pesa and waits for the confirmation SMS. When it arrives, the payment' + (pre.kind === 'shop' ? ' and its items are' : ' is') + ' filed for you, with the transaction cost. <button class="rplink" id="py-x">Cancel</button></p>';
     K.dialog(body(), close => {
       const bind = () => {
@@ -957,6 +977,7 @@
           await K.addEntry({ type: 'Expenses', cat, amt: String(amt), d: today(), acct, note: purpose === 'fare' ? 'Fare' : purpose === 'soko' ? 'Soko' : purpose === 'shop' ? 'Shop' : cat });
           K.toast('Logged ' + cat + ' · KES ' + fmt(amt) + ' from ' + acct); render();
         };
+        if ($('py-help')) $('py-help').onclick = () => { close(); helperSetup(); };
         if ($('py-nt')) $('py-nt').onchange = () => { $('py-acc').hidden = $('py-nt').value !== 'paybill'; };
         document.querySelectorAll('[data-go]').forEach(b => b.onclick = async () => {
           const amt = +String($('py-a').value).replace(/,/g, ''); if (!(amt > 0)) { $('py-a').focus(); return K.toast('Type the amount first'); }
@@ -975,13 +996,14 @@
           try { await navigator.clipboard.writeText(copy); } catch (e) {}
           close();
           // 36.0: a cheat card with the exact menu path and what to paste or type, then M-Pesa opens
-          const path = !y ? 'M-PESA › pick the right menu' : y.type === 'till' ? 'M-PESA › Lipa na M-PESA › Buy Goods and Services' : y.type === 'paybill' ? 'M-PESA › Lipa na M-PESA › Pay Bill' : y.type === 'pochi' ? 'M-PESA › Send Money › Send to Pochi la Biashara' : 'M-PESA › Send Money';
-          K.dialog('<h3>Pay KES ' + fmt(amt) + '</h3><div class="pycard"><p class="pypath">' + esc(path) + '</p>'
+          const path = !y ? 'M-PESA › pick the right menu' : y.type === 'till' ? 'M-PESA › Lipa na M-PESA › Buy Goods and Services' : y.type === 'paybill' ? 'M-PESA › Lipa na M-PESA › Pay Bill' : y.type === 'pochi' ? 'M-PESA › Lipa na M-PESA › Pochi La Biashara' : 'M-PESA › Send Money';
+          const auto = b.dataset.go === 'stk' && helperOn();
+          K.dialog('<h3>Pay KES ' + fmt(amt) + '</h3>' + (auto ? '<p class="pyauto">⚡ Kibubu Pay helper will tap through the menus and type these for you. Check them, then enter your PIN.</p>' : '') + '<div class="pycard"><p class="pypath">' + esc(path) + '</p>'
             + (y ? '<div class="pystep"><span>' + (y.type === 'till' ? 'Till number' : y.type === 'paybill' ? 'Business number' : 'Phone number') + '</span><b>' + esc(y.no) + '</b><em>copied · long-press › Paste</em></div>' : '')
             + (y && y.acc ? '<div class="pystep"><span>Account number</span><b>' + esc(y.acc) + '</b></div>' : '')
             + '<div class="pystep"><span>Amount</span><b>' + fmt(amt) + '</b></div><div class="pystep"><span>PIN</span><b>your M-PESA PIN</b></div></div>'
             + '<p class="pyhint">Come back to Kibubu when the SMS arrives. It files the payment' + (pre.kind === 'shop' ? ' and the items' : '') + ' by itself.</p><div class="btns"><button class="btn red" id="pc-go">' + (b.dataset.go === 'stk' ? 'Open SIM toolkit' : b.dataset.go === 'app' ? 'Open M-PESA app' : 'Dial *334#') + '</button></div>', c2 => {
-            $('pc-go').onclick = () => { c2(); openMpesa(b.dataset.go); };
+            $('pc-go').onclick = () => { c2(); openMpesa(b.dataset.go, stkSteps(y, amt)); };
           });
         });
       };
@@ -997,6 +1019,6 @@
     document.querySelectorAll('[data-pic]').forEach(b => b.onclick = () => { dropIntent(b.dataset.pic); close(); K.toast('Cancelled. Nothing was logged.'); smsReview(); });
     document.querySelectorAll('[data-pil]').forEach(b => b.onclick = async () => { const x = intents().find(y => y.id === b.dataset.pil); if (!x) return; close(); await fileIntent(x, { amt: x.amt, d: today(), fee: 0, party: '', code: '' }, null); });
   }
-  window.KF = { payNow, matchIntents, intents, feeCat, mqNotif, parseAny, parseBank, groupHour, importDialog, intake, intakeMany, splitMpesa, mqIds: () => { try { return mqParsed().flatMap(x => [].concat(x.m.ids || x.m.id)); } catch (e) { return []; } }, mqCount: () => { try { return mqParsed().length; } catch (e) { return 0; } }, histPeriod: () => { const ym = S().month, d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 1); return HF.per === 'month' ? d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : HF.per === 'year' ? 'All of ' + ym.slice(0, 4) : HF.per === 'all' ? 'All time' : (HF.from || '…') + ' to ' + (HF.to || '…'); }, smsReview, sheetOpened() { sheetFor = null; drawSheetExtras(); }, render, histMatch, afterSave, onUnlock, parseMpesa, reconcile, reportText, _test: { occurrences, dueRecurring, chState, goalState, HF } };
+  window.KF = { helperSetup, stkSteps, payNow, matchIntents, intents, feeCat, mqNotif, parseAny, parseBank, groupHour, importDialog, intake, intakeMany, splitMpesa, mqIds: () => { try { return mqParsed().flatMap(x => [].concat(x.m.ids || x.m.id)); } catch (e) { return []; } }, mqCount: () => { try { return mqParsed().length; } catch (e) { return 0; } }, histPeriod: () => { const ym = S().month, d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 1); return HF.per === 'month' ? d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : HF.per === 'year' ? 'All of ' + ym.slice(0, 4) : HF.per === 'all' ? 'All time' : (HF.from || '…') + ' to ' + (HF.to || '…'); }, smsReview, sheetOpened() { sheetFor = null; drawSheetExtras(); }, render, histMatch, afterSave, onUnlock, parseMpesa, reconcile, reportText, _test: { occurrences, dueRecurring, chState, goalState, HF } };
   if (S().who) render();
 })();

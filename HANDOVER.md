@@ -547,3 +547,14 @@ Workbook: v8 (Things to figure out), v9 (gas and Sokoni fixes), v10 (Ref column)
 - It closes the sheet and opens `KF.payNow({kind:'tx', payload:{draft}})`, which has no purpose, category or Paid-from fields because the entry already has them. When the SMS arrives, `fileIntent` saves the draft as it was, with the SMS amount and date, the payee and M-Pesa code in the note, and the transaction cost from the same account.
 - **Moving money to M-Shwari or cash:** those SMS (withdrawals, "transferred to M-Shwari") match only an entry you started (`kind 'tx'`), never a fare or shop payment.
 - **Switch off:** with your switch off, the Pay tile, the shopping Pay with M-Pesa button and the entry-screen button all disappear.
+
+## 36.4 Menu helper (APK 36.4, versionCode 7)
+- `io.github.hkaguri.twa.PayHelper` is an AccessibilityService written in smali (res/xml/kibubu_pay_helper.xml; label "Kibubu Pay helper"). StkActivity passes it `?steps=` via `PayHelper.setJob`, which is valid for 90 s. `?settings=1` opens Accessibility settings, and a toast appears when steps are given but the helper is off.
+  - Step language: `t:<exact menu text>` taps (clicking the nearest clickable parent), `t?:` taps if present (otherwise it is skipped once an input field shows), `i:<word>:<value>` waits for a screen whose text contains <word> and has an editable field, sets the text, then presses OK.
+  - It acts only on packages containing "stk", waits 450 ms between actions, stops and clears as soon as any text contains "pin", and stops on any error.
+- Web: `KF.stkSteps(payee, amount)` builds the steps from Henry's SIM toolkit (screenshots, 25 Dec 2026):
+  - Send money: M-PESA › Send Money › Enter phone no.
+  - Lipa na M-PESA › Pay Bill (business no. › account › amount)
+  - Lipa na M-PESA › Buy Goods and Services (till no › amount)
+  - Lipa na M-PESA › Pochi La Biashara (phone › amount)
+- Steps are sent only when the user has said the helper is on (`kibubu-helperon`, set from Pay › "⚡ Skip the menus" › It's on). `helperSetup()` explains and links to Accessibility settings, including Android 13's "Allow restricted settings" step.
