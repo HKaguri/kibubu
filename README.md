@@ -468,3 +468,9 @@ Google Apps Script's free limits are far above what two people logging spending 
 
 ### 36.4
 - Menu helper (needs the Kibubu 36.4 app): Pay with M-Pesa goes straight through the SIM toolkit to Send Money, Pochi La Biashara, Buy Goods or Pay Bill, types the number, account and amount, and stops at your PIN. Set it up from Pay › "⚡ Skip the menus".
+
+### 36.5
+- The menu helper is set aside: Google Play Protect blocks apps with that permission. Keep the Kibubu 36.1 app. Pay with M-Pesa still opens your Safaricom SIM toolkit, copies the number and shows the exact menu path.
+
+### 36.6
+- Menu helper fixed: with the Kibubu 36.6 app and Kibubu Pay helper switched on (Settings › Accessibility › Installed apps), Pay with M-Pesa goes straight to the right SIM toolkit screen and types the details, stopping at your PIN.

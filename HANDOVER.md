@@ -558,3 +558,11 @@ Workbook: v8 (Things to figure out), v9 (gas and Sokoni fixes), v10 (Ref column)
   - Lipa na M-PESA › Buy Goods and Services (till no › amount)
   - Lipa na M-PESA › Pochi La Biashara (phone › amount)
 - Steps are sent only when the user has said the helper is on (`kibubu-helperon`, set from Pay › "⚡ Skip the menus" › It's on). `helperSetup()` explains and links to Accessibility settings, including Android 13's "Allow restricted settings" step.
+
+## 36.5
+- Google Play Protect blocks the 36.4 APK ("App blocked to protect your device"): apps installed from outside the Play Store that ask for the Accessibility permission are blocked in Kenya, with no override. The menu-helper set-up link is hidden, so steps are never sent unless `kibubu-helperon` was already set. The 36.1 APK stays the app to use: it opens the Safaricom SIM toolkit, and the number is copied with the exact menu path shown. `Kibubu-36.4.apk` is kept only for reference, not to be installed.
+
+## 36.6
+- 36.5 hid the helper, but Henry got the 36.4 app installed and switched the helper on. Paying only opened the SIM toolkit main menu: the steps went only after "It's on" was tapped, and the helper acted only on screen-change events, so a menu already showing was missed. Fixes:
+  - **Web:** steps always go with the SIM toolkit button when a payee is chosen (an app without the helper ignores them). The set-up link is back.
+  - **APK 36.6 (versionCode 8):** PayHelper keeps `sInst`. `setJob` calls `kick()`, and a Handler re-runs `process()` every 0.6 s (`PayHelper$Tick`) while a job is running. `process()` checks the active window's package (contains "stk") instead of the event's package.

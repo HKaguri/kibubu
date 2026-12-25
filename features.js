@@ -937,7 +937,7 @@
   function openMpesa(how, steps) {
     const back = encodeURIComponent(location.href.split('#')[0] + '#stkfail=1');
     const url = how === 'ussd' ? 'tel:*334%23'
-      : 'intent://open' + (how === 'app' ? '?app=com.safaricom.mpesa.lifestyle' : how === 'settings' ? '?settings=1' : steps && helperOn() ? '?steps=' + encodeURIComponent(steps) : '') + '#Intent;scheme=kibubu-stk;package=' + HELPER + ';S.browser_fallback_url=' + back + ';end';
+      : 'intent://open' + (how === 'app' ? '?app=com.safaricom.mpesa.lifestyle' : how === 'settings' ? '?settings=1' : steps && how === 'stk' ? '?steps=' + encodeURIComponent(steps) : '') + '#Intent;scheme=kibubu-stk;package=' + HELPER + ';S.browser_fallback_url=' + back + ';end';
     LS.set('kibubu-payhow', how);
     if (window.__kbNoNav) { window.__kbOpened = url; return; }   // tests
     setTimeout(() => { location.href = url; }, 120);
@@ -997,8 +997,8 @@
           close();
           // 36.0: a cheat card with the exact menu path and what to paste or type, then M-Pesa opens
           const path = !y ? 'M-PESA › pick the right menu' : y.type === 'till' ? 'M-PESA › Lipa na M-PESA › Buy Goods and Services' : y.type === 'paybill' ? 'M-PESA › Lipa na M-PESA › Pay Bill' : y.type === 'pochi' ? 'M-PESA › Lipa na M-PESA › Pochi La Biashara' : 'M-PESA › Send Money';
-          const auto = b.dataset.go === 'stk' && helperOn();
-          K.dialog('<h3>Pay KES ' + fmt(amt) + '</h3>' + (auto ? '<p class="pyauto">⚡ Kibubu Pay helper will tap through the menus and type these for you. Check them, then enter your PIN.</p>' : '') + '<div class="pycard"><p class="pypath">' + esc(path) + '</p>'
+          const auto = b.dataset.go === 'stk' && !!y;   // 36.6: steps always go along; without the helper they are simply ignored
+          K.dialog('<h3>Pay KES ' + fmt(amt) + '</h3>' + (auto ? '<p class="pyauto">⚡ With Kibubu Pay helper on, the SIM toolkit goes straight to the right screen and these are typed for you. Check them, then enter your PIN.</p>' : '') + '<div class="pycard"><p class="pypath">' + esc(path) + '</p>'
             + (y ? '<div class="pystep"><span>' + (y.type === 'till' ? 'Till number' : y.type === 'paybill' ? 'Business number' : 'Phone number') + '</span><b>' + esc(y.no) + '</b><em>copied · long-press › Paste</em></div>' : '')
             + (y && y.acc ? '<div class="pystep"><span>Account number</span><b>' + esc(y.acc) + '</b></div>' : '')
             + '<div class="pystep"><span>Amount</span><b>' + fmt(amt) + '</b></div><div class="pystep"><span>PIN</span><b>your M-PESA PIN</b></div></div>'
