@@ -897,15 +897,21 @@
   }
   /* 36.0: dual-SIM phones have one SIM toolkit per SIM. The Safaricom SIM is chosen once and remembered (kibubu-stksim):
      SIM 1 = com.android.stk; SIM 2 = com.android.stk2 (most phones) or the SIM-2 screen of com.android.stk (MediaTek phones) */
-  const STK = {
-    1: 'intent://#Intent;package=com.android.stk;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;end',
-    2: 'intent://#Intent;package=com.android.stk2;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;end',
-    3: 'intent://#Intent;component=com.android.stk/.StkLauncherActivityII;action=android.intent.action.MAIN;end'
-  };
+  /* 36.1: Chrome only opens apps that accept browser links, and the SIM toolkit and M-PESA app don't. So the Kibubu app
+     (APK 36.1+) has a small helper screen, kibubu-stk://open, that opens the SIM toolkit labelled "Safaricom" (or the M-PESA
+     app with ?app=…) for us. Without the new APK, a fallback address brings you back here with a clear message. */
+  const HELPER = 'io.github.hkaguri.twa';
+  function stkFailed() {
+    K.dialog('<h3>Update the Kibubu app</h3><p>Opening the SIM toolkit needs the latest Kibubu app (Kibubu-36.1.apk). Install it over the current one, then try again. Your data stays.</p><p>For now, dial *334# or open M-PESA yourself. The number is already copied, and Kibubu still files the payment when the SMS arrives.</p><div class="btns"><button class="btn red" id="sk-ussd">Dial *334#</button><button class="btn ghost" id="sk-x">Close</button></div>', c => {
+      $('sk-x').onclick = c; $('sk-ussd').onclick = () => { c(); openMpesa('ussd'); };
+    });
+  }
+  const failCheck = () => { if (/^#stkfail/.test(location.hash)) { history.replaceState(history.state, '', location.href.split('#')[0]); stkFailed(); } };
+  addEventListener('hashchange', failCheck); setTimeout(failCheck, 1500);
   function openMpesa(how) {
-    const url = how === 'stk' ? STK[LS.get('kibubu-stksim', 1)] || STK[1]
-      : how === 'ussd' ? 'tel:*334%23'
-      : 'intent://#Intent;package=com.safaricom.mpesa.lifestyle;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;S.browser_fallback_url=' + encodeURIComponent('https://play.google.com/store/apps/details?id=com.safaricom.mpesa.lifestyle') + ';end';
+    const back = encodeURIComponent(location.href.split('#')[0] + '#stkfail=1');
+    const url = how === 'ussd' ? 'tel:*334%23'
+      : 'intent://open' + (how === 'app' ? '?app=com.safaricom.mpesa.lifestyle' : '') + '#Intent;scheme=kibubu-stk;package=' + HELPER + ';S.browser_fallback_url=' + back + ';end';
     LS.set('kibubu-payhow', how);
     if (window.__kbNoNav) { window.__kbOpened = url; return; }   // tests
     setTimeout(() => { location.href = url; }, 120);
@@ -920,9 +926,11 @@
       + (pre.kind === 'shop' ? '' : '<div class="pyp">' + purposes.map(([k, ic, l]) => '<button data-pp="' + k + '" aria-pressed="' + (purpose === k) + '"><span>' + ic + '</span>' + l + '</button>').join('') + '</div>'
         + '<label class="pyl" id="py-catw"' + (purpose === 'other' ? '' : ' hidden') + '>Category<select id="py-cat" class="dlg-in">' + C.map(c => '<option>' + esc(c) + '</option>').join('') + '</select></label>')
       + '<label class="pyl">Amount (KES)<input id="py-a" class="dlg-in" inputmode="decimal" value="' + (pre.amt ? Math.round(pre.amt * 100) / 100 : '') + '"' + (fixed ? ' readonly' : '') + ' placeholder="e.g. 100"></label>'
-      + '<label class="pyl">Pay to<select id="py-to" class="dlg-in"><option value="">Choose when paying (no number to copy)</option>' + P.map((y, i) => '<option value="' + i + '">' + esc(y.name) + ' · ' + PTYPE[y.type] + ' ' + esc(y.no) + (y.acc ? ' acc ' + esc(y.acc) : '') + '</option>').join('') + '<option value="new">+ New payee…</option></select></label>'
+      + (pre.kind === 'shop' ? '' : '<label class="pyl">Paid from<select id="py-ac" class="dlg-in">' + K.ACCTS().map(a => '<option' + (a === mpesaAcct() ? ' selected' : '') + '>' + esc(a) + '</option>').join('') + '</select></label>')
+      + '<label class="pyl" id="py-tow">Pay to<select id="py-to" class="dlg-in"><option value="">Choose when paying (no number to copy)</option>' + P.map((y, i) => '<option value="' + i + '">' + esc(y.name) + ' · ' + PTYPE[y.type] + ' ' + esc(y.no) + (y.acc ? ' acc ' + esc(y.acc) : '') + '</option>').join('') + '<option value="new">+ New payee…</option></select></label>'
       + '<div id="py-new" hidden class="pynew"><input id="py-nn" class="dlg-in" placeholder="Name, e.g. Mama Njeri (soko)"><div class="pyrow"><select id="py-nt" class="dlg-in"><option value="till">Till</option><option value="paybill">Paybill</option><option value="pochi">Pochi la Biashara</option><option value="phone">Send money (phone)</option></select><input id="py-no" class="dlg-in" inputmode="numeric" placeholder="Number"></div><input id="py-acc" class="dlg-in" placeholder="Account number (paybill only)" hidden><label class="chk"><input type="checkbox" id="py-sv" checked> Save this payee</label></div>'
-      + '<div class="pyhow"><button class="btn red" data-go="stk">Open Safaricom SIM toolkit</button><div class="pysim">Safaricom is on <select id="py-sim">' + [[1, 'SIM 1'], [2, 'SIM 2'], [3, 'SIM 2 (other phones)']].map(([v, l]) => '<option value="' + v + '"' + (+LS.get('kibubu-stksim', 1) === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></div><button class="btn ghost" data-go="app">M-PESA app</button><button class="btn ghost" data-go="ussd">Dial *334#</button></div>'
+      + '<div class="pylog" id="py-lg" hidden><p class="pyhint">The M-Pesa steps are only for your own M-Pesa. From this account it is simply logged.</p><button class="btn red" id="py-lgb">Log it</button></div>'
+      + '<div class="pyhow" id="py-how"><button class="btn red" data-go="stk">Open Safaricom SIM toolkit</button><button class="btn ghost" data-go="app">M-PESA app</button><button class="btn ghost" data-go="ussd">Dial *334#</button></div>'
       + '<p class="pyhint">Kibubu copies the number, opens M-Pesa and waits for the confirmation SMS. When it arrives, the payment' + (pre.kind === 'shop' ? ' and its items are' : ' is') + ' filed for you, with the transaction cost. <button class="rplink" id="py-x">Cancel</button></p>';
     K.dialog(body(), close => {
       const bind = () => {
@@ -930,7 +938,17 @@
         document.querySelectorAll('[data-pp]').forEach(b => b.onclick = () => { purpose = b.dataset.pp; document.querySelectorAll('[data-pp]').forEach(z => z.setAttribute('aria-pressed', z === b)); $('py-catw').hidden = purpose !== 'other';
           const y = P[+$('py-to').value]; if (!(y && y.cat)) { /* nothing */ } });
         $('py-to').onchange = () => { $('py-new').hidden = $('py-to').value !== 'new'; const y = P[+$('py-to').value]; if (y && y.kind && pre.kind !== 'shop') { purpose = y.kind; document.querySelectorAll('[data-pp]').forEach(z => z.setAttribute('aria-pressed', z.dataset.pp === purpose)); $('py-catw').hidden = purpose !== 'other'; if (y.kind === 'other' && y.cat) $('py-cat').value = y.cat; } };
-        if ($('py-sim')) $('py-sim').onchange = () => LS.set('kibubu-stksim', +$('py-sim').value);
+        // 36.1: the M-Pesa steps only for your own M-Pesa (M-Pesa Henry on Henry's phone, M-Pesa Essie on Essie's)
+        const own = () => !$('py-ac') || $('py-ac').value === mpesaAcct();
+        const togg = () => { const o = own(); $('py-how').hidden = !o; $('py-tow').hidden = !o; $('py-new').hidden = !o || $('py-to').value !== 'new'; $('py-lg').hidden = o; document.querySelectorAll('.pyhint:not(#py-lg .pyhint)').forEach(x => x.hidden = !o); };
+        if ($('py-ac')) { $('py-ac').onchange = togg; togg(); }
+        if ($('py-lgb')) $('py-lgb').onclick = async () => {
+          const amt = +String($('py-a').value).replace(/,/g, ''); if (!(amt > 0)) { $('py-a').focus(); return K.toast('Type the amount first'); }
+          const cat = purpose === 'other' ? $('py-cat').value : catFor(purpose); if (!cat) return K.toast('Pick a category under Other');
+          const acct = $('py-ac').value; close();
+          await K.addEntry({ type: 'Expenses', cat, amt: String(amt), d: today(), acct, note: purpose === 'fare' ? 'Fare' : purpose === 'soko' ? 'Soko' : purpose === 'shop' ? 'Shop' : cat });
+          K.toast('Logged ' + cat + ' · KES ' + fmt(amt) + ' from ' + acct); render();
+        };
         if ($('py-nt')) $('py-nt').onchange = () => { $('py-acc').hidden = $('py-nt').value !== 'paybill'; };
         document.querySelectorAll('[data-go]').forEach(b => b.onclick = async () => {
           const amt = +String($('py-a').value).replace(/,/g, ''); if (!(amt > 0)) { $('py-a').focus(); return K.toast('Type the amount first'); }

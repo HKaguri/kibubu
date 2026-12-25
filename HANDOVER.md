@@ -523,3 +523,14 @@ Workbook: v8 (Things to figure out), v9 (gas and Sokoni fixes), v10 (Ref column)
 - Pay with M-Pesa: **Open Safaricom SIM toolkit** is the main button. The SIM choice is saved in localStorage `kibubu-stksim`: 1 = `com.android.stk`, 2 = `com.android.stk2`, 3 = `com.android.stk/.StkLauncherActivityII` (MediaTek phones). The M-PESA app and *334# remain as alternatives.
 - Before opening, a card shows the exact menu path (Buy Goods / Pay Bill / Send to Pochi la Biashara / Send Money), the number (copied, ready to paste), the account, the amount and the PIN step.
 - No app can type into the SIM toolkit: Android only accepts the user's own typing there. The number is put on the clipboard instead.
+
+## 36.1
+- Phones name their SIM toolkit differently. `STK_ALL` lists the known names: com.android.stk; com.android.stk/.StkLauncherActivityII; com.android.stk2; com.android.stk/.StkMain; com.mediatek.stk; com.sec.android.app.stk. SIM 2 tries the SIM-2 names first.
+- Every intent carries `S.browser_fallback_url` = this page + `#stkfail=<name>`. If a name is missing, Chrome comes straight back to Kibubu instead of opening the Play Store ("Item not found"). Kibubu marks that name as missing (`kibubu-stkbad`) and offers the next one.
+- Coming back from the toolkit without the fallback means it opened, and the name is remembered (`kibubu-stkok`). Changing the SIM choice resets both.
+
+- **36.1 (final):** web links can't open the SIM toolkit or the M-PESA app, because Chrome adds CATEGORY_BROWSABLE to intent: links and those apps don't accept it. That is what caused the Play Store "Item not found". The fix is in APK 36.1 (versionCode 6):
+  - new `io.github.hkaguri.twa.StkActivity` (smali, translucent, BROWSABLE, scheme `kibubu-stk`). It opens the launcher entry in a package containing "stk" whose label contains "safaricom" (else the first SIM toolkit), or, with `?app=<package>`, that app's launch intent.
+  - Manifest `<queries>`: MAIN/LAUNCHER and the package com.safaricom.mpesa.lifestyle.
+  - The web side opens `intent://open[?app=…]#Intent;scheme=kibubu-stk;package=io.github.hkaguri.twa;S.browser_fallback_url=…#stkfail=1;end`. Without the new APK, the fallback shows "Update the Kibubu app". The name rotation and SIM picker from 36.0 were removed.
+- **Own M-Pesa only:** the Pay sheet has "Paid from" (default: your own M-Pesa). Any other account hides the M-Pesa steps and shows **Log it**. In the shopping dialog, "Pay with M-Pesa" shows only when the account is your own M-Pesa; otherwise the main button is "Log KES x".

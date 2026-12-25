@@ -455,3 +455,6 @@ Google Apps Script's free limits are far above what two people logging spending 
 
 ### 36.0
 - Pay with M-Pesa opens the Safaricom SIM toolkit (choose SIM 1 or SIM 2 once) and shows the exact menu path and what to paste and type.
+
+### 36.1
+- The SIM toolkit button opens the SIM toolkit labelled Safaricom, and the M-PESA app button opens the M-PESA app (needs the Kibubu 36.1 app). The M-Pesa steps appear only when paying from your own M-Pesa; other accounts just log.

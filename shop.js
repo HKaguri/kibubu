@@ -496,6 +496,9 @@
       + '<label style="font-weight:600;font-size:14px">Date<input id="lg-d" type="date" class="dlg-in" value="' + K.todayStr() + '"></label>'
       + '<p style="font-size:13px;color:var(--mute)">Uses the quantities and prices you entered. You can still change an entry later in History.</p><div class="btns"><button class="btn red" id="lg-mp">Pay with M-Pesa</button><button class="btn ghost" id="lg-y">Already paid · log ' + kes(tot) + '</button><button class="btn ghost" id="lg-n">Cancel</button></div>', c => {
       $('lg-n').onclick = c;
+      // 36.1: Pay with M-Pesa only when paying from your own M-Pesa; any other account just logs
+      const ownMp = 'M-Pesa ' + pname(me), lgT = () => { const o = $('lg-a').value === ownMp; $('lg-mp').hidden = !o; $('lg-y').className = o ? 'btn ghost' : 'btn red'; $('lg-y').textContent = (o ? 'Already paid · log ' : 'Log ') + kes(tot); };
+      $('lg-a').addEventListener('change', lgT); lgT();
       $('lg-mp').onclick = () => {   // 35.9: pay in the M-PESA app; the items are filed when the SMS arrives
         c();
         const groups = G.map(g => ({ cat: g.cat, w: g.w, amt: Math.round(g.amt * 100) / 100, note: g.items.map(x => x.it.n + ' × ' + x.q + ' @ ' + Math.round(x.p * 100) / 100).join(', ') + (g.w !== me ? ' (for ' + pname(g.w) + '\'s budget)' : ''), items: g.items.map(x => ({ k: x.k, id: x.it.id, q: x.q, p: x.p })) }));
