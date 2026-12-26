@@ -862,19 +862,25 @@
      (or the SIM toolkit, or *334#), and remembers the payment as an "intent". When the confirmation SMS arrives (forwarded,
      shared or pasted) with the same amount, it is filed against that intent straight away: no approve step, because you
      started it here. Intents stay on this phone for 2 hours. Saved payees (tills, paybills, Pochi la Biashara, phones) sync. */
-  const PI = 'kibubu-payintents', PI_TTL = 2 * 3600e3;
+  const PI = 'kibubu-payintents', PI_TTL = 2 * 3600e3, PI_WIN = 15 * 60e3;
   /* 36.2: a waiting payment never expires while the phone is offline. Its 2 hours count from when the internet came back
      (kibubu-onlinesince), so the forwarded SMS still files it automatically after a long offline stretch. */
   const markNet = () => { try { if (!navigator.onLine) LS.set('kibubu-wasoffline', Date.now()); else if (LS.get('kibubu-wasoffline', 0)) { LS.set('kibubu-onlinesince', Date.now()); LS.set('kibubu-wasoffline', 0); } } catch (e) {} };
   addEventListener('online', markNet); addEventListener('offline', markNet); document.addEventListener('visibilitychange', markNet); markNet();
   const alive = x => !navigator.onLine || Date.now() - Math.max(x.at, +LS.get('kibubu-onlinesince', 0) || 0) < PI_TTL;
   const intents = () => (LS.get(PI, []) || []).filter(alive);
-  function addIntent(x) { const L = intents(); x.id = 'pi' + Date.now().toString(36); x.at = Date.now(); L.push(x); LS.set(PI, L); return x; }
+  // 36.8: trying the same payment again (same amount, same label) replaces the earlier try instead of waiting twice
+  function addIntent(x) { const L = intents().filter(y => !(Math.abs(y.amt - x.amt) < 0.5 && y.label === x.label)); x.id = 'pi' + Date.now().toString(36); x.at = Date.now(); L.push(x); LS.set(PI, L); return x; }
   function dropIntent(id) { LS.set(PI, intents().filter(x => x.id !== id)); }
   function intentFor(p) {
     if (!p || p.kind === 'Income' || p.how === 'From bank') return null;
+    // 36.8: only M-PESA's own "sent / paid" messages from your M-Pesa can confirm a payment you started in Kibubu.
+    // Bank SMS (Co-op "MPESA transfer of KES 100 to …") never match: that money left the bank, not your M-Pesa.
+    if (p.src === 'bank' || /bank/i.test(p.how || '')) return null;
     const move = p.how === 'Withdrawn' || /shwari/i.test(p.party || ''), ts = p.ts || Date.now();   // 36.3: moves to M-Shwari / cash only match an entry you started
-    return intents().find(x => Math.abs(x.amt - p.amt) < 0.5 && ts >= x.at - 10 * 60e3 && (!move || x.kind === 'tx')) || null;   // 36.2: any later SMS while the payment is still waiting
+    // 36.8: the M-PESA time on the SMS must fall within 15 minutes after you tapped Pay. A payment you cancelled at the PIN
+    // never gets an SMS, so it can no longer catch an unrelated one later (it still counts the M-PESA time, so offline is fine).
+    return intents().find(x => Math.abs(x.amt - p.amt) < 0.5 && ts >= x.at - 10 * 60e3 && ts <= x.at + PI_WIN && (!move || x.kind === 'tx')) || null;
   }
   const payKey = () => 'payees:' + S().who;
   const payees = () => { const v = ((S().set || {})[payKey()] || {}).v; return Array.isArray(v) ? v : []; };
@@ -1019,6 +1025,6 @@
     document.querySelectorAll('[data-pic]').forEach(b => b.onclick = () => { dropIntent(b.dataset.pic); close(); K.toast('Cancelled. Nothing was logged.'); smsReview(); });
     document.querySelectorAll('[data-pil]').forEach(b => b.onclick = async () => { const x = intents().find(y => y.id === b.dataset.pil); if (!x) return; close(); await fileIntent(x, { amt: x.amt, d: today(), fee: 0, party: '', code: '' }, null); });
   }
-  window.KF = { helperSetup, stkSteps, payNow, matchIntents, intents, feeCat, mqNotif, parseAny, parseBank, groupHour, importDialog, intake, intakeMany, splitMpesa, mqIds: () => { try { return mqParsed().flatMap(x => [].concat(x.m.ids || x.m.id)); } catch (e) { return []; } }, mqCount: () => { try { return mqParsed().length; } catch (e) { return 0; } }, histPeriod: () => { const ym = S().month, d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 1); return HF.per === 'month' ? d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : HF.per === 'year' ? 'All of ' + ym.slice(0, 4) : HF.per === 'all' ? 'All time' : (HF.from || '…') + ' to ' + (HF.to || '…'); }, smsReview, sheetOpened() { sheetFor = null; drawSheetExtras(); }, render, histMatch, afterSave, onUnlock, parseMpesa, reconcile, reportText, _test: { occurrences, dueRecurring, chState, goalState, HF } };
+  window.KF = { helperSetup, stkSteps, payNow, matchIntents, intents, intentFor, feeCat, mqNotif, parseAny, parseBank, groupHour, importDialog, intake, intakeMany, splitMpesa, mqIds: () => { try { return mqParsed().flatMap(x => [].concat(x.m.ids || x.m.id)); } catch (e) { return []; } }, mqCount: () => { try { return mqParsed().length; } catch (e) { return 0; } }, histPeriod: () => { const ym = S().month, d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 1); return HF.per === 'month' ? d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : HF.per === 'year' ? 'All of ' + ym.slice(0, 4) : HF.per === 'all' ? 'All time' : (HF.from || '…') + ' to ' + (HF.to || '…'); }, smsReview, sheetOpened() { sheetFor = null; drawSheetExtras(); }, render, histMatch, afterSave, onUnlock, parseMpesa, reconcile, reportText, _test: { occurrences, dueRecurring, chState, goalState, HF } };
   if (S().who) render();
 })();

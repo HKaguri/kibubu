@@ -573,3 +573,8 @@ Workbook: v8 (Things to figure out), v9 (gas and Sokoni fixes), v10 (Ref column)
 - App 37.x (StkActivity): kibubu-stk://open?steps=… dials *334# (ACTION_CALL, asks for the phone-call permission once) and hands the steps to PayHelper. If the last try did not finish, the "Kibubu helper check" screen shows the helper's history first.
 - PayHelper on *334#: picks numbered lines by name (first 6 letters, ignoring case and punctuation), types values into the box and presses Send, handles sub-menus (Send Money › Send Money to Any Network), stops at "Enter M-PESA PIN". On "Connection problem or invalid MMI code" it presses OK and redials after 5 s (3 tries).
 - Web: button "Pay with *334#", card path "*334# › Lipa na M-PESA › …", "Dial *334# myself" for the manual route.
+
+
+## 36.8 (web)
+- intentFor: bank SMS (src 'bank', e.g. Co-op "MPESA transfer of KES 100 to …") never confirm a Kibubu payment; the SMS's M-PESA time must be within 15 min after Pay was tapped (PI_WIN), so a payment cancelled at the PIN can't catch a later unrelated SMS. addIntent replaces an earlier waiting try with the same amount and label.
+- Data fix 26 Dec: entry my44vtftic6dqaqm (+L) "Transport to Work 100 · ULQLE7VHNP" marked deleted (it was a Co-op → M-Pesa Essie transfer matched to a cancelled test); its inbox row set back to "new" so it joins the 10 × Bank to M-Pesa cluster.
