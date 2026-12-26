@@ -37,7 +37,8 @@
         onSnapshot(fn) { (docSubs[path] = docSubs[path] || []).push(fn); setTimeout(() => fn(docSnap(id, coll(name)[id])), 0); return () => {}; }
       };
     },
-    all: name => coll(name)
+    all: name => coll(name),
+    putAll(name, all) { LS.set('kdb:' + name, all); emit(name); }   // 37.1: one save + one redraw for a whole sync
   };
   addEventListener('storage', e => { if (e.key && e.key.startsWith('kdb:')) emit(e.key.slice(4)); });
 
@@ -114,25 +115,40 @@
     const settings = pendingSettings();
     const smsDone = (st.smsDone || []).slice();
     let phone = ''; try { phone = localStorage.getItem('kibubu-phone') || ''; } catch (e) {}
-    const res = await call({ key: st.code, changes, settings, smsDone, phone });
+    // 37.1: ask only for what changed since the last sync; a full sync every 6 hours catches edits made in the sheet itself
+    const full = !st.since || !st.lastFull || Date.now() - st.lastFull > 6 * 3600e3;
+    const res = await call({ key: st.code, changes, settings, smsDone, phone, since: full ? 0 : st.since });
+    const partial = !!res.partial;
     if (smsDone.length) st.smsDone = (st.smsDone || []).filter(x => !smsDone.some(y => y.id === x.id));
     if (Array.isArray(res.sms)) { const gone = new Set((st.smsDone || []).map(x => x.id)); st.smsq = res.sms.filter(x => !gone.has(x.id)); }
+    if (res.smsTotal !== undefined) st.smsTotal = +res.smsTotal || 0;
     st.sheet = res.sheetUrl || st.sheet;
     const server = new Map((res.entries || []).map(e => [String(e.id), e]));
+    // 37.1: apply everything pulled to one copy and save it once (was a full save + redraw per entry: very slow for big syncs)
     const now = LocalDB.all('tx'); let pulled = 0;
     for (const [id, e] of server) {
       const L = now[id];
       if (L && sigL(L) !== (sent[id] || st.synced[id])) continue;               // changed on this phone while syncing: keep for next round
       const t = { d: e.d, type: e.type, cat: e.cat, amt: +e.amt, note: e.note || '', story: e.story || '', by: e.by || '', at: +e.at || 0 };
-      if (L) { const keep = { ...L, ...t }; if (sigL(keep) !== sigL(L)) { await LocalDB.doc('tx/' + id).set(keep, { fromCloud: true }); pulled++; } }
-      else { await LocalDB.doc('tx/' + id).set(t, { fromCloud: true }); pulled++; }
+      if (L) { const keep = { ...L, ...t }; if (sigL(keep) !== sigL(L)) { now[id] = keep; pulled++; } }
+      else { now[id] = t; pulled++; }
       st.synced[id] = sigL(t);
     }
-    for (const id of Object.keys(now)) {
-      if (server.has(id)) continue;
-      if (st.synced[id] !== undefined && sigL(now[id]) === st.synced[id]) { await LocalDB.doc('tx/' + id).delete({ fromCloud: true }); pulled++; }   // deleted on the other phone or in the sheet
+    if (!partial) {
+      for (const id of Object.keys(now)) {
+        if (server.has(id)) continue;
+        if (st.synced[id] !== undefined && sigL(now[id]) === st.synced[id]) { delete now[id]; pulled++; }   // deleted on the other phone or in the sheet
+      }
+      for (const id of Object.keys(st.synced)) if (!server.has(id)) { delete st.synced[id]; delete st.why[id]; }
+    } else {
+      for (const id of (res.gone || []).map(String)) {   // deleted on the other phone or in the sheet since the last sync
+        if (now[id] && st.synced[id] !== undefined && sigL(now[id]) === st.synced[id]) { delete now[id]; pulled++; }
+        if (!now[id] || st.synced[id] !== undefined) { delete st.synced[id]; delete st.why[id]; }
+      }
+      for (const c of changes) if (c.del) { delete st.synced[c.id]; delete st.why[c.id]; }
     }
-    for (const id of Object.keys(st.synced)) if (!server.has(id)) { delete st.synced[id]; delete st.why[id]; }
+    if (pulled) LocalDB.putAll('tx', now);
+    if (res.now) { st.since = +res.now; if (!partial) st.lastFull = +res.now; }
     if (Array.isArray(res.settings)) {
       st.oldScript = false;
       const mine = LocalDB.all('settings');
@@ -197,6 +213,7 @@
     },
     needsVerify: () => !!st.needVerify,
     smsQueue: () => (st.smsq || []).slice(),
+    smsTotal: () => Math.max(0, (+st.smsTotal || 0) - (st.smsDone || []).length),
     smsMark(id, status) { st.smsq = (st.smsq || []).filter(x => x.id !== id); st.smsDone = (st.smsDone || []).concat([{ id, status }]); saveSt(); notify(); this.soon(1500); },
     async op(name, extra) { return call(Object.assign({ key: st.code, op: name }, extra || {})); },
     async deviceName() {

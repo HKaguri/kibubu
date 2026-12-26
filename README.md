@@ -495,3 +495,22 @@ Google Apps Script's free limits are far above what two people logging spending 
 ## 37.0 (web) — includes 36.8 and 36.9
 - parseBank captures the recipient's phone (p.phone, 0 + last 9 digits); the cluster key is bank>(person or NAME)>phone, so only transfers to the same name AND number within an hour are bundled.
 - whoByName: Henry only by KAGURI, Essie by NDUUME or ESTHER/ESSIE … MUMO; a first name alone is another person (Bank to expense).
+## 37.0 (web) — includes 36.8 and 36.9
+- parseBank captures the recipient's phone (p.phone, 0 + last 9 digits); the cluster key is bank>(person or NAME)>phone, so only transfers to the same name AND number within an hour are bundled.
+- whoByName: Henry only by KAGURI, Essie by NDUUME or ESTHER/ESSIE … MUMO; a first name alone is another person (Bank to expense).
+
+## 37.1 (web) + Code.gs (redeploy as a New version)
+Audit fixes approved by Henry on 26 Dec:
+- Speed: allTx() is cached per change of entries/outbox with an id index (txById/linkOf/mainOf O(1)); sync applies all pulled entries to one copy and saves once (LocalDB.putAll). 3,650 entries: PIN→Home 0.15 s (was 5.6 s), save 0.29 s (was 1.1 s).
+- Sync: phone sends `since`; Code.gs returns only entries/settings changed since then (+ `gone` ids), full sync every 6 h. Code.gs writes only changed rows (new rows as one block). Typical sync reply 6 KB (was ~50 KB, 762 KB at 3,650 entries).
+- SMS: 1,000 per person per 6 h handled normally; more are still stored (no notification each); only >5,000 refused. On hold: oldest first, 30 at a time, true count (smsTotal) shown as "and N more". "M-Pesa moves waiting" notification only 7am–9pm.
+- Balance corrections (note "recon" / "Balance correction") count in balances but not in monthly savings, budget actuals, plans or streaks (isCorrection).
+- Budget morph: one element carries view-transition-name budpc at a time. Edit confirmation says "this expense entry". No per-person setting saved without a signed-in person (photo:null).
+- Developer › Health & tests (Henry): runDevTests() in features.js; read-only, sandbox flag window.__kbSandbox blocks setSetting and budget alerts while a 10×/50× copy is timed.
+
+## 37.2 (web, includes 37.1) + app 37.8 — Henry's notes of 26 Dec
+- Freeze on open: config.js is a blocking script and sw.js fetched it network-first with no timeout, so weak data held the app on the static lock screen. Now cache-first with a background refresh (first open only waits). Tested with a 25 s config.js: PIN screen ready in 0.1 s.
+- Already-logged payments: loggedTwin(p) finds a hand-logged expense (same amount ±0.5, within a day, own M-Pesa line, no M-Pesa code). M-Pesa on hold shows "Looks already logged" with Link to it / Log again; a pasted SMS asks the same. linkTwin adds "· M-Pesa CODE" to the entry and logs the transaction cost as its own expense.
+- Pay intents wait 24 h (PI_TTL); matching still needs the SMS's M-PESA time within 15 min after Pay was tapped, so late-forwarded SMS file themselves.
+- Pay card shows an offline note (*334# works without data; Kibubu files the payment once online).
+- App 37.8 PayHelper.watch(): on the M-PESA menu with no step forward for 15 s (not while "USSD code running") the helper stops, notes it, and shows a toast telling the person to finish by hand. sProg resets on tapped/typed/chose/redial notes and at each job.

@@ -91,28 +91,37 @@ function doPost(e) {
     const vals = n > 1 ? sh.getRange(2, 1, n - 1, HEAD.length).getValues() : [];
     const at = {};
     vals.forEach((r, i) => { if (r[C.id]) at[String(r[C.id])] = i; });
-    const changes = req.changes || [];
+    const changes = req.changes || [], n0 = vals.length, touched = {};
     changes.forEach(c => {
       const i = at[c.id];
-      if (c.del) { if (i !== undefined) { vals[i][C.del] = 'yes' + (c.reason ? ' — ' + String(c.reason).slice(0, 200) : ''); vals[i][C.upd] = new Date(); } return; }
+      if (c.del) { if (i !== undefined) { vals[i][C.del] = 'yes' + (c.reason ? ' — ' + String(c.reason).slice(0, 200) : ''); vals[i][C.upd] = new Date(); touched[i] = 1; } return; }
       const p = String(c.d).split('-').map(Number);
       const row = [new Date(p[0], p[1] - 1, p[2]), c.type, c.cat, Number(c.amt), c.details, c.byName, c.note, c.story, c.id, c.at ? new Date(c.at) : '', new Date(), ''];
-      if (i !== undefined) vals[i] = row; else { at[c.id] = vals.length; vals.push(row); if (!/L$/.test(String(c.id))) { fresh.push(c); if (!actor) actor = String(c.by || ''); } }
+      if (i !== undefined) { vals[i] = row; touched[i] = 1; } else { at[c.id] = vals.length; vals.push(row); if (!/L$/.test(String(c.id))) { fresh.push(c); if (!actor) actor = String(c.by || ''); } }
     });
-    if (changes.length && vals.length) {
-      sh.getRange(2, 1, vals.length, HEAD.length).setValues(vals);
-      sh.getRange(2, 1, vals.length, 1).setNumberFormat('dd mmm yyyy');
-      sh.getRange(2, 4, vals.length, 1).setNumberFormat('#,##0.00');
+    // 37.1: write only what changed (edited rows one by one, new rows as one block) instead of rewriting the whole sheet
+    const edited = Object.keys(touched).map(Number).filter(i => i < n0);
+    if (edited.length > 40) sh.getRange(2, 1, n0, HEAD.length).setValues(vals.slice(0, n0));
+    else edited.forEach(i => sh.getRange(i + 2, 1, 1, HEAD.length).setValues([vals[i]]));
+    if (vals.length > n0) {
+      sh.getRange(n0 + 2, 1, vals.length - n0, HEAD.length).setValues(vals.slice(n0));
+      sh.getRange(n0 + 2, 1, vals.length - n0, 1).setNumberFormat('dd mmm yyyy');
+      sh.getRange(n0 + 2, 4, vals.length - n0, 1).setNumberFormat('#,##0.00');
     }
     const day = v => v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy-MM-dd') : String(v).slice(0, 10);
-    const entries = vals.filter(r => r[C.id] && !r[C.del] && r[C.date] !== '').map(r => ({
+    // 37.1: a phone that synced before sends `since`; it gets only rows changed after that (2 min of slack) plus the ids
+    // deleted since, instead of the whole sheet. Every 6 hours (and on first sync) the phone asks for everything.
+    const since = Number(req.since) || 0, cut = since ? since - 120000 : 0;
+    const upd = r => r[C.upd] instanceof Date ? r[C.upd].getTime() : r[C.at] instanceof Date ? r[C.at].getTime() : 0;
+    const gone = cut ? vals.filter(r => r[C.id] && r[C.del] && upd(r) >= cut).map(r => String(r[C.id])) : [];
+    const entries = vals.filter(r => r[C.id] && !r[C.del] && r[C.date] !== '' && (!cut || upd(r) >= cut)).map(r => ({
       id: String(r[C.id]), d: day(r[C.date]), type: String(r[C.type]), cat: String(r[C.cat]), amt: Number(r[C.amt]) || 0,
       note: String(r[C.note] || ''), story: String(r[C.story] || ''), by: String(r[C.by] || '').toLowerCase(),
       at: r[C.at] instanceof Date ? r[C.at].getTime() : 0
     }));
     const smsWho = me ? me.who : (PEOPLE_[req.phone] ? req.phone : '');
     try { smsMark_(req.smsDone); } catch (x) {}
-    reply = { ok: true, entries: entries, settings: settings_(req.settings || []), sheetUrl: SpreadsheetApp.getActive().getUrl(), sms: smsWho ? smsPending_(smsWho) : [] };
+    reply = { ok: true, partial: !!cut, gone: gone, now: Date.now(), entries: entries, settings: settings_(req.settings || [], cut ? since : 0), sheetUrl: SpreadsheetApp.getActive().getUrl(), sms: smsWho ? smsPending_(smsWho) : [], smsTotal: smsWho ? smsCount_(smsWho) : 0 };
   } finally { lock.releaseLock(); }
   try { notifyPartner_(fresh, actor); } catch (x) {}
   try { (req.settings || []).filter(x => x.key === 'shop').slice(-1).forEach(x => notifyShop_(me ? me.who : String(x.by || ''), x.v)); } catch (x) {}
@@ -121,7 +130,7 @@ function doPost(e) {
 
 /* Budgets and photos shared by both phones. One row per setting; the newest change wins. */
 const SETTINGS = 'Kibubu Settings';
-function settings_(incoming) {
+function settings_(incoming, since) {
   const ss = SpreadsheetApp.getActive();
   let sh = ss.getSheetByName(SETTINGS);
   if (!sh) { sh = ss.insertSheet(SETTINGS); sh.getRange(1, 1, 1, 4).setValues([['Key', 'Value', 'Updated (ms)', 'By']]).setFontWeight('bold'); sh.setFrozenRows(1); }
@@ -136,7 +145,9 @@ function settings_(incoming) {
     else if (Number(x.at) > Number(vals[i][2])) { vals[i] = row; changed = true; }
   });
   if (changed && vals.length) sh.getRange(2, 1, vals.length, 4).setNumberFormat('@').setValues(vals);
-  return vals.map(r => ({ key: String(r[0]), v: String(r[1]), at: Number(r[2]) || 0, by: String(r[3] || '') }));
+  // 37.1: a phone that synced recently gets only settings changed since then (10 min of slack for phone clocks)
+  const cut = Number(since) ? Number(since) - 600000 : 0;
+  return vals.filter(r => !cut || (Number(r[2]) || 0) >= cut).map(r => ({ key: String(r[0]), v: String(r[1]), at: Number(r[2]) || 0, by: String(r[3] || '') }));
 }
 
 /* ---------------- Kibubu assistant: open-ended answers from Google Gemini (free tier) ----------------
@@ -433,8 +444,8 @@ function kibubuHourlyRun_() {
       else if (ago >= 45) notes.push({ kind: 'reminder', title: tSp.length ? fill_(funPick_('nudgeSpentT', FUN_.nudgeSpent.t), { tot: money_(tot) }) : fill_(funPick_('nudgeNoneT', FUN_.nudgeNone.t), { name: name }), body: tSp.length ? 'Last entry ' + (ago < 120 ? ago + ' minutes' : Math.round(ago / 60) + ' hours') + ' ago. Spent, earned or saved anything since?' : 'Fare, airtime, lunch? Logging takes five seconds.', url: './?add=Expenses' });
     }
     if (Number(Utilities.formatDate(new Date(), TZ, 'd')) === 1 && h === 9) notes.push({ kind: 'reminder', title: 'New month: check your balances', body: 'Compare each account in Kibubu with your M-Pesa and bank balances. Two minutes keeps the books true.', url: './?recon=1' });
-    const waiting = smsPending_(who).length;   // 30.1: keep the M-Pesa notification alive every hour while anything waits
-    if (waiting) notes.push(fun_('waiting', { moves: waiting + (waiting === 1 ? ' M-Pesa move' : ' M-Pesa moves') }, { kind: 'mpesa', quiet: true, url: './?smsq=1' }));
+    const waiting = smsCount_(who);   // 30.1: keep the M-Pesa notification alive every hour while anything waits (37.1: 7am–9pm only)
+    if (waiting && inW) notes.push(fun_('waiting', { moves: waiting + (waiting === 1 ? ' M-Pesa move' : ' M-Pesa moves') }, { kind: 'mpesa', quiet: true, url: './?smsq=1' }));
     if (notes.length) pushTo_(who, notes);
   });
   try { moneyHourly_(rows, h, today, day); } catch (e) {}   // 31.0
@@ -474,8 +485,10 @@ function smsIn_(p) {
   if (rb) return { ok: true, rentBill: rentBill_(who, Number(rb[1].replace(/,/g, ''))) };   // 35.7: the landlord's monthly bill
   const bankSms = /MPESA transfer of KES/i.test(text);   // 29.8: bank app transfers to M-Pesa (e.g. Yea)
   if (!bankSms && (!/ksh/i.test(text) || !/confirm/i.test(text))) return { ok: true, ignored: 'not an M-Pesa confirmation' };
-  const C = CacheService.getScriptCache(), n = Number(C.get('smsn:' + who) || 0); if (n > 150) return { ok: false, error: 'toomany' };
-  C.put('smsn:' + who, String(n + 1), 21600);
+  // 37.1: up to 1,000 messages per person in 6 hours are handled normally; beyond that they are still kept (never lost),
+  // just without a notification each. Only a runaway flood (over 5,000) is refused.
+  const C = CacheService.getScriptCache(), n = Number(C.get('smsn:' + who) || 0); if (n > 5000) return { ok: false, error: 'toomany' };
+  C.put('smsn:' + who, String(n + 1), 21600); const quiet = n >= 1000;
   const code = (text.match(/^([A-Z0-9]{10})\b/) || text.match(/MPESA Ref:\s?([A-Z0-9]{10})/i) || [])[1] || '', sh = smsSheet_(), last = sh.getLastRow();
   if (code && last > 1) { const prev = sh.getRange(Math.max(2, last - 300), 3, Math.min(300, last - 1), 1).getValues(); if (prev.some(r => String(r[0]).indexOf(code) === 0)) return { ok: true, ignored: 'duplicate' }; }
   const id = 's' + Date.now().toString(36) + Utilities.getUuid().slice(0, 4);
@@ -484,7 +497,7 @@ function smsIn_(p) {
   const amt = (text.match(/(?:Ksh|KES)\s?([\d,]+(?:\.\d{1,2})?)/i) || [])[1] || '';
   const party = ((text.match(/(?:paid to|sent to|received Ksh\s?[\d,.]+ from)\s+(.+?)(?:\s+\d{9,12})?\.?\s+on \d/i) || [])[1] || (/airtime/i.test(text) ? 'Airtime' : '') || ((text.match(/MPESA transfer of KES\s?[\d,.]+ to (.+?)-\d/i) || [])[1] || '')).trim();
   const verb = bankSms ? 'Bank to M-Pesa' : /received/i.test(text) ? 'Received' : /withdraw/i.test(text) ? 'Withdrew' : /M-?Shwari/i.test(text) ? 'M-Shwari' : 'Paid';
-  try { const n = smsPending_(who).length; pushTo_(who, [mpesaNote_(verb, amt, party, n)]); } catch (e) {}
+  if (!quiet) try { const n = smsCount_(who); pushTo_(who, [mpesaNote_(verb, amt, party, n)]); } catch (e) {}
   return { ok: true, queued: id };
 }
 /* 35.7: the landlord's bill sets this month's Water amount (rent is fixed; the rest is water) and tells whoever pays rent */
@@ -723,7 +736,12 @@ function checkUpdate_() {
 }
 function smsPending_(who) {
   const sh = SpreadsheetApp.getActive().getSheetByName(SMSIN); if (!sh || sh.getLastRow() < 2) return [];
-  return sh.getRange(2, 1, sh.getLastRow() - 1, SHEAD.length).getValues().filter(r => r[1] === who && r[3] === 'new').slice(-30).map(r => ({ id: String(r[4]), text: String(r[2]), at: r[0] instanceof Date ? r[0].getTime() : 0 }));
+  // 37.1: oldest first, 30 at a time (the rest follow as these are handled); smsCount_ gives the true number waiting
+  return sh.getRange(2, 1, sh.getLastRow() - 1, SHEAD.length).getValues().filter(r => r[1] === who && r[3] === 'new').slice(0, 30).map(r => ({ id: String(r[4]), text: String(r[2]), at: r[0] instanceof Date ? r[0].getTime() : 0 }));
+}
+function smsCount_(who) {
+  const sh = SpreadsheetApp.getActive().getSheetByName(SMSIN); if (!sh || sh.getLastRow() < 2) return 0;
+  return sh.getRange(2, 2, sh.getLastRow() - 1, 3).getValues().filter(r => r[0] === who && r[2] === 'new').length;
 }
 function smsMark_(list) {
   if (!list || !list.length) return;

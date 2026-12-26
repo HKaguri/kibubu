@@ -1,5 +1,5 @@
 /* Kibubu offline shell. Change VERSION on every release so phones get the "new revamped update" banner. */
-const VERSION = 'kibubu-37.0';
+const VERSION = 'kibubu-37.2';
 const SHELL = ['./', 'index.html', 'sync.js', 'features.js', 'assistant.js', 'calc.js', 'shop.js', 'money.js', 'meals.json', 'hist.json', 'xlsxfill.js', 'workbook.json', 'jszip.min.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'config.js', 'badge-96.png', 'notif-reminder.jpg', 'notif-entry.jpg', 'notif-morning.jpg', 'notif-evening.jpg'];
 const fillShell = () => caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' }))));
 self.addEventListener('install', e => {
@@ -23,8 +23,11 @@ self.addEventListener('fetch', e => {
   }
   if (url.origin !== location.origin) return;                       // Microsoft sign-in and OneDrive go straight to the network
   if (req.mode === 'navigate') { e.respondWith(caches.match('index.html').then(r => r || fetch(req))); return; }
-  if (url.pathname.endsWith('/config.js')) {                          // settings: newest copy when online
-    e.respondWith(fetch(req).then(r => { const cp = r.clone(); caches.open(VERSION).then(c => c.put('config.js', cp)); return r; }).catch(() => caches.match('config.js')));
+  if (url.pathname.endsWith('/config.js')) {
+    // 37.2: the saved copy straight away (a slow or flaky network used to hold the whole app on the lock screen),
+    // refreshed in the background for next time. Only the very first open waits for the network.
+    const refresh = fetch(req).then(r => { if (r.ok) { const cp = r.clone(); caches.open(VERSION).then(c => c.put('config.js', cp)); } return r; });
+    e.respondWith(caches.match('config.js').then(hit => { if (hit) { refresh.catch(() => {}); return hit; } return refresh; }));
     return;
   }
   e.respondWith(caches.match(req, { ignoreSearch: true }).then(r => r || fetch(req)));
@@ -36,7 +39,7 @@ async function sendPending() {
   const r = await c.match('_pending'); if (!r) return;
   const p = await r.json();
   if (!p.url || !p.key || !((p.changes || []).length || (p.settings || []).length)) return;
-  const res = await fetch(p.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: p.key, dev: p.dev || '', changes: p.changes || [], settings: p.settings || [] }), redirect: 'follow' });
+  const res = await fetch(p.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: p.key, dev: p.dev || '', changes: p.changes || [], settings: p.settings || [], since: Date.now() }), redirect: 'follow' });
   const j = await res.json();
   if (!j.ok) { if (j.error === 'key' || j.error === 'device') return; throw new Error('sync failed'); }
   const latest = await (await c.match('_pending')).json();                     // keep anything logged meanwhile

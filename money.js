@@ -126,6 +126,7 @@
 
   /* ---------------- overspend alerts (80% and 100%) ---------------- */
   function checkBudget() {
+    if (window.__kbSandbox) return;   // 37.1: never alert while Developer tests run on a copy
     try {
       if (!S().who || !$('lock') || !$('lock').hidden || !window.KibubuGo) return;
       if (S().who === 'henry' && !Array.isArray(setv('bills')) && KibubuGo.Cloud.state().last) K().setSetting('bills', defBills());   // only after a sync, so a fresh phone never overwrites saved bills   // so the server can send the reminders

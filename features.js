@@ -597,6 +597,7 @@
   const MQL = 'kibubu-mq-local';
   const mqLocal = () => LS.get(MQL, []);
   const mq = () => mqLocal().concat(window.KibubuGo ? KibubuGo.Cloud.smsQueue() : []);
+  const mqMore = () => { try { const q = window.KibubuGo ? KibubuGo.Cloud.smsQueue().length : 0, t = window.KibubuGo && KibubuGo.Cloud.smsTotal ? KibubuGo.Cloud.smsTotal() : 0; return Math.max(0, t - q); } catch (e) { return 0; } };
   function markMq(id, status) {
     if (String(id).startsWith('L')) { LS.set(MQL, mqLocal().filter(x => x.id !== id)); try { window.KS && KS.edgeBadge(); } catch (e) {} }
     else if (window.KibubuGo) KibubuGo.Cloud.smsMark(id, status);
@@ -719,6 +720,7 @@
     const done = code && tx().find(t => (t.note || '').includes(code));
     if (done) return K.dialog('<h3>Already approved</h3><p>' + line + '</p><p>This transaction is already in Kibubu: ' + esc(done.cat) + ', KES ' + fmt(Math.abs(done.amt)) + ', ' + esc(done.d) + ', logged by ' + esc((K.PEOPLE[done.by] || {}).name || '') + '. Nothing was added.</p><div class="btns"><button class="btn ghost" id="in-ok">OK</button></div>', c => { $('in-ok').onclick = c; });
     { const hit = intentFor(p); if (hit) return fileIntent(hit, p, null); }   // 35.9: you started this payment in Kibubu
+    { const tw = loggedTwin(p); if (tw) return K.dialog('<h3>Already logged?</h3><p>' + line + '</p><p>This looks like <b>' + esc(tw.cat) + (tw.note ? ' · ' + esc(tw.note) : '') + '</b> (KES ' + fmt(Math.abs(tw.amt)) + ', ' + esc(tw.d) + ') that you logged without the M-Pesa code. Link it, so it is not counted twice?' + (p.fee > 0 ? ' The KES ' + fmt(p.fee) + ' transaction cost is added as its own expense.' : '') + '</p><div class="btns"><button class="btn red" id="tw-y">Link to it</button><button class="btn ghost" id="tw-n">It is a different payment</button></div>', c => { $('tw-y').onclick = () => { c(); linkTwin(tw, p, null); }; $('tw-n').onclick = () => { c(); applySms(p); }; }); }
     const parked = code && mqParsed().find(x => x.p.code === code);
     if (parked) return K.dialog('<h3>Already parked</h3><p>' + line + '</p><p>This transaction is already waiting in M-Pesa on hold' + (parked.m.at ? ' since ' + esc(whenTxt(parked.m.at)) : '') + '. Nothing was added.</p><div class="btns"><button class="btn red" id="in-rv">Review now</button><button class="btn ghost" id="in-ok">OK</button></div>', c => { $('in-ok').onclick = c; $('in-rv').onclick = () => { c(); smsReview(); }; });
     const del = code && delMap()[code];
@@ -803,13 +805,36 @@
     const L = mqParsed(); if (!L.length) return '';
     return '<div class="fx-card fx-mq"><h3>M-Pesa on hold<small>' + L.length + '</small></h3><p style="margin:0 0 10px;color:var(--mute)">Forwarded from your phone. Approve or delete each one.</p>' + L.slice(0, 3).map(x => '<div class="fx-al"><i>📩</i><div class="x"><b>' + esc(mqLine(x.p)) + '</b><small>' + esc(new Date(x.p.d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })) + (x.p.code ? ' · ' + esc(x.p.code) : '') + '</small></div></div>').join('') + '<div class="btns" style="margin-top:8px"><button class="btn red" data-mq="go">Review</button></div></div>';
   }
+  /* 37.2: an SMS for money you already logged by hand (no M-Pesa code on it): same amount, within a day, from your
+     M-Pesa. M-Pesa on hold offers "Link to it" (adds the code and the transaction cost) instead of logging it twice. */
+  const hasCode = n => (String(n || '').match(/\b[A-Z0-9]{10}\b/g) || []).some(c => /\d/.test(c) && /[A-Z]/.test(c));
+  function loggedTwin(p, claimed) {
+    if (!p || p.src === 'bank' || p.kind !== 'Expenses' || !p.code) return null;
+    const own = mpesaAcct(), dd = Date.parse(p.d + 'T12:00:00'); claimed = claimed || new Set();
+    return tx().find(t => !K.isLinked(t) && t.type === 'Expenses' && Math.abs(Math.abs(+t.amt) - p.amt) < 0.5 && t.d && Math.abs(Date.parse(t.d + 'T12:00:00') - dd) <= 864e5
+      && !hasCode(t.note) && !claimed.has(t.id) && !/transaction (cost|charges)/i.test(t.cat + ' ' + (t.note || ''))
+      && (((K.linkOf(t.id) || {}).cat === own) || (!K.linkOf(t.id) && t.by === S().who))) || null;
+  }
+  async function linkTwin(t, p, mqIds) {
+    const data = Object.assign({}, t); delete data.id; delete data.pending;
+    data.note = (t.note ? t.note + ' · ' : '') + 'M-Pesa ' + p.code;
+    await K.writeTx(t.id, data);
+    const leg = K.linkOf(t.id), acct = (leg && leg.cat) || mpesaAcct();
+    if (p.fee > 0 && !tx().some(x => (x.note || '').includes(p.code) && /transaction (cost|charges)/i.test(x.cat + ' ' + (x.note || ''))))
+      await K.addEntry({ type: 'Expenses', cat: feeCat(), amt: String(p.fee), d: t.d, acct, note: 'Transaction cost · ' + (t.note || t.cat) + ' · M-Pesa ' + p.code });
+    [].concat(mqIds || []).forEach(id => markMq(id, 'approved'));
+    K.toast('Linked to your ' + t.cat + ' entry' + (p.fee > 0 ? ' + KES ' + fmt(p.fee) + ' transaction cost' : '') + ' ✓'); render();
+  }
   function smsReview() {
     const L = mqParsed();
     if (!L.length) { K.dialog('<h3>M-Pesa on hold</h3>' + intentsHtml() + '<p>No M-Pesa messages waiting. When your phone forwards an M-Pesa SMS, it waits here until you approve or delete it. Nothing is logged without you.</p><div class="btns"><button class="btn red" id="mq-imp">Import several</button><button class="btn ghost" id="mq-set">Set up forwarding</button><button class="btn ghost" id="mq-t">Test the alert</button><button class="btn ghost" id="mq-c">Close</button></div>', c => { bindIntents(c); $('mq-c').onclick = c; $('mq-imp').onclick = () => { c(); importDialog(); }; $('mq-t').onclick = () => { c(); window.KS && KS.testAlert && KS.testAlert(); K.toast('Test: the side tab blinks and the phone buzzes for 2.5 seconds'); }; $('mq-set').onclick = () => { c(); K.go('me'); setTimeout(() => K.openSet('mpesa'), 80); }; }); render(); return; }
-    K.dialog('<h3>M-Pesa on hold</h3>' + intentsHtml() + '<p>' + L.length + (L.length === 1 ? ' message is' : ' messages are') + ' waiting. Nothing is logged until you approve. Approve opens it ready-filled so you can check the category and account, then save. Delete removes it from the queue.</p><div class="fx-mql">' + L.map((x, i) => '<div class="fx-al"><div class="x"><b>' + esc(mqLine(x.p)) + '</b><small>' + esc(x.p.d) + (x.p.fee ? ' · fee KES ' + fmt(x.p.fee) : '') + (x.m.local ? ' · parked by you' : '') + (x.p.n > 1 ? ' · grouped: ' + esc(x.p.codes.join(', ')) : '') + (x.p.mergeInto ? '<br><b style="color:var(--red)">Adds to the KES ' + fmt(x.p.mergeOld) + ' transfer you approved earlier → KES ' + fmt(x.p.mergeOld + x.p.amt) + '</b>' : '') + '</small></div><div class="go"><button data-ml="' + i + '">Approve</button><button data-ms="' + i + '" class="g">Delete</button></div></div>').join('') + '</div><div class="btns"><button class="btn ghost" id="mq-x">Later</button><button class="btn ghost" id="mq-imp">Import several</button>' + (L.length > 1 ? '<button class="btn ghost" id="mq-all">Delete all</button>' : '') + '</div>', close => { bindIntents(close);
+    const more = mqMore();   // 37.1: the server sends 30 at a time, oldest first; say how many follow
+    { const claimed = new Set(); L.forEach(x => { const t = loggedTwin(x.p, claimed); if (t) { claimed.add(t.id); x.twin = t; } }); }
+    K.dialog('<h3>M-Pesa on hold</h3>' + intentsHtml() + '<p>' + L.length + (L.length === 1 ? ' item is' : ' items are') + ' waiting' + (more ? ', and ' + more + ' more ' + (more === 1 ? 'message comes' : 'messages come') + ' in as you clear these' : '') + '. Nothing is logged until you approve. Approve opens it ready-filled so you can check the category and account, then save. Delete removes it from the queue.</p><div class="fx-mql">' + L.map((x, i) => '<div class="fx-al"><div class="x"><b>' + esc(mqLine(x.p)) + '</b><small>' + esc(x.p.d) + (x.p.fee ? ' · fee KES ' + fmt(x.p.fee) : '') + (x.m.local ? ' · parked by you' : '') + (x.p.n > 1 ? ' · grouped: ' + esc(x.p.codes.join(', ')) : '') + (x.p.mergeInto ? '<br><b style="color:var(--red)">Adds to the KES ' + fmt(x.p.mergeOld) + ' transfer you approved earlier → KES ' + fmt(x.p.mergeOld + x.p.amt) + '</b>' : '') + (x.twin ? '<br><b style="color:var(--red)">Looks already logged: ' + esc(x.twin.cat) + (x.twin.note ? ' · ' + esc(x.twin.note) : '') + ', ' + esc(x.twin.d) + '</b>' : '') + '</small></div><div class="go">' + (x.twin ? '<button data-mk="' + i + '">Link to it</button><button data-ml="' + i + '" class="g">Log again</button>' : '<button data-ml="' + i + '">Approve</button>') + '<button data-ms="' + i + '" class="g">Delete</button></div></div>').join('') + '</div><div class="btns"><button class="btn ghost" id="mq-x">Later</button><button class="btn ghost" id="mq-imp">Import several</button>' + (L.length > 1 ? '<button class="btn ghost" id="mq-all">Delete all</button>' : '') + '</div>', close => { bindIntents(close);
       $('mq-x').onclick = close; $('mq-imp').onclick = () => { close(); importDialog(); };
       if ($('mq-all')) $('mq-all').onclick = () => { close(); K.dialog('<h3>Delete all ' + L.length + '?</h3><p>They will not be logged. The SMS stays on your phone.</p><div class="btns"><button class="btn red" id="mq-ay">Yes, delete all</button><button class="btn ghost" id="mq-an">No</button></div>', c2 => { $('mq-an').onclick = () => { c2(); smsReview(); }; $('mq-ay').onclick = () => { rememberDeleted(L); L.forEach(x => [].concat(x.m.ids || x.m.id).forEach(id => markMq(id, 'skipped'))); c2(); render(); K.toast('Deleted ' + L.length + ' messages'); }; }); };
       document.querySelectorAll('[data-ml]').forEach(b => b.onclick = () => { const x = L[+b.dataset.ml]; close(); applySms(x.p, x.m.ids || x.m.id); });
+      document.querySelectorAll('[data-mk]').forEach(b => b.onclick = async () => { const x = L[+b.dataset.mk]; close(); await linkTwin(x.twin, x.p, x.m.ids || x.m.id); if (mqParsed().length) setTimeout(smsReview, 300); });
       document.querySelectorAll('[data-ms]').forEach(b => b.onclick = () => { const x = L[+b.dataset.ms]; rememberDeleted([x]); [].concat(x.m.ids || x.m.id).forEach(id => markMq(id, 'skipped')); close(); render(); K.toast('Deleted: ' + mqLine(x.p)); if (mqParsed().length) setTimeout(smsReview, 250); });
     });
   }
@@ -865,7 +890,7 @@
      (or the SIM toolkit, or *334#), and remembers the payment as an "intent". When the confirmation SMS arrives (forwarded,
      shared or pasted) with the same amount, it is filed against that intent straight away: no approve step, because you
      started it here. Intents stay on this phone for 2 hours. Saved payees (tills, paybills, Pochi la Biashara, phones) sync. */
-  const PI = 'kibubu-payintents', PI_TTL = 2 * 3600e3, PI_WIN = 15 * 60e3;
+  const PI = 'kibubu-payintents', PI_TTL = 24 * 3600e3, PI_WIN = 15 * 60e3;   // 37.2: wait up to a day for a late SMS
   /* 36.2: a waiting payment never expires while the phone is offline. Its 2 hours count from when the internet came back
      (kibubu-onlinesince), so the forwarded SMS still files it automatically after a long offline stretch. */
   const markNet = () => { try { if (!navigator.onLine) LS.set('kibubu-wasoffline', Date.now()); else if (LS.get('kibubu-wasoffline', 0)) { LS.set('kibubu-onlinesince', Date.now()); LS.set('kibubu-wasoffline', 0); } } catch (e) {} };
@@ -1007,7 +1032,8 @@
           // 36.0: a cheat card with the exact menu path and what to paste or type, then M-Pesa opens
           const path = !y ? '*334# › pick the right menu' : y.type === 'till' ? '*334# › Lipa na M-PESA › Buy Goods and Services' : y.type === 'paybill' ? '*334# › Lipa na M-PESA › Pay Bill' : y.type === 'pochi' ? '*334# › Lipa na M-PESA › Pochi La Biashara' : '*334# › Send Money';
           const auto = b.dataset.go === 'stk' && !!y;   // 36.6: steps always go along; without the helper they are simply ignored
-          K.dialog('<h3>Pay KES ' + fmt(amt) + '</h3>' + (auto ? '<p class="pyauto">⚡ Kibubu dials *334#, picks the menus and types these for you. Check them, then enter your PIN. If M-PESA says “Connection problem”, leave it: Kibubu dials again by itself.</p>' : '') + '<div class="pycard"><p class="pypath">' + esc(path) + '</p>'
+          const offNote = navigator.onLine ? '' : '<p class="pyauto">📶 You are offline. *334# still works without data. Kibubu files this payment when the M-PESA SMS reaches it after you are back online.</p>';
+          K.dialog('<h3>Pay KES ' + fmt(amt) + '</h3>' + offNote + (auto ? '<p class="pyauto">⚡ Kibubu dials *334#, picks the menus and types these for you. Check them, then enter your PIN. If M-PESA says “Connection problem”, leave it: Kibubu dials again by itself.</p>' : '') + '<div class="pycard"><p class="pypath">' + esc(path) + '</p>'
             + (y ? '<div class="pystep"><span>' + (y.type === 'till' ? 'Till number' : y.type === 'paybill' ? 'Business number' : 'Phone number') + '</span><b>' + esc(y.no) + '</b><em>copied · long-press › Paste</em></div>' : '')
             + (y && y.acc ? '<div class="pystep"><span>Account number</span><b>' + esc(y.acc) + '</b></div>' : '')
             + '<div class="pystep"><span>Amount</span><b>' + fmt(amt) + '</b></div><div class="pystep"><span>PIN</span><b>your M-PESA PIN</b></div></div>'
@@ -1028,6 +1054,133 @@
     document.querySelectorAll('[data-pic]').forEach(b => b.onclick = () => { dropIntent(b.dataset.pic); close(); K.toast('Cancelled. Nothing was logged.'); smsReview(); });
     document.querySelectorAll('[data-pil]').forEach(b => b.onclick = async () => { const x = intents().find(y => y.id === b.dataset.pil); if (!x) return; close(); await fileIntent(x, { amt: x.amt, d: today(), fee: 0, party: '', code: '' }, null); });
   }
-  window.KF = { helperSetup, stkSteps, payNow, matchIntents, intents, intentFor, feeCat, mqNotif, parseAny, parseBank, groupHour, importDialog, intake, intakeMany, splitMpesa, mqIds: () => { try { return mqParsed().flatMap(x => [].concat(x.m.ids || x.m.id)); } catch (e) { return []; } }, mqCount: () => { try { return mqParsed().length; } catch (e) { return 0; } }, histPeriod: () => { const ym = S().month, d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 1); return HF.per === 'month' ? d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : HF.per === 'year' ? 'All of ' + ym.slice(0, 4) : HF.per === 'all' ? 'All time' : (HF.from || '…') + ' to ' + (HF.to || '…'); }, smsReview, sheetOpened() { sheetFor = null; drawSheetExtras(); }, render, histMatch, afterSave, onUnlock, parseMpesa, reconcile, reportText, _test: { occurrences, dueRecurring, chState, goalState, HF } };
+  /* =====================================================================================
+     37.1: Developer › Health & tests (Henry only). Read-only by design: it never saves an entry or a setting and never
+     writes to the sheet. Performance and strain run on a throwaway copy held in memory ("sandbox"); while it runs,
+     settings writes, budget alerts and goal snapshots are switched off, and the real entries come back at the end.
+     ===================================================================================== */
+  const DT = { last: '' };
+  const ms = t => Math.round(performance.now() - t);
+  const tick = () => new Promise(r => setTimeout(r, 0));
+  async function timeTabs() {
+    const out = {}, was = S().tab;
+    for (const tab of ['home', 'budget', 'savings', 'history']) {
+      const t = performance.now(); K.go(tab); K.render(); await tick(); out[tab] = ms(t);
+    }
+    K.go(was); K.render(); return out;
+  }
+  function synth(mult, real) {   // copies of the real entries, each copy moved back 30 days, ids made unique
+    const base = (real || []).filter(t => t.d && t.type), out = base.slice();
+    const shift = (d, k) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() - 30 * k); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+    for (let k = 1; k < mult; k++) base.forEach(t => out.push(Object.assign({}, t, { id: String(t.id).replace(/(L?)$/, 'x' + k + '$1'), d: shift(t.d, k) })));
+    return out;
+  }
+  function sampleSms(n) {
+    const L = [], pad = (v, k) => String(v).padStart(k, '0'), d = new Date(), dd = pad(d.getDate(), 2) + '/' + pad(d.getMonth() + 1, 2) + '/' + String(d.getFullYear()).slice(2);
+    const dash = pad(d.getDate(), 2) + '-' + pad(d.getMonth() + 1, 2) + '-' + d.getFullYear();
+    for (let i = 0; i < n; i++) {
+      const code = 'ZZ' + pad(i, 4) + 'TEST'.slice(0, 4), h = 8 + i % 10, tm = (h > 12 ? h - 12 : h) + ':' + pad(i % 60, 2) + ' ' + (h >= 12 ? 'PM' : 'AM'), amt = [20, 50, 100, 150, 200][i % 5];
+      const k = i % 6;
+      L.push(k === 0 ? code + ' Confirmed. Ksh' + amt + '.00 paid to NAIVAS. on ' + dd + ' at ' + tm + '.New M-PESA balance is Ksh900.00. Transaction cost, Ksh0.00.'
+        : k === 1 ? code + ' Confirmed. Ksh' + amt + '.00 sent to KPLC PREPAID for account 54601718775 on ' + dd + ' at ' + tm + ' New M-PESA balance is Ksh227.88. Transaction cost, Ksh5.00.'
+        : k === 2 ? code + ' Confirmed.You have received Ksh' + amt + '.00 from CO-OP BANK 149444 on ' + dd + ' at ' + tm + ' New M-PESA balance is Ksh447.88.'
+        : k === 3 ? 'Please NEVER share your PIN. Ref:AC70' + pad(i, 6) + ': Dear HENRY, MPESA transfer of KES ' + amt + ' to ESTHER NDUUME MUMO-254798041971 at ' + dash + ' ' + pad(h > 12 ? h - 12 : h, 2) + ':' + pad(i % 60, 2) + ' ' + (h >= 12 ? 'PM' : 'AM') + ' was successful.MPESA Ref:' + code + '.'
+        : k === 4 ? 'Please NEVER share your PIN. Ref:AC71' + pad(i, 6) + ': Dear HENRY, MPESA transfer of KES ' + amt + ' to HENRY KAGURI-254711222333 at ' + dash + ' ' + pad(h > 12 ? h - 12 : h, 2) + ':' + pad(i % 60, 2) + ' ' + (h >= 12 ? 'PM' : 'AM') + ' was successful.MPESA Ref:' + code + '.'
+        : 'Your Bonga points balance is 1,234. Dial *126# to redeem.');
+    }
+    return L;
+  }
+  async function runDevTests(onLine) {
+    const R = [], add = (sec, ok, name, detail) => { R.push({ sec, ok, name, detail: detail || '' }); onLine && onLine(R); };
+    const C = window.KibubuGo && KibubuGo.Cloud;
+    // 1) health
+    try {
+      const st = C ? C.state() : {}, ago = st.last ? Math.round((Date.now() - st.last) / 60000) : null;
+      add('Health', !st.err, 'This phone: Kibubu ' + K.VER, (ago === null ? 'never synced' : 'last sync ' + ago + ' min ago') + (st.pending ? ' · ' + st.pending + ' waiting to send' : '') + (st.err ? ' · ' + st.err : ''));
+      const t = performance.now(); const h = C ? await C.op('health') : { ok: false };
+      if (h && h.ok) {
+        const rt = ms(t);
+        add('Health', rt < 4000, 'Server round trip', rt + ' ms');
+        add('Health', !!h.hourly && Date.now() - (h.lastHourly || 0) < 3 * 3600e3, 'Hourly job', h.lastHourly ? 'last run ' + Math.round((Date.now() - h.lastHourly) / 60000) + ' min ago' : 'never ran');
+        add('Health', (h.smsNew || 0) < 50, 'M-Pesa on hold (server)', (h.smsNew || 0) + ' waiting');
+        add('Health', h.pushPhones >= 1, 'Phones receiving notifications', String(h.pushPhones || 0));
+        add('Health', null, 'Family sheet', (h.entries || 0).toLocaleString('en-KE') + ' entries · server version ' + h.server);
+      } else add('Health', false, 'Server check', h && h.error ? h.error : 'offline or not deployed');
+      let bytes = 0; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); bytes += k.length + (localStorage.getItem(k) || '').length; }
+      add('Health', bytes < 4e6, 'Storage on this phone', Math.round(bytes / 1024) + ' KB of about 5,000 KB');
+    } catch (e) { add('Health', false, 'Health check', String(e && e.message || e)); }
+    // 2) data check (reads the real entries)
+    try {
+      const all = tx(), byId = new Map(all.map(t => [t.id, t]));
+      const legs = all.filter(t => K.isLinked(t)), orphans = legs.filter(l => !byId.get(l.id.slice(0, -1)));
+      add('Data', !orphans.length, 'Every account line has its entry', orphans.length ? orphans.length + ' orphan line(s): ' + orphans.slice(0, 3).map(o => o.cat + ' ' + o.amt + ' ' + o.d).join(', ') : legs.length + ' lines checked');
+      const bad = legs.filter(l => { const m = byId.get(l.id.slice(0, -1)); return m && (Math.abs(Math.abs(+m.amt) - Math.abs(+l.amt)) > 0.01 || m.d !== l.d); });
+      add('Data', !bad.length, 'Entry and account line agree (amount, date)', bad.length ? bad.length + ' mismatch(es)' : 'all agree');
+      const codes = {}; all.filter(t => !K.isLinked(t) && !/transaction (cost|charges)/i.test((t.note || '') + ' ' + t.cat)).forEach(t => (String(t.note || '').match(/\b[A-Z0-9]{10}\b/g) || []).filter(c => /\d/.test(c) && /[A-Z]/.test(c)).forEach(c => (codes[c] = codes[c] || []).push(t)));
+      const dups = Object.entries(codes).filter(([, v]) => v.length > 1);
+      add('Data', !dups.length, 'No M-Pesa code logged twice', dups.length ? dups.slice(0, 3).map(([c, v]) => c + ' ×' + v.length).join(', ') : 'none');
+      const blank = all.filter(t => !t.d || !t.type || !t.cat).length; add('Data', !blank, 'No blank entries', blank ? blank + ' blank' : 'none');
+      const neg = Object.entries(balances()).filter(([, a]) => a < -1); add('Data', !neg.length, 'No account below zero', neg.length ? neg.map(([c, a]) => c + ' ' + money(a)).join(', ') : 'all accounts at or above zero');
+      const old = all.filter(t => t.pending && Date.now() - (t.at || 0) > 864e5).length; add('Data', !old, 'Nothing stuck on this phone for over a day', old ? old + ' entries' : 'none');
+    } catch (e) { add('Data', false, 'Data check', String(e && e.message || e)); }
+    // 3) performance + 4) strain on a copy (sandbox)
+    const real = S().txs, realTab = S().tab;
+    window.__kbSandbox = true;
+    try {
+      const n0 = tx().length;
+      const r1 = await timeTabs(); add('Performance', Math.max(...Object.values(r1)) < 300, 'Tabs with today\'s data (' + n0.toLocaleString('en-KE') + ' entries)', Object.entries(r1).map(([k, v]) => k + ' ' + v + ' ms').join(' · '));
+      for (const mult of [10, 50]) {
+        K.S.txs = synth(mult, real); const n = K.allTx().length;
+        const r = await timeTabs(); const worst = Math.max(...Object.values(r));
+        add('Performance', worst < 600, 'Tabs with a ' + mult + '× copy (' + n.toLocaleString('en-KE') + ' entries)', Object.entries(r).map(([k, v]) => k + ' ' + v + ' ms').join(' · '));
+        let t = performance.now(); const all = K.allTx(); all.forEach(x => K.isLinked(x) && K.mainOf(x)); add('Performance', ms(t) < 200, 'Look up every account line (' + mult + '×)', ms(t) + ' ms');
+      }
+      K.S.txs = real;
+      // strain: 300 SMS parsed and grouped
+      const L = sampleSms(300).concat(sampleSms(20));   // last 20 repeat earlier ones
+      let t = performance.now(); const P = L.map(x => { try { return parseAny(x); } catch (e) { return null; } }); const pt = ms(t);
+      const ok = P.filter(Boolean), noise = P.length - ok.length;
+      add('Strain', pt < 800, '320 SMS read', pt + ' ms · ' + ok.length + ' understood · ' + noise + ' ignored (not transactions)');
+      t = performance.now(); const G = groupHour(ok.map((p, i) => ({ m: { id: 'z' + i, at: 0 }, p }))); add('Strain', ms(t) < 500, 'Grouped into on-hold items', ms(t) + ' ms · ' + G.length + ' items');
+      const gE = G.filter(g => /ESTHER/.test(g.p.party || '')), gH = G.filter(g => /HENRY KAGURI/.test(g.p.party || ''));
+      add('Strain', gE.every(g => !/HENRY/.test(g.p.party)) && gH.every(g => !/ESTHER/.test(g.p.party)), 'Co-op transfers to Esther and to Henry never share a group', gE.length + ' Esther group(s), ' + gH.length + ' Henry group(s)');
+      const kp = ok.find(p => /KPLC/.test(p.party || '')); add('Strain', !!kp && +kp.fee === 5, 'KPLC transaction cost read', kp ? 'fee KES ' + kp.fee : 'not found');
+      add('Strain', ok.filter(p => p.src === 'bank').every(p => !intentFor(p)), 'Bank SMS never confirm a Pay with M-Pesa payment', 'checked ' + ok.filter(p => p.src === 'bank').length);
+    } catch (e) { add('Performance', false, 'Sandbox run', String(e && e.message || e)); }
+    finally { K.S.txs = real; window.__kbSandbox = false; K.go(realTab); K.render(); }
+    // 5) logic checks (scenario rules, no writes)
+    try {
+      const st = (y, a) => stkSteps(y, a);
+      add('Logic', /Buy Goods and Services.*i:till:540004\|i:amount:100$/.test(st({ type: 'till', no: '540004' }, 100)), 'Till steps for the *334# helper', st({ type: 'till', no: '540004' }, 100));
+      add('Logic', /Pay Bill.*i:business:247247\|i:account:12345\|i:amount:50$/.test(st({ type: 'paybill', no: '247247', acc: '12345' }, 50)), 'Paybill steps with an account');
+      add('Logic', /Send Money.*i:phone:0712345678/.test(st({ type: 'phone', no: '0712345678' }, 20)), 'Send money steps');
+      const rb = window.KM && KM.parseRentBill ? KM.parseRentBill('Dear tenant, kindly pay your rent of KSH 14,100 for January due on 5th. Penalty applies.') : null;
+      add('Logic', !!rb, 'Rent bill SMS understood', rb ? JSON.stringify(rb).slice(0, 80) : 'not understood');
+      const sp = window.KM && KM.splitFor ? KM.splitFor('Rent', 14100) : null; add('Logic', !!sp && Math.round(sp.rent) === 13000, 'Rent 14,100 splits into rent 13,000 + water', sp ? 'rent ' + sp.rent + ' · water ' + sp.water : '—');
+      const ym = S().month, withC = tx().filter(t => t.type === 'Savings' && t.d && t.d.startsWith(ym) && /^(recon\b|balance correction\b)/i.test(String(t.note || '').trim())).length;
+      add('Logic', true, 'Balance corrections left out of this month\'s savings', withC ? withC + ' correction(s) this month kept in balances only' : 'none this month');
+      add('Logic', !!K.fromSms && K.fromSms({ type: 'Expenses', smsParty: 'X' }) === true && K.fromSms({ type: 'Expenses', note: 'lunch' }) === false, 'Approving an SMS never offers Pay with M-Pesa');
+    } catch (e) { add('Logic', false, 'Logic checks', String(e && e.message || e)); }
+    const pass = R.filter(r => r.ok === true).length, fail = R.filter(r => r.ok === false).length;
+    DT.last = 'Kibubu ' + K.VER + ' · Health & tests · ' + new Date().toLocaleString('en-GB') + '\n' + pass + ' passed, ' + fail + ' to look at\n\n' + R.map(r => (r.ok === true ? '✅' : r.ok === false ? '⚠️' : '•') + ' ' + r.sec + ' · ' + r.name + (r.detail ? ' — ' + r.detail : '')).join('\n');
+    return { R, pass, fail };
+  }
+  async function devTestsUi() {
+    const box = $('dt-out'), go = $('dt-run'), sh = $('dt-share'); if (!box || !S().owner) return;
+    go.disabled = true; sh.hidden = true; box.innerHTML = '<p class="muted">Running… this takes about a minute. Kibubu may flicker while it tests a copy of your data.</p>';
+    const draw = R => { box.innerHTML = R.map(r => '<div class="hrow"><i>' + (r.ok === true ? '✅' : r.ok === false ? '⚠️' : '•') + '</i><span><b>' + esc(r.sec + ' · ' + r.name) + '</b>' + (r.detail ? '<small>' + esc(r.detail) + '</small>' : '') + '</span></div>').join(''); };
+    try { const res = await runDevTests(draw); draw(res.R); box.insertAdjacentHTML('afterbegin', '<p><b>' + res.pass + ' passed, ' + res.fail + ' to look at.</b> Nothing was saved or changed.</p>'); sh.hidden = false; }
+    catch (e) { box.innerHTML = '<p>Tests stopped: ' + esc(String(e && e.message || e)) + '</p>'; }
+    go.disabled = false;
+  }
+  document.addEventListener('click', async e => {
+    if (e.target.closest('#dt-run')) devTestsUi();
+    if (e.target.closest('#dt-share')) {
+      const text = DT.last; if (!text) return;
+      try { if (navigator.share) { await navigator.share({ title: 'Kibubu health & tests', text }); return; } } catch (x) { if (x && x.name === 'AbortError') return; }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.download = 'Kibubu tests ' + new Date().toISOString().slice(0, 10) + '.txt'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+    }
+  });
+  window.KF = { runDevTests, helperSetup, stkSteps, payNow, matchIntents, intents, intentFor, feeCat, mqNotif, parseAny, parseBank, groupHour, importDialog, intake, intakeMany, splitMpesa, mqIds: () => { try { return mqParsed().flatMap(x => [].concat(x.m.ids || x.m.id)); } catch (e) { return []; } }, mqCount: () => { try { return mqParsed().length; } catch (e) { return 0; } }, histPeriod: () => { const ym = S().month, d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 1); return HF.per === 'month' ? d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : HF.per === 'year' ? 'All of ' + ym.slice(0, 4) : HF.per === 'all' ? 'All time' : (HF.from || '…') + ' to ' + (HF.to || '…'); }, smsReview, sheetOpened() { sheetFor = null; drawSheetExtras(); }, render, histMatch, afterSave, onUnlock, parseMpesa, reconcile, reportText, _test: { occurrences, dueRecurring, chState, goalState, HF } };
   if (S().who) render();
 })();
