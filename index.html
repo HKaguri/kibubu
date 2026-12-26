@@ -406,6 +406,8 @@ h2.sec button{font:600 14px var(--fb);color:var(--red);min-height:44px}
     <h3>Your interface</h3>
     <p>A whole new look for Kibubu, with all the same information. Only you see yours, and it follows you to any phone until you change it.</p>
     <div class="uis" id="uis" role="group" aria-label="Interface"></div>
+    <div id="tonewrap" hidden><h4>Brightness</h4><p>Auto follows your phone: light by day, dark when your phone is in dark mode.</p><div class="chips" id="tonesel" role="group" aria-label="Brightness"><button class="chip" data-tone="auto">Auto</button><button class="chip" data-tone="light">Light</button><button class="chip" data-tone="dark">Dark</button></div></div>
+    <button class="btn ghost" id="oldlook" hidden style="margin:4px 0 12px">Go back to my previous look</button>
     <div id="modewrap"><h4>Theme</h4><p>Works with every interface. Signature uses the interface's own colours.</p><div class="modes" id="modes" role="group" aria-label="Theme"></div></div>
   </div>
   <div class="card setp" data-set="sound">
@@ -1093,6 +1095,7 @@ html[data-vt=back]::view-transition-new(kbpage){animation-name:kbInB}
 #modewrap h4{margin:14px 0 2px;font-size:15px}
 </style>
 
+<link rel="stylesheet" href="looks.css">
 <script src="jszip.min.js"></script>
 <script src="config.js"></script>
 <script src="sync.js"></script>
@@ -1145,9 +1148,9 @@ const QUOTES = [
  {"k":"Modern","t":"Small daily improvements over time lead to stunning results.","e":"","s":"Robin Sharma"}
 ]
 ;
-const APP_VERSION = 37.3; window.KIBUBU_VERSION = APP_VERSION;
+const APP_VERSION = 37.4; window.KIBUBU_VERSION = APP_VERSION;
 const APP_RELEASED = '22 December 2026';
-const WHATS_NEW = ['Kibubu on a laptop or desktop: open the website for a full desktop layout with a side menu, wide Home, Budget and History screens, and keyboard shortcuts (press ? to see them)', 'Same PIN everywhere: your PIN now reaches the family sheet, so it works on the website too', 'Opens instantly even on weak data: Kibubu no longer waits for the internet before showing the PIN pad', 'M-Pesa on hold spots payments you already logged by hand (same amount, same day, your M-Pesa) and offers Link to it, adding the M-Pesa code and the transaction cost instead of logging it twice', 'A payment started with Pay with M-Pesa still files itself when the SMS arrives hours later', 'Pay with M-Pesa says when you are offline: *334# works without data, and Kibubu files the payment once you are back online', 'Faster with lots of data: opening, tabs and saving stay quick even with thousands of entries, and syncing sends only what changed', 'M-Pesa on hold shows the oldest messages first and how many more are coming; no forwarded SMS is ever dropped', 'Balance corrections no longer count as money saved or taken out in a month (balances still include them)', 'Henry: Me › Developer › Health & tests checks the phone, server and data, and stress-tests a copy of your data', 'Co-op to M-Pesa transfers are grouped per recipient: same name and same phone number. Transfers to Esther and to Henry in the same hour become two separate groups to approve', 'Approving a message from M-Pesa on hold (or a pasted SMS) shows only Log it, not Pay with M-Pesa: that money has already moved, so it can’t be paid or logged twice', 'Pay with M-Pesa only matches M-PESA’s own “sent / paid” SMS from your M-Pesa, within 15 minutes of tapping Pay. Bank SMS (like Co-op to M-Pesa transfers) and payments you cancelled at the PIN no longer get filed as the payment', 'Pay with M-Pesa now uses *334#: Kibubu dials it, picks the menus and types the number and amount, and stops at your PIN (needs the Kibubu 37.7 app with Kibubu Pay helper on). If M-PESA says “Connection problem”, Kibubu dials again by itself', 'Menu helper: with the Kibubu 36.6 app and Kibubu Pay helper switched on, Pay with M-Pesa goes straight to Send Money, Pochi, Buy Goods or Pay Bill and types the details, stopping at your PIN', 'Pay with M-Pesa works for any entry you log from your own M-Pesa, including moving money to M-Shwari, the bank or savings. Each of you switches it on or off for your own M-Pesa in Settings › Notifications', 'Offline? A payment you start in Kibubu keeps waiting for its M-Pesa SMS until you are back online, then files itself', 'Pay opens your Safaricom SIM toolkit (with the new Kibubu app), and the M-Pesa steps appear only when paying from your own M-Pesa', 'Pay with M-Pesa opens the Safaricom SIM toolkit (choose SIM 1 or SIM 2 once) and shows exactly what to paste and type', 'Pay with M-Pesa from the shopping list or the new Pay tile: fare, soko, Pochi la Biashara, any till or paybill. Kibubu opens M-Pesa, then files the payment by itself when the SMS arrives', 'If water ever looks unusually high on a rent payment or bill, Kibubu asks before filing it', 'Wifi payments to Direct Pay Limited are recognised as the Wifi bill', 'Your landlord’s rent SMS sets the month’s rent and water amounts, and Bank of Baroda paybill payments are filed as rent and split into rent and water', 'The savings panel opens over a soft blur', 'Notifications show the right picture for the time of day and never send a stand-in message', 'Reports now count your workbook history for bills, and months with no records say so instead of showing bills as unpaid. You can record a past month’s bills in one go', 'Rent and Water paid as one bill are split for you: rent stays fixed, the rest is water', 'Bills in the report show part payments: what is paid and what is left', 'Notifications arrive the moment a payment happens, even with Kibubu closed, and every one is fresh and fun', 'The back swipe stays inside Kibubu and glides like the rest of the app', 'M-Pesa transaction costs now show on the entry and are logged as their own expense from the same account', 'Goals got a glow-up: progress rings, milestones, your daily pace and a fresh cheer every time you look', 'Changing or deleting a goal, or a logged entry, now asks first and shows what changes', 'The report now comes alive as you scroll', 'Deleting a shopping entry now takes its items off the shopping list too (and tidies up earlier deletions)', 'Changing a budget now asks you to confirm first and shows what changes', 'A new budget that is not in the workbook is marked New for its first month', 'Tap an open budget line again to close it', 'Hold and drag the savings bubble or the side tab up, down, or to the left or right edge. Kibubu remembers where you put them'];
+const WHATS_NEW = ['A whole new look: pick Morning light, Evening hearth or Kenyan colour, in light, dark or following your phone. Settings › Look & theme › Go back to my previous look returns your old one any time', 'Kibubu on a laptop or desktop: open the website for a full desktop layout with a side menu, wide Home, Budget and History screens, and keyboard shortcuts (press ? to see them)', 'Same PIN everywhere: your PIN now reaches the family sheet, so it works on the website too', 'Opens instantly even on weak data: Kibubu no longer waits for the internet before showing the PIN pad', 'M-Pesa on hold spots payments you already logged by hand (same amount, same day, your M-Pesa) and offers Link to it, adding the M-Pesa code and the transaction cost instead of logging it twice', 'A payment started with Pay with M-Pesa still files itself when the SMS arrives hours later', 'Pay with M-Pesa says when you are offline: *334# works without data, and Kibubu files the payment once you are back online', 'Faster with lots of data: opening, tabs and saving stay quick even with thousands of entries, and syncing sends only what changed', 'M-Pesa on hold shows the oldest messages first and how many more are coming; no forwarded SMS is ever dropped', 'Balance corrections no longer count as money saved or taken out in a month (balances still include them)', 'Henry: Me › Developer › Health & tests checks the phone, server and data, and stress-tests a copy of your data', 'Co-op to M-Pesa transfers are grouped per recipient: same name and same phone number. Transfers to Esther and to Henry in the same hour become two separate groups to approve', 'Approving a message from M-Pesa on hold (or a pasted SMS) shows only Log it, not Pay with M-Pesa: that money has already moved, so it can’t be paid or logged twice', 'Pay with M-Pesa only matches M-PESA’s own “sent / paid” SMS from your M-Pesa, within 15 minutes of tapping Pay. Bank SMS (like Co-op to M-Pesa transfers) and payments you cancelled at the PIN no longer get filed as the payment', 'Pay with M-Pesa now uses *334#: Kibubu dials it, picks the menus and types the number and amount, and stops at your PIN (needs the Kibubu 37.7 app with Kibubu Pay helper on). If M-PESA says “Connection problem”, Kibubu dials again by itself', 'Menu helper: with the Kibubu 36.6 app and Kibubu Pay helper switched on, Pay with M-Pesa goes straight to Send Money, Pochi, Buy Goods or Pay Bill and types the details, stopping at your PIN', 'Pay with M-Pesa works for any entry you log from your own M-Pesa, including moving money to M-Shwari, the bank or savings. Each of you switches it on or off for your own M-Pesa in Settings › Notifications', 'Offline? A payment you start in Kibubu keeps waiting for its M-Pesa SMS until you are back online, then files itself', 'Pay opens your Safaricom SIM toolkit (with the new Kibubu app), and the M-Pesa steps appear only when paying from your own M-Pesa', 'Pay with M-Pesa opens the Safaricom SIM toolkit (choose SIM 1 or SIM 2 once) and shows exactly what to paste and type', 'Pay with M-Pesa from the shopping list or the new Pay tile: fare, soko, Pochi la Biashara, any till or paybill. Kibubu opens M-Pesa, then files the payment by itself when the SMS arrives', 'If water ever looks unusually high on a rent payment or bill, Kibubu asks before filing it', 'Wifi payments to Direct Pay Limited are recognised as the Wifi bill', 'Your landlord’s rent SMS sets the month’s rent and water amounts, and Bank of Baroda paybill payments are filed as rent and split into rent and water', 'The savings panel opens over a soft blur', 'Notifications show the right picture for the time of day and never send a stand-in message', 'Reports now count your workbook history for bills, and months with no records say so instead of showing bills as unpaid. You can record a past month’s bills in one go', 'Rent and Water paid as one bill are split for you: rent stays fixed, the rest is water', 'Bills in the report show part payments: what is paid and what is left', 'Notifications arrive the moment a payment happens, even with Kibubu closed, and every one is fresh and fun', 'The back swipe stays inside Kibubu and glides like the rest of the app', 'M-Pesa transaction costs now show on the entry and are logged as their own expense from the same account', 'Goals got a glow-up: progress rings, milestones, your daily pace and a fresh cheer every time you look', 'Changing or deleting a goal, or a logged entry, now asks first and shows what changes', 'The report now comes alive as you scroll', 'Deleting a shopping entry now takes its items off the shopping list too (and tidies up earlier deletions)', 'Changing a budget now asks you to confirm first and shows what changes', 'A new budget that is not in the workbook is marked New for its first month', 'Tap an open budget line again to close it', 'Hold and drag the savings bubble or the side tab up, down, or to the left or right edge. Kibubu remembers where you put them'];
 const PEOPLE = { henry: { name: 'Henry', i: 'H', cls: '' }, essie: { name: 'Essie', i: 'E', cls: 'e' } };
 const DEFAULT_PIN = '2027';
 const $ = id => document.getElementById(id);
@@ -1367,6 +1370,7 @@ async function checkPin(w, pin) {
   return (await sha(p.s + ':' + pin)) === p.h;
 }
 function unlock(w, isDefault) {
+  setTimeout(() => { try { if (S.who === w) newLookOnce(w); } catch (e) {} }, 1800);
   S.who = w; setTimeout(() => { try { window.KF && KF.onUnlock(); } catch (e) {} }, 900); entry = ''; drawDots(); S.unlockAt = Date.now(); lastAct = Date.now();
   $('lock').hidden = true; $('app').hidden = false; $('tabs').hidden = false;
   render();
@@ -2325,7 +2329,9 @@ const ART2 = {
   hamsini: () => noteArt('50', 'SHILINGI HAMSINI', 150, 41, 70), mia: () => noteArt('100', 'SHILINGI MIA MOJA', 150, 37, 85), miambili: () => noteArt('200', 'SHILINGI MIA MBILI', 150, 43, 60),
   miatano: () => noteArt('500', 'SHILINGI MIA TANO', 150, 33, 90), elfu: () => noteArt('1000', 'SHILINGI ELFU MOJA', 150, 47, 75)
 };
+const NEW_LOOKS = ['sunrise', 'hearth', 'kenya'];   // 37.4: defined before the lock screen code, which runs at start-up
 const LOCKS = [
+  ['karibu', 'Karibu', 'Warm welcome', { bg: '#ff7a3d', ink: '#2a1206', disc: '#2a1206', on: '#fff', sub: '#3d1a08' }, '', ''],
   ['kibubu', 'Kibubu', 'Classic', { bg: '#ff4a1c', ink: '#111', disc: '#111', on: '#fff', sub: '#2b0d04' }, '', ''],
   ['moja', 'Moja', '1 shilling coin', { bg: '#c9ced4', ink: '#16191c', disc: '#8f969e', on: '#101214', sub: '#2c3136' }, 'moja', 'KES 1'],
   ['tano', 'Tano', '5 shilling coin', { bg: '#d4ab47', ink: '#211800', disc: '#a77c1f', on: '#1a1200', sub: '#3d2c00' }, 'tano', 'KES 5'],
@@ -2348,6 +2354,15 @@ const lockSkin = () => {
   if (v === 'rotate') { let i = 0; try { i = +localStorage.getItem('kibubu-lockrot') || 0; } catch (e) {} return LOCKS.find(l => l[0] === ROTATE[((i % ROTATE.length) + ROTATE.length) % ROTATE.length]); }
   return LOCKS.find(l => l[0] === v) || LOCKS[0];
 };
+/* 37.4: the Karibu lock greets by time of day and takes its colours from the owner's look */
+function karibuText() { try {
+  const el = $('lock'); if (!el || !el.classList.contains('karibu')) return;
+  const o = phoneOwner(), h = new Date().getHours(), u = o ? (((S.set || {})['ui:' + o] || {}).v || 'sunrise') : 'sunrise';
+  el.dataset.look = NEW_LOOKS.includes(u) ? u : 'sunrise';
+  try { loadUIFont(el.dataset.look); } catch (e) {}
+  const sw = h < 12 ? 'Habari ya asubuhi' : h < 17 ? 'Habari ya mchana' : 'Habari ya jioni';
+  const t = el.querySelector('.tag'); if (t) t.innerHTML = '<b class="kgreet">' + sw + (o ? ', ' + PEOPLE[o].name : '') + '</b><span class="kdate">' + new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) + ' · your family money box</span>';
+} catch (e) {} }
 function nextLock() {
   if (lockPref() !== 'rotate') return;
   try { const i = (+localStorage.getItem('kibubu-lockrot') || 0) + 1; localStorage.setItem('kibubu-lockrot', String(i % ROTATE.length)); } catch (e) {}
@@ -2355,6 +2370,9 @@ function nextLock() {
 }
 function applyLockSkin() {
   const L = lockSkin(), c = L[3], el = $('lock');
+  el.classList.toggle('karibu', L[0] === 'karibu');
+  const tg = el.querySelector('.tag'); if (tg) { if (!tg.dataset.orig) tg.dataset.orig = tg.textContent; if (L[0] !== 'karibu') tg.textContent = tg.dataset.orig; }
+  karibuText();
   el.style.setProperty('--lk-bg', c.bg); el.style.setProperty('--lk-ink', c.ink); el.style.setProperty('--lk-disc', c.disc); el.style.setProperty('--lk-on', c.on); el.style.setProperty('--lk-sub', c.sub);
   $('lkart').innerHTML = L[4] ? (ART2[L[4]] ? ART2[L[4]]() : ART[L[4]]) : ''; $('lkart').className = 'lkart' + (ART2[L[4]] ? (/^(moja|tano|kumi|ishirini|arobaini)$/.test(L[4]) ? ' coin' : ' note') : ''); $('lknum').textContent = L[5];
   if (!S.who) { const m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', c.bg); }
@@ -2369,6 +2387,9 @@ const SKINS = [['kibubu', 'Kibubu', 'linear-gradient(135deg,#ff4a1c 50%,#111 50%
 const skinOf = w => { const x = (S.set || {})['theme:' + w]; return x && SKINS.some(k => k[0] === x.v) ? x.v : 'kibubu'; };
 /* ---------- interfaces (ui:<who>) and themes (mode:<who>), each person's own, synced ---------- */
 const UIS = [
+  ['sunrise', 'Morning light', 'Warm and bright. Sunrise colours, friendly type', { bg: '#fff8f1', hero: 'linear-gradient(150deg,#ffb547,#ff7a3d 45%,#ef4f2b)', card: '#ffffff', ink: '#2a1a12', font: '"Figtree",sans-serif' }, 'family=Figtree:wght@400;500;600;700;800'],
+  ['hearth', 'Evening hearth', 'Cosy and calm. Amber glow on warm charcoal', { bg: '#17110d', hero: 'radial-gradient(120% 100% at 85% 0%,#f2a33a,#6b3d12 45%,#211812 80%)', card: '#2a1f17', ink: '#f6e9d7', font: '"Newsreader",serif' }, 'family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&family=Figtree:wght@400;500;600;700'],
+  ['kenya', 'Kenyan colour', 'Bright and proud. Green, red and gold, kanga borders', { bg: '#fafaf7', hero: 'linear-gradient(160deg,#0f7a43,#0a5a31)', card: '#ffffff', ink: '#141613', font: '"Bricolage Grotesque",sans-serif' }, 'family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700'],
   ['big5', 'Big Five', 'Dusk on the savanna. Serif numerals, earth tones', { bg: '#0f0d0a', hero: 'radial-gradient(130% 90% at 68% 100%,#e0a865,#a5642c 30%,#4a2d17 60%,#18110b)', card: '#211d17', ink: '#f6ecdc', font: '"Fraunces",serif' }, 'family=Fraunces:wght@300;400;500;600&family=Manrope:wght@400;500;600;700'],
   ['aristo', 'Aristocratic', 'Racing green, gilt hairlines, Garamond', { bg: '#0b1612', hero: '#152920', card: '#10201a', ink: '#c9a96a', font: '"Cormorant Garamond",serif', ring: 1 }, 'family=Cormorant+Garamond:wght@500;600;700&family=EB+Garamond:wght@400;500;600'],
   ['minimal', 'Minimalist', 'Pure content. Thin type, no decoration', { bg: '#ffffff', hero: '#ffffff', card: '#efefef', ink: '#0a0a0a', font: '"Inter",sans-serif', thin: 1 }, 'family=Inter:wght@300;400;500;600'],
@@ -2378,7 +2399,8 @@ const UIS = [
 ];
 const MODES = [['signature', 'Signature', null], ['dark', 'Dark', ['#0b0c0e', '#1c1f24']], ['white', 'White', ['#ffffff', '#e6e8ec']], ['grey', 'Grey', ['#eceef1', '#b9bec6']], ['blue', 'Blue', ['#081427', '#1f4f8a']], ['creme', 'Creme', ['#f5efe3', '#d9c7a3']]];
 const SIG_TONE = { big5: 'dark', aristo: 'dark', minimal: 'light', office: 'light', chill: 'dark' };
-const UI_TITLES = { developer: ['Budget vs real life', 'Every shilling'], big5: ['Budget', 'Journal'], aristo: ['Household budget', 'The ledger'], minimal: ['Budget', 'Activity'], office: ['Budget vs actual', 'Ledger'], chill: ['Your plan', 'Activity'] };
+const toneOf = w => { const x = (S.set || {})['tone:' + w]; return x && /^(auto|light|dark)$/.test(x.v) ? x.v : 'auto'; };
+const UI_TITLES = { sunrise: ['Your budget', 'Every shilling'], hearth: ['This month\'s plan', 'The family book'], kenya: ['Bajeti ya mwezi', 'Every shilling'], developer: ['Budget vs real life', 'Every shilling'], big5: ['Budget', 'Journal'], aristo: ['Household budget', 'The ledger'], minimal: ['Budget', 'Activity'], office: ['Budget vs actual', 'Ledger'], chill: ['Your plan', 'Activity'] };
 const uiOf = w => { const x = (S.set || {})['ui:' + w]; return x && UIS.some(k => k[0] === x.v) ? x.v : 'developer'; };
 const modeOf = w => {
   const x = (S.set || {})['mode:' + w]; if (x && MODES.some(k => k[0] === x.v)) return x.v;
@@ -2389,6 +2411,7 @@ function uiGreet(name, h) {
   const sw = h < 12 ? 'Habari ya asubuhi' : h < 17 ? 'Habari ya mchana' : 'Habari ya jioni';
   const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   if (u === 'developer') return ['Hi, ' + name, sw];
+  if (NEW_LOOKS.includes(u)) return [(u === 'kenya' ? 'Karibu, ' : sw + ', ') + name, (u === 'kenya' ? sw + ' · ' : '') + today];
   if (u === 'big5') return [name, sw];
   if (u === 'minimal') return [name, new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' })];
   if (u === 'office') return [name, part];
@@ -2438,18 +2461,51 @@ function applySkin() {
   const root = document.documentElement, u = S.who ? uiOf(S.who) : 'developer', m = S.who ? modeOf(S.who) : 'signature';
   uiNow = u; root.removeAttribute('data-skin');
   if (u === 'developer') root.removeAttribute('data-ui'); else { loadUIFont(u); root.setAttribute('data-ui', u); }
+  root.toggleAttribute('data-v2', NEW_LOOKS.includes(u));   // 37.4: the new-generation looks share one layer (looks.css)
   if (m === 'signature') root.removeAttribute('data-mode'); else root.setAttribute('data-mode', m);
   const devDark = matchMedia('(prefers-color-scheme: dark)').matches;
-  root.setAttribute('data-tone', m === 'signature' ? (SIG_TONE[u] || (devDark ? 'dark' : 'light')) : (m === 'dark' || m === 'blue' ? 'dark' : 'light'));
+  const tp = S.who ? toneOf(S.who) : 'auto', nl = NEW_LOOKS.includes(u);
+  root.setAttribute('data-tone', m === 'signature' ? (nl ? (tp === 'auto' ? (devDark ? 'dark' : 'light') : tp) : (SIG_TONE[u] || (devDark ? 'dark' : 'light'))) : (m === 'dark' || m === 'blue' ? 'dark' : 'light'));
+  if ($('tonewrap')) { $('tonewrap').hidden = !(nl && m === 'signature'); $('tonesel').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tone === tp))); }
   const meta = document.querySelector('meta[name=theme-color]');
   if (meta) { const cs = getComputedStyle(root); meta.setAttribute('content', !S.who ? lockSkin()[3].bg : u === 'developer' && m === 'signature' ? '#ff4a1c' : ((u === 'office' && root.dataset.tone === 'light' ? cs.getPropertyValue('--hdr') : cs.getPropertyValue('--bg')).trim() || '#111111')); }
   drawUIPicker(u, m); applyUIText(u); seriousIcons();
+  if ($('oldlook')) { const pv = S.who && (S.set || {})['uiprev:' + S.who]; $('oldlook').hidden = !(pv && nl); if (pv && pv.v) $('oldlook').textContent = 'Go back to my previous look (' + ((UIS.find(x => x[0] === pv.v.ui) || [0, 'Developer'])[1]) + ')'; }
 }
 $('uis').addEventListener('click', async e => {
   const b = e.target.closest('.uic'); if (!b || !S.who) return;
   await setSetting('ui:' + S.who, b.dataset.ui); render(); try { drawSettings(); } catch (err) {}
   toast(UIS.find(x => x[0] === b.dataset.ui)[1] + ' interface');
 });
+$('oldlook').onclick = () => S.who && oldLook(S.who);
+$('tonesel').addEventListener('click', async e => {
+  const b = e.target.closest('[data-tone]'); if (!b || !S.who) return;
+  await setSetting('tone:' + S.who, b.dataset.tone); render(); try { drawSettings(); } catch (err) {}
+  toast(b.dataset.tone === 'auto' ? 'Brightness follows your phone' : b.dataset.tone === 'light' ? 'Light' : 'Dark');
+});
+try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { try { if (S.who) applySkin(); } catch (e) {} }); } catch (e) {}
+/* 37.4: everyone moves to the new look once. The old look is remembered, so "Go back" restores it exactly. */
+async function newLookOnce(w) {
+  if (!w || S.devAs || (S.set || {})['newlook:' + w]) return;
+  try { const C = KibubuGo.Cloud.state(); if (C.configured && !C.last) return; } catch (e) {}   // wait until this device has the family's settings
+  const u = uiOf(w), m = modeOf(w);
+  if (!NEW_LOOKS.includes(u)) { await setSetting('uiprev:' + w, { ui: u, mode: m }); await setSetting('ui:' + w, 'sunrise'); if (m !== 'signature') await setSetting('mode:' + w, 'signature'); }
+  await setSetting('newlook:' + w, Date.now());
+  try { if (localStorage.getItem('kibubu-lockskin') !== 'karibu') { localStorage.setItem('kibubu-lockskin-prev', localStorage.getItem('kibubu-lockskin') || 'rotate'); localStorage.setItem('kibubu-lockskin', 'karibu'); applyLockSkin(); } } catch (e) {}
+  render();
+  setTimeout(() => dialog('<h3>Karibu to the new Kibubu</h3><p>Same Kibubu, same numbers, all your features, in a fresh, calmer look. Pick the feel you like. You can change it any time in Settings › Look &amp; theme.</p><div class="nlpick" id="nl-pick">' + NEW_LOOKS.map(k => { const d = UIS.find(x => x[0] === k); return '<button data-nl="' + k + '" aria-pressed="' + (k === uiOf(w)) + '"><i style="background:' + d[3].hero + '"></i><b>' + d[1] + '</b><small>' + d[2] + '</small></button>'; }).join('') + '</div><div class="btns"><button class="btn red" id="nl-ok">Use this look</button><button class="btn ghost" id="nl-back">Go back to my old look</button></div>', close => {
+    $('nl-pick').onclick = async e => { const b = e.target.closest('[data-nl]'); if (!b) return; await setSetting('ui:' + w, b.dataset.nl); render(); $('nl-pick').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); };
+    $('nl-ok').onclick = close;
+    $('nl-back').onclick = async () => { await oldLook(w); close(); };
+  }), 600);
+}
+async function oldLook(w) {
+  const p = ((S.set || {})['uiprev:' + w] || {}).v || { ui: 'developer', mode: 'signature' };
+  await setSetting('ui:' + w, p.ui || 'developer'); await setSetting('mode:' + w, p.mode || 'signature');
+  try { const lk = localStorage.getItem('kibubu-lockskin-prev'); if (lk) { localStorage.setItem('kibubu-lockskin', lk); applyLockSkin(); } } catch (e) {}
+  render(); try { drawSettings(); } catch (e) {}
+  toast('Back to your old look. The new looks stay in Settings › Look & theme.');
+}
 $('modes').addEventListener('click', async e => {
   const b = e.target.closest('.mode'); if (!b || !S.who) return;
   await setSetting('mode:' + S.who, b.dataset.mode); render(); try { drawSettings(); } catch (err) {}
@@ -2978,7 +3034,7 @@ window.KibubuDebug = { get S() { return S; }, planOf, photoOf, budOv };
   db.collection('settings').onSnapshot(s => {
     S.set = {}; s.docs.forEach(d => S.set[d.id] = d.data());
     ['henry', 'essie'].forEach(w => { const x = S.set['profile:' + w]; if (x && x.v && typeof x.v === 'object' && (+x.at || 0) > (+(S.prof[w] || {}).syncAt || 0)) db.doc('profiles/' + w).set({ ...x.v, syncAt: +x.at }); });
-    render(); drawPhotos();
+    render(); drawPhotos(); try { karibuText(); } catch (e) {}
   });
   if (!S.started) { S.started = true; startScreens(); }
   flushOutbox();

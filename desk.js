@@ -192,6 +192,15 @@ html.desk #kp button.dhit{filter:brightness(1.25)}
 html.desk #lock .pad button.dhit{background:var(--lk-on);color:var(--lk-disc);transform:scale(.95)}
 html.desk #lock #lockmsg{max-width:340px}
 html.desk #lock .dkhint{font-size:12.5px;font-weight:600;opacity:.7;text-align:center}
+html.desk #lock.karibu .mark{font-size:44px;margin:48px 0 0 64px}
+html.desk #lock.karibu .tag{margin:auto 0 0 64px;align-self:end;max-width:640px}
+html.desk #lock.karibu .kgreet{font-size:clamp(56px,5.4vw,88px)}
+html.desk #lock.karibu .quote{margin:28px 0 64px 64px;max-width:560px}
+html.desk #lock.karibu{grid-template-rows:auto 1fr auto}
+html.desk #lock.karibu .body{padding:40px 36px;width:420px;margin-right:60px;justify-self:end;border-radius:32px;background:rgba(255,255,255,.14);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22),0 30px 80px -30px rgba(0,0,0,.45)}
+html.desk #lock.karibu[data-look=hearth] .body{background:rgba(255,236,210,.06)}
+html.desk #lock.karibu .pad{grid-template-columns:repeat(3,76px)}
+html.desk #lock.karibu .pad button{width:76px;height:76px}
 html.desk #setup{display:grid;grid-template-columns:minmax(0,1fr) 520px;align-items:center;padding:0 72px}
 html.desk #setup .disc{display:none}
 html.desk #setup .mark{display:block;font:900 clamp(150px,15vw,250px)/.8 var(--fh);letter-spacing:-.04em;color:#111;position:static}

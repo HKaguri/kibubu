@@ -517,3 +517,6 @@ Audit fixes approved by Henry on 26 Dec:
 
 ## 37.3
 Desktop layout for the website (desk.js), same PIN on every device, Pay from a computer shows phone steps, Lock now fixed.
+
+## 37.4
+Three new looks (Morning light, Evening hearth, Kenyan colour) in light, dark or auto, a Karibu lock screen, and a one-tap way back to the previous look.
