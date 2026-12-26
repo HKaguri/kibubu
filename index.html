@@ -109,6 +109,7 @@ button{cursor:pointer;border:0;background:none;padding:0}
     </div>
     <div id="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <div id="lockmsg" role="status">Choose your name, then enter your PIN</div>
+    <button class="linkish" id="lkfix" hidden style="display:block;margin:0 auto 6px"></button>
     <button id="biobtn" hidden><span aria-hidden="true" style="font-size:22px">👆</span> Use fingerprint</button>
     <div class="pad" id="pinpad"></div>
     <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><button class="linkish" id="forgot">Forgot PIN?</button><button class="linkish" id="devin" hidden>Developer sign-in</button></div>
@@ -1100,6 +1101,7 @@ html[data-vt=back]::view-transition-new(kbpage){animation-name:kbInB}
 <script src="calc.js" defer></script>
 <script src="shop.js" defer></script>
 <script src="money.js" defer></script>
+<script src="desk.js" defer></script>
 <script src="xlsxfill.js"></script>
 <script>
 {
@@ -1143,9 +1145,9 @@ const QUOTES = [
  {"k":"Modern","t":"Small daily improvements over time lead to stunning results.","e":"","s":"Robin Sharma"}
 ]
 ;
-const APP_VERSION = 37.2; window.KIBUBU_VERSION = APP_VERSION;
+const APP_VERSION = 37.3; window.KIBUBU_VERSION = APP_VERSION;
 const APP_RELEASED = '22 December 2026';
-const WHATS_NEW = ['Opens instantly even on weak data: Kibubu no longer waits for the internet before showing the PIN pad', 'M-Pesa on hold spots payments you already logged by hand (same amount, same day, your M-Pesa) and offers Link to it, adding the M-Pesa code and the transaction cost instead of logging it twice', 'A payment started with Pay with M-Pesa still files itself when the SMS arrives hours later', 'Pay with M-Pesa says when you are offline: *334# works without data, and Kibubu files the payment once you are back online', 'Faster with lots of data: opening, tabs and saving stay quick even with thousands of entries, and syncing sends only what changed', 'M-Pesa on hold shows the oldest messages first and how many more are coming; no forwarded SMS is ever dropped', 'Balance corrections no longer count as money saved or taken out in a month (balances still include them)', 'Henry: Me › Developer › Health & tests checks the phone, server and data, and stress-tests a copy of your data', 'Co-op to M-Pesa transfers are grouped per recipient: same name and same phone number. Transfers to Esther and to Henry in the same hour become two separate groups to approve', 'Approving a message from M-Pesa on hold (or a pasted SMS) shows only Log it, not Pay with M-Pesa: that money has already moved, so it can’t be paid or logged twice', 'Pay with M-Pesa only matches M-PESA’s own “sent / paid” SMS from your M-Pesa, within 15 minutes of tapping Pay. Bank SMS (like Co-op to M-Pesa transfers) and payments you cancelled at the PIN no longer get filed as the payment', 'Pay with M-Pesa now uses *334#: Kibubu dials it, picks the menus and types the number and amount, and stops at your PIN (needs the Kibubu 37.7 app with Kibubu Pay helper on). If M-PESA says “Connection problem”, Kibubu dials again by itself', 'Menu helper: with the Kibubu 36.6 app and Kibubu Pay helper switched on, Pay with M-Pesa goes straight to Send Money, Pochi, Buy Goods or Pay Bill and types the details, stopping at your PIN', 'Pay with M-Pesa works for any entry you log from your own M-Pesa, including moving money to M-Shwari, the bank or savings. Each of you switches it on or off for your own M-Pesa in Settings › Notifications', 'Offline? A payment you start in Kibubu keeps waiting for its M-Pesa SMS until you are back online, then files itself', 'Pay opens your Safaricom SIM toolkit (with the new Kibubu app), and the M-Pesa steps appear only when paying from your own M-Pesa', 'Pay with M-Pesa opens the Safaricom SIM toolkit (choose SIM 1 or SIM 2 once) and shows exactly what to paste and type', 'Pay with M-Pesa from the shopping list or the new Pay tile: fare, soko, Pochi la Biashara, any till or paybill. Kibubu opens M-Pesa, then files the payment by itself when the SMS arrives', 'If water ever looks unusually high on a rent payment or bill, Kibubu asks before filing it', 'Wifi payments to Direct Pay Limited are recognised as the Wifi bill', 'Your landlord’s rent SMS sets the month’s rent and water amounts, and Bank of Baroda paybill payments are filed as rent and split into rent and water', 'The savings panel opens over a soft blur', 'Notifications show the right picture for the time of day and never send a stand-in message', 'Reports now count your workbook history for bills, and months with no records say so instead of showing bills as unpaid. You can record a past month’s bills in one go', 'Rent and Water paid as one bill are split for you: rent stays fixed, the rest is water', 'Bills in the report show part payments: what is paid and what is left', 'Notifications arrive the moment a payment happens, even with Kibubu closed, and every one is fresh and fun', 'The back swipe stays inside Kibubu and glides like the rest of the app', 'M-Pesa transaction costs now show on the entry and are logged as their own expense from the same account', 'Goals got a glow-up: progress rings, milestones, your daily pace and a fresh cheer every time you look', 'Changing or deleting a goal, or a logged entry, now asks first and shows what changes', 'The report now comes alive as you scroll', 'Deleting a shopping entry now takes its items off the shopping list too (and tidies up earlier deletions)', 'Changing a budget now asks you to confirm first and shows what changes', 'A new budget that is not in the workbook is marked New for its first month', 'Tap an open budget line again to close it', 'Hold and drag the savings bubble or the side tab up, down, or to the left or right edge. Kibubu remembers where you put them'];
+const WHATS_NEW = ['Kibubu on a laptop or desktop: open the website for a full desktop layout with a side menu, wide Home, Budget and History screens, and keyboard shortcuts (press ? to see them)', 'Same PIN everywhere: your PIN now reaches the family sheet, so it works on the website too', 'Opens instantly even on weak data: Kibubu no longer waits for the internet before showing the PIN pad', 'M-Pesa on hold spots payments you already logged by hand (same amount, same day, your M-Pesa) and offers Link to it, adding the M-Pesa code and the transaction cost instead of logging it twice', 'A payment started with Pay with M-Pesa still files itself when the SMS arrives hours later', 'Pay with M-Pesa says when you are offline: *334# works without data, and Kibubu files the payment once you are back online', 'Faster with lots of data: opening, tabs and saving stay quick even with thousands of entries, and syncing sends only what changed', 'M-Pesa on hold shows the oldest messages first and how many more are coming; no forwarded SMS is ever dropped', 'Balance corrections no longer count as money saved or taken out in a month (balances still include them)', 'Henry: Me › Developer › Health & tests checks the phone, server and data, and stress-tests a copy of your data', 'Co-op to M-Pesa transfers are grouped per recipient: same name and same phone number. Transfers to Esther and to Henry in the same hour become two separate groups to approve', 'Approving a message from M-Pesa on hold (or a pasted SMS) shows only Log it, not Pay with M-Pesa: that money has already moved, so it can’t be paid or logged twice', 'Pay with M-Pesa only matches M-PESA’s own “sent / paid” SMS from your M-Pesa, within 15 minutes of tapping Pay. Bank SMS (like Co-op to M-Pesa transfers) and payments you cancelled at the PIN no longer get filed as the payment', 'Pay with M-Pesa now uses *334#: Kibubu dials it, picks the menus and types the number and amount, and stops at your PIN (needs the Kibubu 37.7 app with Kibubu Pay helper on). If M-PESA says “Connection problem”, Kibubu dials again by itself', 'Menu helper: with the Kibubu 36.6 app and Kibubu Pay helper switched on, Pay with M-Pesa goes straight to Send Money, Pochi, Buy Goods or Pay Bill and types the details, stopping at your PIN', 'Pay with M-Pesa works for any entry you log from your own M-Pesa, including moving money to M-Shwari, the bank or savings. Each of you switches it on or off for your own M-Pesa in Settings › Notifications', 'Offline? A payment you start in Kibubu keeps waiting for its M-Pesa SMS until you are back online, then files itself', 'Pay opens your Safaricom SIM toolkit (with the new Kibubu app), and the M-Pesa steps appear only when paying from your own M-Pesa', 'Pay with M-Pesa opens the Safaricom SIM toolkit (choose SIM 1 or SIM 2 once) and shows exactly what to paste and type', 'Pay with M-Pesa from the shopping list or the new Pay tile: fare, soko, Pochi la Biashara, any till or paybill. Kibubu opens M-Pesa, then files the payment by itself when the SMS arrives', 'If water ever looks unusually high on a rent payment or bill, Kibubu asks before filing it', 'Wifi payments to Direct Pay Limited are recognised as the Wifi bill', 'Your landlord’s rent SMS sets the month’s rent and water amounts, and Bank of Baroda paybill payments are filed as rent and split into rent and water', 'The savings panel opens over a soft blur', 'Notifications show the right picture for the time of day and never send a stand-in message', 'Reports now count your workbook history for bills, and months with no records say so instead of showing bills as unpaid. You can record a past month’s bills in one go', 'Rent and Water paid as one bill are split for you: rent stays fixed, the rest is water', 'Bills in the report show part payments: what is paid and what is left', 'Notifications arrive the moment a payment happens, even with Kibubu closed, and every one is fresh and fun', 'The back swipe stays inside Kibubu and glides like the rest of the app', 'M-Pesa transaction costs now show on the entry and are logged as their own expense from the same account', 'Goals got a glow-up: progress rings, milestones, your daily pace and a fresh cheer every time you look', 'Changing or deleting a goal, or a logged entry, now asks first and shows what changes', 'The report now comes alive as you scroll', 'Deleting a shopping entry now takes its items off the shopping list too (and tidies up earlier deletions)', 'Changing a budget now asks you to confirm first and shows what changes', 'A new budget that is not in the workbook is marked New for its first month', 'Tap an open budget line again to close it', 'Hold and drag the savings bubble or the side tab up, down, or to the left or right edge. Kibubu remembers where you put them'];
 const PEOPLE = { henry: { name: 'Henry', i: 'H', cls: '' }, essie: { name: 'Essie', i: 'E', cls: 'e' } };
 const DEFAULT_PIN = '2027';
 const $ = id => document.getElementById(id);
@@ -1256,7 +1258,51 @@ let pick = null, entry = '', fails = 0, waitUntil = 0;
 const pinKeys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'];
 $('pinpad').innerHTML = pinKeys.map(k => k ? '<button data-k="' + k + '" aria-label="' + (k === '⌫' ? 'Delete' : k) + '">' + k + '</button>' : '<span></span>').join('');
 function drawDots() { [...$('dots').children].forEach((d, i) => d.classList.toggle('on', i < entry.length)); }
-function lockMsg(t) { $('lockmsg').textContent = t; }
+function lockMsg(t) { $('lockmsg').textContent = t; if ($('lkfix')) $('lkfix').hidden = true; }
+/* 37.3: on a new phone or computer the PIN lives in the family sheet. Until the first sync has fetched it,
+   say what is happening instead of checking against the default PIN (which made the real PIN look wrong). */
+function lockGate() {
+  let C; try { C = KibubuGo.Cloud.state(); } catch (e) { return ''; }
+  if (!C.configured || C.last || (pick && S.prof[pick] && S.prof[pick].h)) return '';
+  if (C.errCode === 'key') return 'key';
+  if (!navigator.onLine) return 'off';
+  if (KibubuGo.Cloud.needsVerify()) return 'verify';
+  return 'wait';
+}
+let gateOn = false;
+function showGate(quiet) {
+  const g = lockGate(), here = window.matchMedia('(min-width:1100px)').matches ? 'computer' : 'phone';
+  if (!g) return false;
+  gateOn = true; const b = $('lkfix');
+  if (g === 'key') { lockMsg('The family code on this ' + here + ' is wrong, so Kibubu cannot fetch your PIN.'); b.textContent = 'Type the family code again'; b.hidden = false; b.onclick = askCode; }
+  else if (g === 'off') lockMsg('This ' + here + ' is offline. Connect to the internet once so Kibubu can fetch your PIN.');
+  else if (g === 'verify') { lockMsg('Confirm it is you on this ' + here + ' first, then enter your PIN.'); b.textContent = 'Confirm it is me'; b.hidden = false; b.onclick = () => showVerify(); if (!quiet) showVerify(); }
+  else { lockMsg('Fetching your family\'s Kibubu… enter your PIN in a moment.'); if (!quiet) try { KibubuGo.Cloud.soon(50); } catch (e) {} }
+  return true;
+}
+function gateWatch() {
+  if ($('lock').hidden || !pick || !S.profLoaded) return;
+  if (lockGate()) showGate(true);
+  else if (gateOn) { gateOn = false; lockMsg('Hi ' + PEOPLE[pick].name + ', enter your PIN'); }
+}
+try { KibubuGo.Cloud.on(() => setTimeout(gateWatch, 0)); } catch (e) {}
+function askCode() {
+  dialog('<h3>Family code</h3><p>Type the family code Henry set up. Henry finds it in the Kibubu Sync sheet under Extensions › Apps Script › Project Settings › Script properties › KEY.</p><input id="fc-in" type="password" inputmode="numeric" autocomplete="off" placeholder="Family code"><div class="btns"><button class="btn red" id="fc-go">Save code</button><button class="btn ghost" id="fc-x">Cancel</button></div>', close => {
+    $('fc-x').onclick = close; setTimeout(() => $('fc-in').focus(), 50);
+    const go = () => { const c = $('fc-in').value.trim(); if (!c) return; const C = KibubuGo.Cloud; C.setup(C.state().url, c); close(); lockMsg('Checking the code…'); };
+    $('fc-go').onclick = go; $('fc-in').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  });
+}
+/* 37.3: PINs changed before 33.x never reached the family sheet, so a second device only knew the default PIN.
+   After a correct PIN, upload it once if the sheet has none. It keeps the time it was set, so a newer PIN set elsewhere still wins. */
+function profileUp(w) {
+  try {
+    const p = S.prof[w]; if (!p || !p.h || S.devAs) return;
+    if (S.set['profile:' + w] || !KibubuGo.Cloud.state().last) return;
+    const v = { ...p }; delete v.syncAt;
+    db.doc('settings/profile:' + w).set({ v, at: +p.at || 1, by: w });
+  } catch (e) {}
+}
 /* ---------- this phone's owner ---------- */
 const phoneOwner = () => { try { const v = localStorage.getItem('kibubu-phone'); return PEOPLE[v] ? v : null; } catch (e) { return null; } };
 function drawPeople(showAll) {
@@ -1291,7 +1337,7 @@ $('devin').onclick = () => { drawPeople(true); selectWho('henry'); lockMsg('Deve
 document.querySelectorAll('#people .who').forEach(b => b.addEventListener('click', () => {
   pick = b.dataset.who; entry = ''; drawDots(); drawBioLock();
   document.querySelectorAll('#people .who').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
-  lockMsg(S.profLoaded ? 'Hi ' + PEOPLE[pick].name + ', enter your PIN' : 'Connecting…');
+  lockMsg(S.profLoaded ? 'Hi ' + PEOPLE[pick].name + ', enter your PIN' : 'Connecting…'); gateWatch();
 }));
 $('pinpad').addEventListener('click', async e => {
   const k = e.target.closest('button')?.dataset.k; if (!k) return;
@@ -1302,9 +1348,10 @@ $('pinpad').addEventListener('click', async e => {
   entry += k; drawDots();
   if (entry.length === 4) {
     if (!S.profLoaded) { lockMsg('Still connecting, try again in a moment'); entry = ''; drawDots(); return; }
+    if (lockGate()) { showGate(); entry = ''; drawDots(); return; }   // 37.3: a new phone or computer fetches the real PIN before any PIN is checked
     const ok = await checkPin(pick, entry);
     const dev = !ok && pick !== 'henry' && S.prof.henry && S.prof.henry.h && await checkPin('henry', entry);
-    if (ok) { fails = 0; S.devAs = false; unlock(pick, entry === DEFAULT_PIN && !S.prof[pick]?.h); }
+    if (ok) { fails = 0; S.devAs = false; profileUp(pick); unlock(pick, entry === DEFAULT_PIN && !S.prof[pick]?.h); }
     else if (dev) { fails = 0; S.devAs = true; unlock(pick, false); setTimeout(() => toast('Developer access: you are in ' + PEOPLE[pick].name + '\'s profile'), 300); }
     else {
       fails++; $('dots').classList.remove('shake'); void $('dots').offsetWidth; $('dots').classList.add('shake');
@@ -2079,7 +2126,7 @@ $('recq').onclick = () => dialog('<h3>Recovery question</h3><p>If you forget you
     await saveProfile(S.who, cur); close(); toast('Recovery question saved'); render();
   };
 });
-$('lockbtn').onclick = lockApp;
+$('lockbtn').onclick = () => lockApp();   // 37.3: was passing the click event as a person, so Lock now did not lock
 document.querySelectorAll('[data-reset]').forEach(b => b.onclick = () => {
   const w = b.dataset.reset;
   dialog('<h3>Reset ' + esc(PEOPLE[w].name) + '\'s PIN?</h3><p>It goes back to 2027. Their recovery question stays.</p><div class="btns"><button class="btn red" id="x-y">Reset</button><button class="btn ghost" id="x-n">Cancel</button></div>', close => {
@@ -2898,7 +2945,7 @@ $('odsave').onclick = () => {
 $('odsync').onclick = () => { $('odmsg').textContent = ''; KibubuGo.Cloud.sync(); };
 $('odopen').onclick = () => { const u = KibubuGo.Cloud.state().sheet; if (u) window.open(u, '_blank'); };
 
-window.K = { mpOn, ownMp, payMpOk, fromSms, writeTx, VER: APP_VERSION,
+window.K = { mpOn, ownMp, payMpOk, fromSms, writeTx, VER: APP_VERSION, lock: () => lockApp(), get pick() { return pick; },
   get S() { return S; }, get db() { return db; }, get APP() { return APP; }, PEOPLE, MONTHS,
   allTx, render, go, openSet, openSheet, closeSheet, drawSheet, dialog, toast, fmt, esc, setSetting, savedBy, planOf, agg, burst, isLinked, linkOf, mainOf,
   monthName, todayStr, pad2, ACCTS, addEntry, removeTx, drawBubble, sfx, sfxFor, sfxGraph,
@@ -2919,6 +2966,7 @@ window.KibubuDebug = { get S() { return S; }, planOf, photoOf, budOv };
   db.collection('profiles').onSnapshot(s => {
     S.prof = {}; s.docs.forEach(d => S.prof[d.id] = { ...d.data() });
     if (!S.profLoaded) { S.profLoaded = true; lockMsg(pick ? 'Hi ' + PEOPLE[pick].name + ', enter your PIN' : 'Choose your name, then enter your PIN'); }
+    gateWatch();
     render();
   });
   db.collection('tx').onSnapshot(s => {

@@ -514,3 +514,6 @@ Audit fixes approved by Henry on 26 Dec:
 - Pay intents wait 24 h (PI_TTL); matching still needs the SMS's M-PESA time within 15 min after Pay was tapped, so late-forwarded SMS file themselves.
 - Pay card shows an offline note (*334# works without data; Kibubu files the payment once online).
 - App 37.8 PayHelper.watch(): on the M-PESA menu with no step forward for 15 s (not while "USSD code running") the helper stops, notes it, and shows a toast telling the person to finish by hand. sProg resets on tapped/typed/chose/redial notes and at each job.
+
+## 37.3
+Desktop layout for the website (desk.js), same PIN on every device, Pay from a computer shows phone steps, Lock now fixed.

@@ -227,7 +227,7 @@
     resetDevice() { st.token = ''; st.tokenWho = ''; saveSt(); },
     tokenWho: () => st.tokenWho || '',
     hasToken: () => !!st.token,
-    state() { return { builtIn: BUILT_IN, oldScript: !!st.oldScript, configured: this.configured(), busy, last: st.last || 0, err: st.err || null, url: st.url || '', code: st.code || '', sheet: st.sheet || '', pending: this.pending(), online: navigator.onLine }; },
+    state() { return { errCode: st.errCode || '', builtIn: BUILT_IN, oldScript: !!st.oldScript, configured: this.configured(), busy, last: st.last || 0, err: st.err || null, url: st.url || '', code: st.code || '', sheet: st.sheet || '', pending: this.pending(), online: navigator.onLine }; },
     statusLine() {
       const s = this.state(), n = s.pending, nn = n + (n === 1 ? ' entry' : ' entries');
       if (!n && !s.err) return '';
@@ -239,7 +239,7 @@
       return nn + ' waiting to sync…';
     },
     setDeleteReason(id, reason) { st.why[id] = String(reason || '').slice(0, 200); saveSt(); },
-    setup(url, code) { st.url = (url || '').trim(); st.code = (code || '').trim(); st.err = null; saveSt(); notify(); this.soon(100); },
+    setup(url, code) { st.url = (url || '').trim(); st.code = (code || '').trim(); st.err = null; st.errCode = ''; saveSt(); notify(); this.soon(100); },
     soon(ms) { clearTimeout(timer); timer = setTimeout(() => this.sync(), ms == null ? 1200 : ms); notify(); },
     async sync() {
       if (busy) { again = true; return; }
@@ -247,10 +247,10 @@
       busy = true; again = false; notify();
       try {
         const r = await syncOnce();
-        st.err = null; st.last = Date.now(); saveSt();
+        st.err = null; st.errCode = ''; st.last = Date.now(); saveSt();
         if ((r.sent || r.pulled) && this.onSynced) this.onSynced(r);
       } catch (e) {
-        st.err = e.code === 'net' || e.code === 'device' ? null : (e.msg || 'Sync failed. It will try again.'); saveSt();
+        st.err = e.code === 'net' || e.code === 'device' ? null : (e.msg || 'Sync failed. It will try again.'); st.errCode = e.code || 'bad'; saveSt();
         if (e.code === 'net') setTimeout(() => this.sync(), 15000);
       } finally { busy = false; notify(); if (again) setTimeout(() => this.sync(), 300); }
     }

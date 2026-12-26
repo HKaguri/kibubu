@@ -974,6 +974,7 @@
       : 'intent://open' + (how === 'app' ? '?app=com.safaricom.mpesa.lifestyle' : how === 'settings' ? '?settings=1' : steps && how === 'stk' ? '?steps=' + encodeURIComponent(steps) : '') + '#Intent;scheme=kibubu-stk;package=' + HELPER + ';S.browser_fallback_url=' + back + ';end';
     LS.set('kibubu-payhow', how);
     if (window.__kbNoNav) { window.__kbOpened = url; return; }   // tests
+    if (document.documentElement.classList.contains('desk') && !/Android|iPhone|iPad/i.test(navigator.userAgent)) { K.toast('Pay on your phone now. Kibubu files it when the M-Pesa SMS arrives.'); return; }   // 37.3: a computer cannot dial
     setTimeout(() => { location.href = url; }, 120);
   }
   /* the sheet: what for, who to, how much, then open M-Pesa */
@@ -1013,7 +1014,7 @@
         };
         if ($('py-help')) $('py-help').onclick = () => { close(); helperSetup(); };
         if ($('py-nt')) $('py-nt').onchange = () => { $('py-acc').hidden = $('py-nt').value !== 'paybill'; };
-        document.querySelectorAll('[data-go]').forEach(b => b.onclick = async () => {
+        $('dlgbox').querySelectorAll('[data-go]').forEach(b => b.onclick = async () => {   // 37.3: only the Pay window's own buttons (was also taking over the tab bar)
           const amt = +String($('py-a').value).replace(/,/g, ''); if (!(amt > 0)) { $('py-a').focus(); return K.toast('Type the amount first'); }
           let y = null;
           if ($('py-to').value === 'new') {
