@@ -28,6 +28,7 @@
     lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
     pig: '<path d="M5 11a7 6 0 0 1 12-3l3-1-1 3.5a6 6 0 0 1 1 3.5h1v3h-2.2a7 7 0 0 1-2.8 2.2V21h-3v-1.3a8 8 0 0 1-3 0V21H6v-2.5A6 6 0 0 1 5 11z"/><circle cx="15" cy="11" r=".7"/>',
+    journal: '<path d="M6 3h11a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2V4a1 1 0 0 1 1-1z"/><path d="M5 18a2 2 0 0 1 2-2h12M9 7h6M9 11h4"/>',
     keys: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h0M10 10h0M14 10h0M18 10h0M7 14h10"/>'
   };
   const svg = k => '<svg viewBox="0 0 24 24" aria-hidden="true">' + I[k] + '</svg>';
@@ -215,6 +216,7 @@ html.desk #setup .body{margin:0!important;max-width:none!important}
     ['pay', 'Pay', () => edge('pay')],
     ['mpesa', 'M-Pesa messages', () => edge('mpesa')],
     ['plan', 'Money plan', () => edge('money')],
+    ['journal', 'Money journal', () => window.KJ && KJ.open()],
     ['calc', 'Calculator', () => edge('calc')],
     ['goals', 'Goals', () => tool('goals')],
     ['recur', 'Recurring', () => tool('rec')],
@@ -290,7 +292,7 @@ html.desk #setup .body{margin:0!important;max-width:none!important}
       const el = $('dsync'); el.className = 'dsync' + (!s.online ? ' off' : s.pending || s.err ? ' wait' : '');
       el.querySelector('span').textContent = !s.configured ? 'Family sync is off' : !s.online ? 'Offline · saved on this computer' : s.busy ? 'Syncing…' : line ? line : s.last ? 'Synced ' + ago(s.last) : 'Connecting…';
     } catch (e) {}
-    const drawer = ['aipanel', 'calcp', 'shopp', 'mp'].some(id => $(id) && !$(id).hidden);
+    const drawer = ['aipanel', 'calcp', 'shopp', 'mp', 'jnp'].some(id => $(id) && !$(id).hidden);
     root.classList.toggle('ddrawer', drawer);
   }
   function ago(t) { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago'; }
@@ -303,7 +305,7 @@ html.desk #setup .body{margin:0!important;max-width:none!important}
   addEventListener('scroll', () => root.classList.toggle('dscrolled', scrollY > 4), { passive: true });
 
   /* the drawer scrim closes whichever tool is open */
-  const CLOSE = { aipanel: 'aiclose', calcp: 'calc-x', shopp: 'sh-x', mp: 'mp-x' };
+  const CLOSE = { aipanel: 'aiclose', calcp: 'calc-x', shopp: 'sh-x', mp: 'mp-x', jnp: 'jn-x' };
   function closeDrawer() {
     for (const id of Object.keys(CLOSE)) if ($(id) && !$(id).hidden) { const b = $(CLOSE[id]); if (b) b.click(); else $(id).hidden = true; return true; }
     return false;

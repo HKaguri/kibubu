@@ -121,7 +121,7 @@ function doPost(e) {
     }));
     const smsWho = me ? me.who : (PEOPLE_[req.phone] ? req.phone : '');
     try { smsMark_(req.smsDone); } catch (x) {}
-    reply = { ok: true, partial: !!cut, gone: gone, now: Date.now(), entries: entries, settings: settings_(req.settings || [], cut ? since : 0), sheetUrl: SpreadsheetApp.getActive().getUrl(), sms: smsWho ? smsPending_(smsWho) : [], smsTotal: smsWho ? smsCount_(smsWho) : 0 };
+    reply = { ok: true, partial: !!cut, gone: gone, now: Date.now(), entries: entries, settings: settings_(req.settings || [], cut ? since : 0, me ? me.who : String(req.who || '')), sheetUrl: SpreadsheetApp.getActive().getUrl(), sms: smsWho ? smsPending_(smsWho) : [], smsTotal: smsWho ? smsCount_(smsWho) : 0 };
   } finally { lock.releaseLock(); }
   try { notifyPartner_(fresh, actor); } catch (x) {}
   try { (req.settings || []).filter(x => x.key === 'shop').slice(-1).forEach(x => notifyShop_(me ? me.who : String(x.by || ''), x.v)); } catch (x) {}
@@ -130,7 +130,7 @@ function doPost(e) {
 
 /* Budgets and photos shared by both phones. One row per setting; the newest change wins. */
 const SETTINGS = 'Kibubu Settings';
-function settings_(incoming, since) {
+function settings_(incoming, since, viewer) {
   const ss = SpreadsheetApp.getActive();
   let sh = ss.getSheetByName(SETTINGS);
   if (!sh) { sh = ss.insertSheet(SETTINGS); sh.getRange(1, 1, 1, 4).setValues([['Key', 'Value', 'Updated (ms)', 'By']]).setFontWeight('bold'); sh.setFrozenRows(1); }
@@ -147,7 +147,19 @@ function settings_(incoming, since) {
   if (changed && vals.length) sh.getRange(2, 1, vals.length, 4).setNumberFormat('@').setValues(vals);
   // 37.1: a phone that synced recently gets only settings changed since then (10 min of slack for phone clocks)
   const cut = Number(since) ? Number(since) - 600000 : 0;
-  return vals.filter(r => !cut || (Number(r[2]) || 0) >= cut).map(r => ({ key: String(r[0]), v: String(r[1]), at: Number(r[2]) || 0, by: String(r[3] || '') }));
+  return vals.filter(r => !cut || (Number(r[2]) || 0) >= cut).map(r => {
+    const key = String(r[0]), o = { key: key, v: String(r[1]), at: Number(r[2]) || 0, by: String(r[3] || '') };
+    // 37.5: money-journal notes marked "Only me" never reach the other person's devices (they get a hidden placeholder instead)
+    const m = /^jn:(henry|essie):/.exec(key);
+    if (m && viewer && m[1] !== viewer) { try { const v = JSON.parse(o.v); if (v && v.priv) o.v = JSON.stringify({ at: v.at, priv: true, hidden: true, del: v.del || 0 }); } catch (e) {} }
+    return o;
+  });
+}
+/* 37.5: one person's journal notes, read from the settings sheet (for the evening check-in and the weekly review). */
+function journal_(who) {
+  const sh = SpreadsheetApp.getActive().getSheetByName(SETTINGS); if (!sh || sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues().filter(r => String(r[0]).indexOf('jn:' + who + ':') === 0)
+    .map(r => { try { return JSON.parse(r[1]); } catch (e) { return null; } }).filter(n => n && !n.del && n.at);
 }
 
 /* ---------------- Kibubu assistant: open-ended answers from Google Gemini (free tier) ----------------
@@ -442,6 +454,21 @@ function kibubuHourlyRun_() {
       if (h === 7) { const mo = fun_('morning', { name: name }); notes.push({ kind: 'morning', title: mo.title, body: ySp.length ? 'Yesterday: ' + money_(ySp.reduce((a, r) => a + Math.abs(Number(r[C.amt]) || 0), 0)) + ' across ' + ySp.length + (ySp.length === 1 ? ' entry' : ' entries') + '. ' + mo.body : 'A fresh day for the family budget. Log as you go and it stays effortless.', url: './' }); }
       else if (h === 20) notes.push({ kind: 'evening', title: fill_(funPick_('eveningT', FUN_.evening.t), { name: name }), body: tSp.length ? money_(tot) + ' spent today across ' + tSp.length + (tSp.length === 1 ? ' entry' : ' entries') + '. Anything you missed?' : 'No spending logged today. If something slipped through, add it before bed.', url: './?add=Expenses' });
       else if (ago >= 45) notes.push({ kind: 'reminder', title: tSp.length ? fill_(funPick_('nudgeSpentT', FUN_.nudgeSpent.t), { tot: money_(tot) }) : fill_(funPick_('nudgeNoneT', FUN_.nudgeNone.t), { name: name }), body: tSp.length ? 'Last entry ' + (ago < 120 ? ago + ' minutes' : Math.round(ago / 60) + ' hours') + ' ago. Spent, earned or saved anything since?' : 'Fare, airtime, lunch? Logging takes five seconds.', url: './?add=Expenses' });
+    }
+    if (pf.remind && inW) {   // 37.5: money journal — evening check-in (folded into the 8pm note) and the Sunday 6pm review
+      try {
+        const J = journal_(who), jday = t => Utilities.formatDate(new Date(t), TZ, 'yyyy-MM-dd');
+        if (h === 20 && !J.some(x => jday(x.at) === today)) {
+          const ev = notes.filter(x => x.kind === 'evening')[0];
+          const line = 'How did money go today? Add a line to your money journal.';
+          if (ev) ev.body = (ev.body ? ev.body + ' ' : '') + line; else notes.push({ kind: 'evening', title: 'Evening check-in, ' + name, body: line, url: './?journal=new' });
+        }
+        if (h === 18 && new Date(today + 'T12:00:00Z').getUTCDay() === 0) {   // Sunday in Nairobi
+          const wk = J.filter(x => Date.now() - x.at < 7 * 864e5), kept = wk.filter(x => /^(resisted|win)$/.test(x.type)).reduce((a, x) => a + (Number(x.amt) || 0), 0);
+          const urges = wk.filter(x => /^(craving|resisted|impulse)$/.test(x.type)).length, held = wk.filter(x => x.type === 'resisted').length;
+          notes.push({ kind: 'reminder', title: 'Your week in your money journal', body: wk.length ? wk.length + (wk.length === 1 ? ' note' : ' notes') + ' this week' + (urges ? ', ' + held + ' of ' + urges + ' urges held back' : '') + (kept ? ', ' + money_(kept) + ' kept' : '') + '. Take two minutes to look back.' : 'No notes this week yet. How did this week go with money?', url: './?journal=week' });
+        }
+      } catch (e) {}
     }
     if (Number(Utilities.formatDate(new Date(), TZ, 'd')) === 1 && h === 9) notes.push({ kind: 'reminder', title: 'New month: check your balances', body: 'Compare each account in Kibubu with your M-Pesa and bank balances. Two minutes keeps the books true.', url: './?recon=1' });
     const waiting = smsCount_(who);   // 30.1: keep the M-Pesa notification alive every hour while anything waits (37.1: 7am–9pm only)
