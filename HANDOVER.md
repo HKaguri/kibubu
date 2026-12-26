@@ -578,3 +578,12 @@ Workbook: v8 (Things to figure out), v9 (gas and Sokoni fixes), v10 (Ref column)
 ## 36.8 (web)
 - intentFor: bank SMS (src 'bank', e.g. Co-op "MPESA transfer of KES 100 to …") never confirm a Kibubu payment; the SMS's M-PESA time must be within 15 min after Pay was tapped (PI_WIN), so a payment cancelled at the PIN can't catch a later unrelated SMS. addIntent replaces an earlier waiting try with the same amount and label.
 - Data fix 26 Dec: entry my44vtftic6dqaqm (+L) "Transport to Work 100 · ULQLE7VHNP" marked deleted (it was a Co-op → M-Pesa Essie transfer matched to a cancelled test); its inbox row set back to "new" so it joins the 10 × Bank to M-Pesa cluster.
+
+
+## 36.9 (web)
+- payMpOk() returns false for a draft filled in from an SMS (fromSms: smsParty / smsId / smsGrp set by applySms, or an M-Pesa code in the note). Approving from M-Pesa on hold, or pasting an SMS, shows only Log it, never Pay with M-Pesa.
+
+
+## 37.0 (web) — includes 36.8 and 36.9
+- parseBank captures the recipient's phone (p.phone, 0 + last 9 digits); the cluster key is bank>(person or NAME)>phone, so only transfers to the same name AND number within an hour are bundled.
+- whoByName: Henry only by KAGURI, Essie by NDUUME or ESTHER/ESSIE … MUMO; a first name alone is another person (Bank to expense).

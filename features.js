@@ -100,17 +100,20 @@
   }
   function tsOf(d, tm) { const [y, mo, da] = d.split('-').map(Number); let h = tm ? +tm[1] % 12 + (/pm/i.test(tm[3]) ? 12 : 0) : 12; return new Date(y, mo - 1, da, h, tm ? +tm[2] : 0).getTime(); }
   /* 29.8: bank app SMS, e.g. "Dear HENRY, MPESA transfer of KES 100 to ESTHER NDUUME MUMO-2547… at 23-12-2026 05:10 PM was successful.MPESA Ref:ULNLE7IGJ5." */
-  const ALIAS = { henry: ['HENRY', 'KAGURI'], essie: ['ESSIE', 'ESTHER', 'NDUUME'] };
-  const whoByName = n => { const u = String(n || '').toUpperCase(); return Object.keys(ALIAS).find(w => ALIAS[w].some(a => u.includes(a))) || ''; };
+  // 37.0: a recipient is Henry or Essie only by surname (a first name alone, e.g. "HENRY OTIENO", is someone else)
+  const ALIAS = { henry: [/KAGURI/], essie: [/NDUUME/, /\b(ESTHER|ESSIE)\b.*\bMUMO\b/] };
+  const whoByName = n => { const u = String(n || '').toUpperCase(); return Object.keys(ALIAS).find(w => ALIAS[w].some(r => r.test(u))) || ''; };
   const bankAcct = () => K.ACCTS().find(a => /yea/i.test(a)) || K.ACCTS().find(a => /co-?op/i.test(a) && !/mmf/i.test(a)) || '';
   function parseBank(text) {
     const t = String(text || '').replace(/\s+/g, ' ').trim();
-    const m = t.match(/MPESA transfer of KES\s?([\d,]+(?:\.\d{1,2})?) to (.+?)(?:-|\s)(?:\+?254|0)\d{8,9}\b.*?at (\d{1,2})-(\d{1,2})-(\d{4}) (\d{1,2}):(\d{2}) ?(AM|PM)/i);
+    const m = t.match(/MPESA transfer of KES\s?([\d,]+(?:\.\d{1,2})?) to (.+?)(?:-|\s)((?:\+?254|0)\d{8,9})\b.*?at (\d{1,2})-(\d{1,2})-(\d{4}) (\d{1,2}):(\d{2}) ?(AM|PM)/i);
     if (!m) return null;
     const code = (t.match(/MPESA Ref:\s?([A-Z0-9]{10})/i) || [])[1] || '';
-    const d = m[5] + '-' + pad2(+m[4]) + '-' + pad2(+m[3]), ts = tsOf(d, [0, m[6], m[7], m[8]]);
-    const party = m[2].replace(/\s+/g, ' ').trim(), to = whoByName(party);
-    return { code, amt: +m[1].replace(/,/g, ''), d, fee: 0, bal: null, kind: to ? 'Transfer' : 'Expenses', party, how: to ? 'Bank to M-Pesa' : 'Bank to', to, ts, grp: 'bank>' + (to || party.toUpperCase()), src: 'bank', raw: t };
+    const d = m[6] + '-' + pad2(+m[5]) + '-' + pad2(+m[4]), ts = tsOf(d, [0, m[7], m[8], m[9]]);
+    const party = m[2].replace(/\s+/g, ' ').trim(), to = whoByName(party), phone = '0' + m[3].replace(/\D/g, '').slice(-9);
+    // 37.0: a cluster is one recipient = same name AND same phone number, so transfers to Esther and to Henry
+    // (or to two people with the same name) made in the same hour are never bundled together
+    return { code, amt: +m[1].replace(/,/g, ''), d, fee: 0, bal: null, kind: to ? 'Transfer' : 'Expenses', party, phone, how: to ? 'Bank to M-Pesa' : 'Bank to', to, ts, grp: 'bank>' + (to || party.toUpperCase()) + '>' + phone, src: 'bank', raw: t };
   }
   const parseAny = text => {
     const fz = window.KM && KM.parseFuliza(text);   // 31.0: Fuliza updates the tracker; only its fee becomes something to approve
