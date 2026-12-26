@@ -908,7 +908,7 @@
      app with ?app=…) for us. Without the new APK, a fallback address brings you back here with a clear message. */
   const HELPER = 'io.github.hkaguri.twa';
   function stkFailed() {
-    K.dialog('<h3>Update the Kibubu app</h3><p>Opening the SIM toolkit needs the latest Kibubu app (Kibubu-36.1.apk). Install it over the current one, then try again. Your data stays.</p><p>For now, dial *334# or open M-PESA yourself. The number is already copied, and Kibubu still files the payment when the SMS arrives.</p><div class="btns"><button class="btn red" id="sk-ussd">Dial *334#</button><button class="btn ghost" id="sk-x">Close</button></div>', c => {
+    K.dialog('<h3>Update the Kibubu app</h3><p>Paying with *334# needs the latest Kibubu app (Kibubu-37.7.apk). Install it over the current one, then try again. Your data stays.</p><p>For now, dial *334# or open M-PESA yourself. The number is already copied, and Kibubu still files the payment when the SMS arrives.</p><div class="btns"><button class="btn red" id="sk-ussd">Dial *334#</button><button class="btn ghost" id="sk-x">Close</button></div>', c => {
       $('sk-x').onclick = c; $('sk-ussd').onclick = () => { c(); openMpesa('ussd'); };
     });
   }
@@ -926,7 +926,7 @@
   }
   const helperOn = () => !!LS.get('kibubu-helperon', false);
   function helperSetup() {
-    K.dialog('<h3>Skip the menus</h3><p><b>Kibubu Pay helper</b> taps through the Safaricom SIM toolkit for you: M-PESA › Lipa na M-PESA › Pay Bill, then types the number, account and amount. <b>It stops at the PIN screen.</b> You check the details and enter your PIN yourself. It never reads or types your PIN.</p>'
+    K.dialog('<h3>Skip the menus</h3><p><b>Kibubu Pay helper</b> goes through the M-PESA *334# menus for you: Lipa na M-PESA › Pay Bill, then types the number, account and amount. <b>It stops at the PIN screen.</b> You check the details and enter your PIN yourself. It never reads or types your PIN.</p>'
       + '<ol class="pysteps"><li>Tap <b>Open Accessibility settings</b>.</li><li>Find <b>Kibubu Pay helper</b> (sometimes under <i>Downloaded apps</i> or <i>Installed apps</i>) and switch it on.</li><li>If Android says it is a <i>restricted setting</i>: open Settings › Apps › Kibubu › ⋮ (top right) › <b>Allow restricted settings</b>, then try again.</li><li>Come back and tap <b>It’s on</b>.</li></ol>'
       + '<div class="btns"><button class="btn red" id="hp-open">Open Accessibility settings</button><button class="btn ghost" id="hp-on">It’s on</button><button class="btn ghost" id="hp-off">' + (helperOn() ? 'Turn off (use the menus myself)' : 'Not now') + '</button></div>', c => {
       $('hp-open').onclick = () => openMpesa('settings');
@@ -958,7 +958,7 @@
       + '<label class="pyl" id="py-tow">Pay to<select id="py-to" class="dlg-in"><option value="">Choose when paying (no number to copy)</option>' + P.map((y, i) => '<option value="' + i + '">' + esc(y.name) + ' · ' + PTYPE[y.type] + ' ' + esc(y.no) + (y.acc ? ' acc ' + esc(y.acc) : '') + '</option>').join('') + '<option value="new">+ New payee…</option></select></label>'
       + '<div id="py-new" hidden class="pynew"><input id="py-nn" class="dlg-in" placeholder="Name, e.g. Mama Njeri (soko)"><div class="pyrow"><select id="py-nt" class="dlg-in"><option value="till">Till</option><option value="paybill">Paybill</option><option value="pochi">Pochi la Biashara</option><option value="phone">Send money (phone)</option></select><input id="py-no" class="dlg-in" inputmode="numeric" placeholder="Number"></div><input id="py-acc" class="dlg-in" placeholder="Account number (paybill only)" hidden><label class="chk"><input type="checkbox" id="py-sv" checked> Save this payee</label></div>'
       + '<div class="pylog" id="py-lg" hidden><p class="pyhint">The M-Pesa steps are only for your own M-Pesa. From this account it is simply logged.</p><button class="btn red" id="py-lgb">Log it</button></div>'
-      + '<div class="pyhow" id="py-how"><button class="btn red" data-go="stk">Open Safaricom SIM toolkit</button><button class="rplink pyhelp" id="py-help">' + (helperOn() ? '⚡ Menu helper is on' : '⚡ Skip the menus: set up the menu helper') + '</button><button class="btn ghost" data-go="app">M-PESA app</button><button class="btn ghost" data-go="ussd">Dial *334#</button></div>'
+      + '<div class="pyhow" id="py-how"><button class="btn red" data-go="stk">Pay with *334#</button><button class="rplink pyhelp" id="py-help">' + (helperOn() ? '⚡ Menu helper is on' : '⚡ Skip the menus: set up the menu helper') + '</button><button class="btn ghost" data-go="app">M-PESA app</button><button class="btn ghost" data-go="ussd">Dial *334# myself</button></div>'
       + '<p class="pyhint">Kibubu copies the number, opens M-Pesa and waits for the confirmation SMS. When it arrives, the payment' + (pre.kind === 'shop' ? ' and its items are' : ' is') + ' filed for you, with the transaction cost. <button class="rplink" id="py-x">Cancel</button></p>';
     K.dialog(body(), close => {
       const bind = () => {
@@ -996,13 +996,13 @@
           try { await navigator.clipboard.writeText(copy); } catch (e) {}
           close();
           // 36.0: a cheat card with the exact menu path and what to paste or type, then M-Pesa opens
-          const path = !y ? 'M-PESA › pick the right menu' : y.type === 'till' ? 'M-PESA › Lipa na M-PESA › Buy Goods and Services' : y.type === 'paybill' ? 'M-PESA › Lipa na M-PESA › Pay Bill' : y.type === 'pochi' ? 'M-PESA › Lipa na M-PESA › Pochi La Biashara' : 'M-PESA › Send Money';
+          const path = !y ? '*334# › pick the right menu' : y.type === 'till' ? '*334# › Lipa na M-PESA › Buy Goods and Services' : y.type === 'paybill' ? '*334# › Lipa na M-PESA › Pay Bill' : y.type === 'pochi' ? '*334# › Lipa na M-PESA › Pochi La Biashara' : '*334# › Send Money';
           const auto = b.dataset.go === 'stk' && !!y;   // 36.6: steps always go along; without the helper they are simply ignored
-          K.dialog('<h3>Pay KES ' + fmt(amt) + '</h3>' + (auto ? '<p class="pyauto">⚡ With Kibubu Pay helper on, the SIM toolkit goes straight to the right screen and these are typed for you. Check them, then enter your PIN.</p>' : '') + '<div class="pycard"><p class="pypath">' + esc(path) + '</p>'
+          K.dialog('<h3>Pay KES ' + fmt(amt) + '</h3>' + (auto ? '<p class="pyauto">⚡ Kibubu dials *334#, picks the menus and types these for you. Check them, then enter your PIN. If M-PESA says “Connection problem”, leave it: Kibubu dials again by itself.</p>' : '') + '<div class="pycard"><p class="pypath">' + esc(path) + '</p>'
             + (y ? '<div class="pystep"><span>' + (y.type === 'till' ? 'Till number' : y.type === 'paybill' ? 'Business number' : 'Phone number') + '</span><b>' + esc(y.no) + '</b><em>copied · long-press › Paste</em></div>' : '')
             + (y && y.acc ? '<div class="pystep"><span>Account number</span><b>' + esc(y.acc) + '</b></div>' : '')
             + '<div class="pystep"><span>Amount</span><b>' + fmt(amt) + '</b></div><div class="pystep"><span>PIN</span><b>your M-PESA PIN</b></div></div>'
-            + '<p class="pyhint">Come back to Kibubu when the SMS arrives. It files the payment' + (pre.kind === 'shop' ? ' and the items' : '') + ' by itself.</p><div class="btns"><button class="btn red" id="pc-go">' + (b.dataset.go === 'stk' ? 'Open SIM toolkit' : b.dataset.go === 'app' ? 'Open M-PESA app' : 'Dial *334#') + '</button></div>', c2 => {
+            + '<p class="pyhint">Come back to Kibubu when the SMS arrives. It files the payment' + (pre.kind === 'shop' ? ' and the items' : '') + ' by itself.</p><div class="btns"><button class="btn red" id="pc-go">' + (b.dataset.go === 'stk' ? 'Pay with *334#' : b.dataset.go === 'app' ? 'Open M-PESA app' : 'Dial *334#') + '</button></div>', c2 => {
             $('pc-go').onclick = () => { c2(); openMpesa(b.dataset.go, stkSteps(y, amt)); };
           });
         });

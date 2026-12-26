@@ -474,3 +474,10 @@ Google Apps Script's free limits are far above what two people logging spending 
 
 ### 36.6
 - Menu helper fixed: with the Kibubu 36.6 app and Kibubu Pay helper switched on (Settings › Accessibility › Installed apps), Pay with M-Pesa goes straight to the right SIM toolkit screen and types the details, stopping at your PIN.
+
+
+## 36.7 (web) + app 37.7
+- Pay with M-Pesa now goes through *334# instead of the SIM toolkit. The Safaricom SIM toolkit on Henry's Samsung hides its menu items from accessibility services (only the title is readable), so Kibubu Pay helper could never tap them. The *334# reply boxes are ordinary Android dialogs (com.android.phone) that it can read.
+- App 37.x (StkActivity): kibubu-stk://open?steps=… dials *334# (ACTION_CALL, asks for the phone-call permission once) and hands the steps to PayHelper. If the last try did not finish, the "Kibubu helper check" screen shows the helper's history first.
+- PayHelper on *334#: picks numbered lines by name (first 6 letters, ignoring case and punctuation), types values into the box and presses Send, handles sub-menus (Send Money › Send Money to Any Network), stops at "Enter M-PESA PIN". On "Connection problem or invalid MMI code" it presses OK and redials after 5 s (3 tries).
+- Web: button "Pay with *334#", card path "*334# › Lipa na M-PESA › …", "Dial *334# myself" for the manual route.

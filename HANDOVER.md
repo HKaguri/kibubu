@@ -566,3 +566,10 @@ Workbook: v8 (Things to figure out), v9 (gas and Sokoni fixes), v10 (Ref column)
 - 36.5 hid the helper, but Henry got the 36.4 app installed and switched the helper on. Paying only opened the SIM toolkit main menu: the steps went only after "It's on" was tapped, and the helper acted only on screen-change events, so a menu already showing was missed. Fixes:
   - **Web:** steps always go with the SIM toolkit button when a payee is chosen (an app without the helper ignores them). The set-up link is back.
   - **APK 36.6 (versionCode 8):** PayHelper keeps `sInst`. `setJob` calls `kick()`, and a Handler re-runs `process()` every 0.6 s (`PayHelper$Tick`) while a job is running. `process()` checks the active window's package (contains "stk") instead of the event's package.
+
+
+## 36.7 (web) + app 37.7
+- Pay with M-Pesa now goes through *334# instead of the SIM toolkit. The Safaricom SIM toolkit on Henry's Samsung hides its menu items from accessibility services (only the title is readable), so Kibubu Pay helper could never tap them. The *334# reply boxes are ordinary Android dialogs (com.android.phone) that it can read.
+- App 37.x (StkActivity): kibubu-stk://open?steps=… dials *334# (ACTION_CALL, asks for the phone-call permission once) and hands the steps to PayHelper. If the last try did not finish, the "Kibubu helper check" screen shows the helper's history first.
+- PayHelper on *334#: picks numbered lines by name (first 6 letters, ignoring case and punctuation), types values into the box and presses Send, handles sub-menus (Send Money › Send Money to Any Network), stops at "Enter M-PESA PIN". On "Connection problem or invalid MMI code" it presses OK and redials after 5 s (3 tries).
+- Web: button "Pay with *334#", card path "*334# › Lipa na M-PESA › …", "Dial *334# myself" for the manual route.
