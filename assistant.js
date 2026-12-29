@@ -112,7 +112,7 @@
     [/transport|fare|matatu|uber|bolt|boda|commute/, 'Transport to Work'], [/soko|market|mama mboga|vegetables|sukuma/, 'Soko Shopping'], [/supermarket|naivas|quickmart|carrefour|groceries|grocery/, 'Supermarket Shopping'],
     [/groom|barber|haircut|shave/, 'Henry Grooming'], [/salon|beauty|retouch|nails/, 'Essie Hair Re-touch & Beauty'], [/airtime|bundles?|data/, 'Airtime'], [/charges|fees?|transaction cost/, 'Transaction Charges'],
     [/eat(ing)? out|restaurant|takeaway|take away|kfc|java|pizza|chicken|hotel/, 'Treat Eating Out'], [/medic|pharmacy|chemist|hospital|clinic|doctor|drugs/, 'Medication'], [/clothes|clothing|shoes|textile|dress|shirt/, 'Shoes, Clothing, Textiles'],
-    [/misc(ellaneous|eleneous)? transport/, 'Misceleneous transport'], [/misc/, 'Misceleneous Expenses']];
+    [/misc(ellaneous|eleneous)? transport/, 'Miscellaneous transport'], [/lost money|wrong number|sent (in|by) (error|mistake)/, 'Lost money'], [/misc/, 'Misceleneous Expenses']];
   function findCat(t, T, who) {
     const L = cats(T), low = t.toLowerCase();
     if (/fuliza/.test(low)) return L.find(c => c === 'Fuliza ' + (/essie/.test(low) ? 'Essie' : /henry/.test(low) ? 'Henry' : name(who))) || '';

@@ -127,6 +127,7 @@
     const key = (p.party || '').toUpperCase();
     if (learned[key] && learned[key].type === (p.kind === 'Income' ? 'Income' : 'Expenses')) return learned[key].cat;
     const T = p.kind === 'Income' ? 'Income' : 'Expenses', cats = catsOf(T);
+    if (window.KH) { const hc = KH.catFor(p.party, T); if (hc && cats.includes(hc)) return hc; }   // 37.8: your rules, then what this payee was logged as before
     for (const [re, c] of HINTS) if (re.test(p.party + ' ' + p.how)) { const hit = cats.find(x => x.toLowerCase() === c.toLowerCase()) || cats.find(x => x.toLowerCase().includes(c.toLowerCase().split(' ')[0])); if (hit) return hit; }
     return '';
   }
@@ -168,13 +169,44 @@
   }
 
   /* =====================================================================
-     9. RECEIPTS (kept on this phone)
+     9. RECEIPTS (37.6: kept on this phone and synced through the "Kibubu Receipts" Drive folder)
      ===================================================================== */
   const RC = 'kibubu-receipts';
   const rcIds = () => LS.get('kibubu-rcids', []);
-  async function rcPut(id, dataUrl) { const c = await caches.open(RC); const b = await (await fetch(dataUrl)).blob(); await c.put(new Request('receipt/' + id), new Response(b, { headers: { 'Content-Type': 'image/jpeg' } })); const L = rcIds(); if (!L.includes(id)) { L.push(id); LS.set('kibubu-rcids', L); } }
-  async function rcGet(id) { try { const c = await caches.open(RC); const r = await c.match('receipt/' + id); if (!r) return null; const b = await r.blob(); return await new Promise(res => { const f = new FileReader(); f.onload = () => res(f.result); f.readAsDataURL(b); }); } catch (e) { return null; } }
-  async function rcDel(id) { try { const c = await caches.open(RC); await c.delete('receipt/' + id); } catch (e) {} LS.set('kibubu-rcids', rcIds().filter(x => x !== id)); }
+  async function rcPutLocal(id, dataUrl) { const c = await caches.open(RC); const b = await (await fetch(dataUrl)).blob(); await c.put(new Request('receipt/' + id), new Response(b, { headers: { 'Content-Type': 'image/jpeg' } })); const L = rcIds(); if (!L.includes(id)) { L.push(id); LS.set('kibubu-rcids', L); } }
+  async function rcLocal(id) { try { const c = await caches.open(RC); const r = await c.match('receipt/' + id); if (!r) return null; const b = await r.blob(); return await new Promise(res => { const f = new FileReader(); f.onload = () => res(f.result); f.readAsDataURL(b); }); } catch (e) { return null; } }
+  async function rcDelLocal(id) { try { const c = await caches.open(RC); await c.delete('receipt/' + id); } catch (e) {} LS.set('kibubu-rcids', rcIds().filter(x => x !== id)); }
+  /* sync: a queue of uploads and removals, sent when online; each done one is recorded as the family setting rc:<entry id> */
+  const RCQ = 'kibubu-rcq', rcQ = () => LS.get(RCQ, []);
+  const rcMeta = id => { const x = (S().set || {})['rc:' + id]; let v = x && x.v; if (typeof v === 'string') { try { v = JSON.parse(v); } catch (e) { v = null; } } return v && typeof v === 'object' ? v : null; };
+  const hasRc = id => rcIds().includes(id) || (() => { const m = rcMeta(id); return !!(m && !m.del); })();
+  function rcQueue(id, op) { LS.set(RCQ, rcQ().filter(x => x.id !== id).concat({ id, op })); setTimeout(rcFlush, 50); }
+  let rcBusy = false;
+  async function rcFlush() {
+    const C = window.KibubuGo && KibubuGo.Cloud;
+    if (rcBusy || !navigator.onLine || !S().who || !C || !C.state().configured || !rcQ().length) return;
+    rcBusy = true;
+    try {
+      for (const it of rcQ()) {
+        if (it.op === 'put') {
+          const data = await rcLocal(it.id);
+          if (data) { const r = await C.op('rc_put', { id: it.id, data }); if (!r || !r.ok) break; await K.setSetting('rc:' + it.id, { at: r.at || Date.now(), by: S().who }); }
+        } else {
+          const r = await C.op('rc_del', { id: it.id }); if (!r || !r.ok) break; await K.setSetting('rc:' + it.id, { del: Date.now(), by: S().who });
+        }
+        LS.set(RCQ, rcQ().filter(x => !(x.id === it.id && x.op === it.op)));
+      }
+    } catch (e) {} finally { rcBusy = false; }
+  }
+  setInterval(rcFlush, 30000); addEventListener('online', () => setTimeout(rcFlush, 1500));
+  async function rcPut(id, dataUrl) { await rcPutLocal(id, dataUrl); rcQueue(id, 'put'); }
+  async function rcDel(id) { await rcDelLocal(id); rcQueue(id, 'del'); }
+  async function rcGet(id) {   // this phone first, then the family's Drive folder
+    const here = await rcLocal(id); if (here) return here;
+    const m = rcMeta(id); if (!m || m.del) return null;
+    try { const r = await KibubuGo.Cloud.op('rc_get', { id }); if (r && r.ok && r.data) { await rcPutLocal(id, r.data); return r.data; } } catch (e) {}
+    return null;
+  }
   async function shrink(file, px, q) {
     const url = URL.createObjectURL(file);
     try {
@@ -185,7 +217,23 @@
       return cv.toDataURL('image/jpeg', q);
     } finally { URL.revokeObjectURL(url); }
   }
-  function showReceipt(src) { K.dialog('<h3>Receipt</h3><img src="' + src + '" alt="Receipt" style="width:100%;border-radius:14px"><div class="btns"><button class="btn ghost" id="rv-x">Close</button></div>', c => { $('rv-x').onclick = c; }); }
+  function showReceipt(src, id) {
+    const t = id && K.allTx().find(x => x.id === id), m = id && rcMeta(id);
+    const who = m && m.by && K.PEOPLE[m.by] ? K.PEOPLE[m.by].name : '';
+    const info = t ? '<p style="margin:0 0 10px;color:var(--mute)">' + esc(t.cat) + ' · KES ' + K.fmt(Math.abs(t.amt)) + ' · ' + new Date(t.d + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) + (who ? '<br>Photo added by ' + esc(who) + (m.at ? ' on ' + new Date(m.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '') : '') + '</p>' : '';
+    const name = 'Kibubu receipt ' + (t ? t.d + ' ' + t.cat : '') + '.jpg';
+    K.dialog('<h3>Receipt</h3>' + info + '<div id="rv-box" style="max-height:62vh;overflow:auto;border-radius:14px;background:var(--elev,#0001)"><img id="rv-img" src="' + src + '" alt="Receipt photo" style="width:100%;display:block;cursor:zoom-in"></div><p style="margin:6px 0 0;font-size:12.5px;color:var(--mute)">Tap the photo to zoom in or out.</p><div class="btns"><button class="btn ghost" id="rv-x">Close</button><a class="btn ghost" id="rv-dl" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center" download="' + esc(name) + '" href="' + src + '">Save photo</a>' + (navigator.canShare ? '<button class="btn ghost" id="rv-sh">Share</button>' : '') + '</div>', c => {
+      $('rv-x').onclick = c;
+      $('rv-img').onclick = () => { const z = $('rv-img').style.width === '220%'; $('rv-img').style.width = z ? '100%' : '220%'; $('rv-img').style.cursor = z ? 'zoom-in' : 'zoom-out'; };
+      if ($('rv-sh')) $('rv-sh').onclick = async () => { try { const b = await (await fetch(src)).blob(), f = new File([b], name, { type: 'image/jpeg' }); if (navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: 'Receipt' }); } catch (e) {} };
+    });
+  }
+  async function openReceipt(id) {
+    if (!rcIds().includes(id)) K.toast('Fetching the receipt photo…');
+    const src = await rcGet(id);
+    if (src) showReceipt(src, id); else K.toast(navigator.onLine ? 'The receipt photo has not reached the family folder yet. Try again shortly.' : 'You are offline. The photo is on the phone that took it.');
+  }
+  document.addEventListener('click', e => { const p = e.target.closest('.tx .rc'); if (!p) return; const row = p.closest('.tx[data-id]'); if (!row) return; e.preventDefault(); e.stopPropagation(); openReceipt(row.dataset.id); }, true);
 
   /* ---------- entry sheet additions ---------- */
   let sheetFor = null;
@@ -194,18 +242,24 @@
     $('fx-sheet-top').innerHTML = S().editId ? '' : '<div class="fx-sms"><button id="fx-smsbtn" aria-label="Paste an M-Pesa SMS">📩 SMS</button></div>';
     if ($('fx-smsbtn')) $('fx-smsbtn').onclick = () => smsDialog('');
     const has = D.receipt;
+    if (D.rcLoading) { $('fx-sheet-bottom').innerHTML = '<div class="fx-rc"><span style="color:var(--mute);font-size:13px">Loading the receipt photo…</span></div>'; return; }
     $('fx-sheet-bottom').innerHTML = '<div class="fx-rc">' + (has ? '<img id="fx-rcimg" src="' + has + '" alt="Receipt photo"><button id="fx-rcdel" aria-label="Remove receipt">✕</button>' : '<label class="btn ghost" for="fx-rccam" style="cursor:pointer" aria-label="Take receipt photo" title="Take receipt photo">📷</label><label class="btn ghost" for="fx-rcfile" style="cursor:pointer" aria-label="Receipt from gallery" title="Receipt from gallery">🖼</label>') + '<input id="fx-rccam" type="file" accept="image/*" capture="environment" hidden><input id="fx-rcfile" type="file" accept="image/*" hidden></div>';
-    const pickIn = async e => { const f = e.target.files[0]; e.target.value = ''; S().picking = 0; if (!f) return; try { Dn().receipt = await shrink(f, 1100, .6); Dn().receiptRemoved = false; } catch (err) { K.toast('Could not read that photo. Try again.'); } drawSheetExtras(); };
+    const pickIn = async e => { const f = e.target.files[0]; e.target.value = ''; S().picking = 0; if (!f) return; try { Dn().receipt = await shrink(f, 1100, .6); Dn().receiptRemoved = false; Dn().receiptTouched = true; } catch (err) { K.toast('Could not read that photo. Try again.'); } drawSheetExtras(); };
     ['fx-rccam', 'fx-rcfile'].forEach(i => { $(i).onclick = () => { S().picking = Date.now(); }; $(i).onchange = pickIn; });
-    if ($('fx-rcdel')) $('fx-rcdel').onclick = () => { Dn().receipt = null; Dn().receiptRemoved = true; drawSheetExtras(); };
-    if ($('fx-rcimg')) $('fx-rcimg').onclick = () => showReceipt(Dn().receipt);
+    if ($('fx-rcdel')) $('fx-rcdel').onclick = () => { Dn().receipt = null; Dn().receiptRemoved = true; Dn().receiptTouched = true; drawSheetExtras(); };
+    if ($('fx-rcimg')) $('fx-rcimg').onclick = () => showReceipt(Dn().receipt, S().editId);
   }
   new MutationObserver(async () => {
     if ($('sheet').hidden) { sheetFor = null; return; }
     const key = (S().editId || 'new');
     if (sheetFor === key) return; sheetFor = key;
     const D = S().draft || {};
-    if (S().editId && D.receipt === undefined) D.receipt = await rcGet(S().editId);
+    if (S().editId && D.receipt === undefined) {
+      const id = S().editId, local = await rcLocal(id);
+      if (local) D.receipt = local;
+      else if (hasRc(id)) { D.rcLoading = true; drawSheetExtras(); D.receipt = await rcGet(id); D.rcLoading = false; if (S().editId !== id) return; }
+      else D.receipt = null;
+    }
     drawSheetExtras();
   }).observe($('sheet'), { attributes: true, attributeFilter: ['hidden'] });
 
@@ -498,7 +552,7 @@
   }
   function homeHtml() {
     const al = alerts();
-    const tools = '<div class="fx-tools" role="group" aria-label="Plan tools"><button data-tool="rec"><span>🔁</span>Recurring</button><button data-tool="goals"><span>🎯</span>Goals</button><button data-tool="debts"><span>🧾</span>Bills & debts</button><button data-tool="ch"><span>🏆</span>Challenges</button><button data-tool="report"><span>📊</span>Report</button><button data-tool="sms"><span>📩</span>M-Pesa SMS</button></div>';
+    const tools = '<div class="fx-tools" role="group" aria-label="Plan tools"><button data-tool="rec"><span>🔁</span>Recurring</button><button data-tool="goals"><span>🎯</span>Goals</button><button data-tool="debts"><span>🧾</span>Bills & debts</button><button data-tool="ch"><span>🏆</span>Challenges</button><button data-tool="report"><span>📊</span>Report</button><button data-tool="sms"><span>📩</span>M-Pesa SMS</button><button data-tool="stmt"><span>🧾</span>Statement check</button></div>';
     const alHtml = al.length ? '<div class="fx-card"><h3>Heads up<small>' + al.length + '</small></h3>' + al.map((a, i) => '<div class="fx-al' + (a.bad ? ' bad' : '') + '"><i>' + a.i + '</i><div class="x"><b>' + esc(a.t) + '</b><small>' + esc(a.s) + '</small></div>' + (a.rec ? '<div class="go"><button data-rl="' + i + '">Log</button></div>' : a.debt ? '<div class="go"><button data-dp="' + i + '">Pay</button></div>' : a.report ? '<div class="go"><button data-rp="1">Open</button></div>' : '') + '</div>').join('') + '</div>' : '';
     const ch = challengesHtml(false), gl = (window.KM ? KM.goals() : listOf('goals')).length ? '<div class="fx-card"><h3>Goals<small><button class="linkish" data-tool="goals" style="min-height:auto">Manage</button></small></h3>' + goalsHtml(false) + '</div>' : '';
     return { html: mqHtml() + tools + alHtml + (ch ? '<div class="fx-card"><h3>Challenges</h3>' + ch + '</div>' : '') + mealsHtml(), al, gl };
@@ -561,24 +615,24 @@
     if (tab === 'budget' && $('fx-trends')) $('fx-trends').innerHTML = trendsHtml();
     if (tab === 'savings' && $('fx-goals')) { const g = goalsHtml(false); $('fx-goals').innerHTML = '<div class="fx-card"><h3>Goals<small><button class="linkish" data-tool="goals" style="min-height:auto">' + (g ? 'Manage' : '+ Set a goal') + '</button></small></h3>' + (g || '<p style="margin:0;color:var(--mute)">Give your savings a target and a deadline. Kibubu tells you how much to put away each month.</p>') + '</div>'; }
     if (tab === 'history' && $('fx-hfilter')) { const key = JSON.stringify(HF); if (hfDrawn !== key) { $('fx-hfilter').innerHTML = hfHtml(); bindHf(); hfDrawn = key; } }
-    if (tab === 'me' && $('fx-me') && !$('fx-me').innerHTML) $('fx-me').innerHTML = '<div class="card"><h3>Plan tools</h3><div class="fx-tools" style="padding-bottom:4px"><button data-tool="rec"><span>🔁</span>Recurring</button><button data-tool="goals"><span>🎯</span>Goals</button><button data-tool="debts"><span>🧾</span>Bills & debts</button><button data-tool="ch"><span>🏆</span>Challenges</button><button data-tool="report"><span>📊</span>Report</button><button data-tool="sms"><span>📩</span>M-Pesa SMS</button></div></div>';
-    const ids = new Set(rcIds());
-    document.querySelectorAll('.tx[data-id]').forEach(r => { if (ids.has(r.dataset.id) && !r.querySelector('.rc')) { const b = r.querySelector('.t b'); if (b) b.insertAdjacentHTML('beforeend', '<span class="rc" title="Has a receipt">📎</span>'); } });
+    if (tab === 'me' && $('fx-me') && !$('fx-me').innerHTML) $('fx-me').innerHTML = '<div class="card"><h3>Plan tools</h3><div class="fx-tools" style="padding-bottom:4px"><button data-tool="rec"><span>🔁</span>Recurring</button><button data-tool="goals"><span>🎯</span>Goals</button><button data-tool="debts"><span>🧾</span>Bills & debts</button><button data-tool="ch"><span>🏆</span>Challenges</button><button data-tool="report"><span>📊</span>Report</button><button data-tool="sms"><span>📩</span>M-Pesa SMS</button><button data-tool="stmt"><span>🧾</span>Statement check</button></div></div>';
+    const ids = new Set(rcIds()); Object.keys(S().set || {}).forEach(k => { if (k.startsWith('rc:')) { const id = k.slice(3), m = rcMeta(id); if (m && !m.del) ids.add(id); else if (m && m.del && !rcQ().some(x => x.id === id)) { ids.delete(id); if (rcIds().includes(id)) rcDelLocal(id); } } });
+    document.querySelectorAll('.tx[data-id]').forEach(r => { const o = r.querySelector('.rc'); if (o && !ids.has(r.dataset.id)) o.remove(); if (ids.has(r.dataset.id) && !r.querySelector('.rc')) { const b = r.querySelector('.t b'); if (b) b.insertAdjacentHTML('beforeend', '<span class="rc" role="button" tabindex="0" title="View receipt" aria-label="View receipt" style="cursor:pointer;padding:0 4px">📎</span>'); } });
   }
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-tool]'); if (!b) return;
-    ({ rec: recurringManager, goals: () => window.KM ? KM.open('goals') : goalsManager(), debts: debtsManager, ch: challengesManager, report: () => reportDialog(), calc: () => window.KC && KC.open(), sms: () => { K.openNew({}); setTimeout(() => smsDialog(''), 250); } })[b.dataset.tool]();
+    ({ rec: recurringManager, goals: () => window.KM ? KM.open('goals') : goalsManager(), debts: debtsManager, ch: challengesManager, report: () => reportDialog(), calc: () => window.KC && KC.open(), stmt: () => window.KH && KH.statement(), sms: () => { K.openNew({}); setTimeout(() => smsDialog(''), 250); } })[b.dataset.tool]();
   });
 
   const feeCat = () => catsOf('Expenses').find(c => /transaction charges/i.test(c)) || catsOf('Expenses').find(c => /charge|fee/i.test(c)) || 'Transaction Charges';
   async function afterSave(id, D) {
-    if (D && D.receipt) await rcPut(id, D.receipt); else if (D && D.receiptRemoved) await rcDel(id);
+    if (D && D.receiptTouched) { if (D.receipt) await rcPut(id, D.receipt); else if (D.receiptRemoved) await rcDel(id); }
     if (D && D.smsParty && D.cat) { const L = LS.get('kibubu-smscat', {}); L[D.smsParty] = { type: D.type === 'Income' ? 'Income' : 'Expenses', cat: D.cat, acct: D.acct || '' }; LS.set('kibubu-smscat', L); }
     if (D && D.cat && D.note && !D.smsParty && (D.type === 'Expenses' || D.type === 'Income')) { const k = noteKey(D.note); if (k) { const N = LS.get('kibubu-notecat', {}); N[D.type + '|' + k] = { cat: D.cat, acct: D.acct || '' }; LS.set('kibubu-notecat', N); } }
     if (D && D.smsGrp && id) rememberGroup(id, D);
     if (D && D.smsId) { [].concat(D.smsId).forEach(id => markMq(id, 'logged')); if (mqParsed().length) setTimeout(() => smsReview(), 900); }
     if (D && D.smsFee > 0 && (!S().editId || D.smsMergeOf)) {   // 35.3: the M-Pesa transaction cost is its own expense, taken from the same account
-      await K.addEntry({ type: 'Expenses', cat: feeCat(), amt: String(D.smsFee), d: D.d, acct: D.acct || mpesaAcct(), note: 'Transaction cost' + (D.note ? ' · ' + D.note.replace(/^\d+ × /, '') : '') });
+      await K.addEntry({ type: 'Expenses', cat: feeCat(), amt: String(D.smsFee), d: D.d, acct: D.acct || mpesaAcct(), note: 'Transaction cost' + (D.note ? ' · ' + D.note.replace(/^\d+ × /, '') : D.cat ? ' · ' + D.cat : ''), story: D.feeEst ? 'Estimated M-Pesa fee for ' + id : '' });
       D.smsFeeDone = D.smsFee;
     }
   }
@@ -820,7 +874,15 @@
     data.note = (t.note ? t.note + ' · ' : '') + 'M-Pesa ' + p.code;
     await K.writeTx(t.id, data);
     const leg = K.linkOf(t.id), acct = (leg && leg.cat) || mpesaAcct();
-    if (p.fee > 0 && !tx().some(x => (x.note || '').includes(p.code) && /transaction (cost|charges)/i.test(x.cat + ' ' + (x.note || ''))))
+    const est = tx().find(x => (x.story || '').indexOf('Estimated M-Pesa fee for ' + t.id) === 0);   // 37.8: the fee Kibubu estimated when it was typed
+    if (est) {
+      const el = K.linkOf(est.id);
+      if (p.fee > 0) {
+        const ed = Object.assign({}, est); delete ed.id; delete ed.pending; ed.amt = p.fee; ed.note = 'Transaction cost · ' + (t.note || t.cat) + ' · M-Pesa ' + p.code; ed.story = '';
+        await K.writeTx(est.id, ed);
+        if (el) { const ld = Object.assign({}, el); delete ld.id; delete ld.pending; ld.amt = -p.fee; await K.writeTx(el.id, ld); }
+      } else { await K.removeTx(est.id, 'No transaction cost on the SMS'); if (el) await K.removeTx(el.id, 'No transaction cost on the SMS'); }
+    } else if (p.fee > 0 && !tx().some(x => (x.note || '').includes(p.code) && /transaction (cost|charges)/i.test(x.cat + ' ' + (x.note || ''))))
       await K.addEntry({ type: 'Expenses', cat: feeCat(), amt: String(p.fee), d: t.d, acct, note: 'Transaction cost · ' + (t.note || t.cat) + ' · M-Pesa ' + p.code });
     [].concat(mqIds || []).forEach(id => markMq(id, 'approved'));
     K.toast('Linked to your ' + t.cat + ' entry' + (p.fee > 0 ? ' + KES ' + fmt(p.fee) + ' transaction cost' : '') + ' ✓'); render();
@@ -1182,6 +1244,6 @@
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.download = 'Kibubu tests ' + new Date().toISOString().slice(0, 10) + '.txt'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
     }
   });
-  window.KF = { runDevTests, helperSetup, stkSteps, payNow, matchIntents, intents, intentFor, feeCat, mqNotif, parseAny, parseBank, groupHour, importDialog, intake, intakeMany, splitMpesa, mqIds: () => { try { return mqParsed().flatMap(x => [].concat(x.m.ids || x.m.id)); } catch (e) { return []; } }, mqCount: () => { try { return mqParsed().length; } catch (e) { return 0; } }, histPeriod: () => { const ym = S().month, d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 1); return HF.per === 'month' ? d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : HF.per === 'year' ? 'All of ' + ym.slice(0, 4) : HF.per === 'all' ? 'All time' : (HF.from || '…') + ' to ' + (HF.to || '…'); }, smsReview, sheetOpened() { sheetFor = null; drawSheetExtras(); }, render, histMatch, afterSave, onUnlock, parseMpesa, reconcile, reportText, _test: { occurrences, dueRecurring, chState, goalState, HF } };
+  window.KF = { applySms, guessCat, mpesaAcct, runDevTests, helperSetup, stkSteps, payNow, matchIntents, intents, intentFor, feeCat, mqNotif, parseAny, parseBank, groupHour, importDialog, intake, intakeMany, splitMpesa, mqIds: () => { try { return mqParsed().flatMap(x => [].concat(x.m.ids || x.m.id)); } catch (e) { return []; } }, mqCount: () => { try { return mqParsed().length; } catch (e) { return 0; } }, histPeriod: () => { const ym = S().month, d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 1); return HF.per === 'month' ? d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : HF.per === 'year' ? 'All of ' + ym.slice(0, 4) : HF.per === 'all' ? 'All time' : (HF.from || '…') + ' to ' + (HF.to || '…'); }, smsReview, sheetOpened() { sheetFor = null; drawSheetExtras(); }, render, histMatch, afterSave, onUnlock, parseMpesa, reconcile, reportText, _test: { occurrences, dueRecurring, chState, goalState, HF } };
   if (S().who) render();
 })();

@@ -40,7 +40,7 @@ function doGet(e) {
   const vals = n > 1 ? sh.getRange(2, 1, n - 1, HEAD.length).getValues() : [];
   const day = v => v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy-MM-dd') : String(v).slice(0, 10);
   const q = v => { const s = String(v == null ? '' : v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-  const rows = vals.filter(r => r[C.id] && !r[C.del] && r[C.date] !== '')
+  const rows = vals.filter(r => r[C.id] && !r[C.del] && r[C.date] !== '' && !/^(recon\b|balance correction\b)/i.test(String(r[C.note] || '').trim()))   // 37.8: balance corrections stay out of the workbook
     .map(r => ({ d: day(r[C.date]), at: r[C.at] instanceof Date ? r[C.at].getTime() : 0, r: r }))
     .sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : a.at - b.at)
     .map(x => [x.d, x.r[C.type], x.r[C.cat], Number(x.r[C.amt]) || 0, x.r[C.details], 'k:' + x.r[C.id] + '|' + String(x.r[C.by]).toLowerCase() + '|' + x.at].map(q).join(','));
@@ -63,6 +63,10 @@ function doPost(e) {
   if (req.op === 'health') return out(me ? (me.who === 'henry' ? health_(me) : { ok: false, error: 'henry only' }) : { ok: false, error: 'device' });
   if (req.op === 'backup_now') { if (!me || me.who !== 'henry') return out({ ok: false, error: 'henry only' }); try { return out({ ok: true, name: kibubuBackup() }); } catch (x) { return out({ ok: false, error: 'backup', detail: String(x && x.message || x).slice(0, 160) }); } }
   if (req.op === 'sms_token') { if (!me) return out({ ok: false, error: 'device' }); return out({ ok: true, token: smsToken_(me.who, !!req.fresh) }); }
+  if (req.op === 'rc_put' || req.op === 'rc_get' || req.op === 'rc_del') {   // 37.6: receipt photos live in the "Kibubu Receipts" Drive folder
+    if (!me) return out({ ok: false, error: 'device' });
+    try { return out(receipt_(req, me)); } catch (x) { return out({ ok: false, error: 'receipt', detail: String(x && x.message || x).slice(0, 160) }); }
+  }
   if (req.op === 'push_key') return out({ ok: true, key: vapid_().pub });
   if (req.op === 'push_sub') { if (!me) return out({ ok: false, error: 'device' }); me.sh.getRange(me.row, D.ep + 1).setValue(String((req.sub || {}).endpoint || '').slice(0, 1000)); return out({ ok: true }); }
   if (req.op === 'inbox') {
@@ -154,6 +158,30 @@ function settings_(incoming, since, viewer) {
     if (m && viewer && m[1] !== viewer) { try { const v = JSON.parse(o.v); if (v && v.priv) o.v = JSON.stringify({ at: v.at, priv: true, hidden: true, del: v.del || 0 }); } catch (e) {} }
     return o;
   });
+}
+/* 37.6: receipt photos. One JPEG per entry, named <entry id>.jpg, only inside the Kibubu Receipts folder,
+   so these calls can never read or remove any other file in the Drive. */
+function rcFolder_() { const it = DriveApp.getFoldersByName('Kibubu Receipts'); return it.hasNext() ? it.next() : DriveApp.createFolder('Kibubu Receipts'); }
+function receipt_(req, me) {
+  const id = String(req.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60); if (!id) return { ok: false, error: 'id' };
+  const folder = rcFolder_(), name = id + '.jpg';
+  const find = () => { const it = folder.getFilesByName(name); while (it.hasNext()) { const f = it.next(); if (!f.isTrashed()) return f; } return null; };
+  if (req.op === 'rc_put') {
+    const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(req.data || ''));
+    if (!m) return { ok: false, error: 'image' };
+    if (m[2].length > 4000000) return { ok: false, error: 'too big' };
+    const old = find(); if (old) old.setTrashed(true);
+    const f = folder.createFile(Utilities.newBlob(Utilities.base64Decode(m[2]), 'image/' + m[1], name));
+    f.setDescription('Kibubu receipt · ' + me.who + ' · ' + Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'));
+    return { ok: true, at: Date.now() };
+  }
+  if (req.op === 'rc_get') {
+    const f = find(); if (!f) return { ok: false, error: 'none' };
+    const b = f.getBlob();
+    return { ok: true, data: 'data:' + (b.getContentType() || 'image/jpeg') + ';base64,' + Utilities.base64Encode(b.getBytes()) };
+  }
+  const f = find(); if (f) f.setTrashed(true);
+  return { ok: true };
 }
 /* 37.5: one person's journal notes, read from the settings sheet (for the evening check-in and the weekly review). */
 function journal_(who) {

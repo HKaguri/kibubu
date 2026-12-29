@@ -222,7 +222,8 @@ html.desk #setup .body{margin:0!important;max-width:none!important}
     ['recur', 'Recurring', () => tool('rec')],
     ['bills', 'Bills & debts', () => tool('debts')],
     ['trophy', 'Challenges', () => tool('ch')],
-    ['report', 'Report', () => tool('report')]
+    ['report', 'Report', () => tool('report')],
+    ['report', 'Statement check', () => tool('stmt')]
   ];
   const side = document.createElement('aside');
   side.id = 'dside'; side.setAttribute('aria-label', 'Kibubu');
