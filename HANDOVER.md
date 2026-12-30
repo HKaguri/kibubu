@@ -674,3 +674,6 @@ Audit fixes approved by Henry on 26 Dec:
 
 ## 38.2
 - Narration in English only, rewritten lines; picks the most natural-sounding English voice on the phone (network/neural voices first, en-KE preferred). Music now off by default.
+
+## 38.3
+- Credit Bank statements (393, 477) loaded 2023–2025 as mcb#####stmt3012. New accounts Credit Bank 393, Credit Bank 477, CBL Chama (owner Henry). New categories: Welfare; Credit Bank Salary, Refunds, Chama dividends, Loans repaid to me.
