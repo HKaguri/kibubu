@@ -666,3 +666,8 @@ Audit fixes approved by Henry on 26 Dec:
 - Essie: her entries only. Henry: Me (his entries plus the workbook history) or Family.
 - Share builds a 1080x1920 PNG on a canvas and uses the share sheet, or downloads it.
 - Home card 15 Dec to 31 Jan (dismiss per person per year); always under More › Understand. Back button closes it.
+
+## 38.1 — sound for Year in Kibubu
+- Music: an original benga-style loop (D–G–A–G, 128 bpm) made live with Web Audio; no audio files. Quieter while the narrator speaks. Stops when the story closes or the app goes to the background.
+- Narration: speechSynthesis reads each card's line. Swahili/Sheng line when the phone has a Swahili voice (sw), otherwise an English line, preferring an en-KE voice.
+- Music and narration each have an on/off button at the top, remembered per person.
