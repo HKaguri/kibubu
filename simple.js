@@ -32,6 +32,7 @@
     dev: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/>',
     more: '<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
+    year: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/><path d="M10 14l1.5 1.5L15 12"/>',
     star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>'
   };
   const svg = (k, cls) => '<svg viewBox="0 0 24 24" aria-hidden="true"' + (cls ? ' class="' + cls + '"' : '') + '>' + I[k] + '</svg>';
@@ -53,6 +54,7 @@
     ['report', 'Reports', 'Understand', '#7b61ff', () => tool('report')],
     ['journal', 'Money journal', 'Understand', '#7b61ff', () => window.KJ && KJ.open()],
     ['assistant', 'Ask Kibubu', 'Understand', '#d6336c', () => window.KA && KA.open()],
+    ['year', 'Year in Kibubu', 'Understand', '#1f9d74', () => window.KY && KY.open()],
     ['ch', 'Challenges', 'Understand', '#d98a14', () => tool('ch')],
     ['looks', 'Look & theme', 'Me', '#d6336c', () => setp('theme')],
     ['pin', 'PIN & lock', 'Me', '#6b7280', () => setp('pin')],

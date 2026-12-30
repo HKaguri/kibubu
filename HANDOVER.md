@@ -659,3 +659,10 @@ Audit fixes approved by Henry on 26 Dec:
 - More screen (#morep) lists every feature in four groups, with Simple/Full switch and star pins. Health & tests only for Henry.
 - Settings › Home layout opens More. Back button closes More. Desktop layout (html.desk) is never simple.
 - Code.gs (37.9): the workbook CSV feed now sends balance corrections as Type "Correction" (was: left out). Workbook v13 adds them to balances only.
+
+## 38.0 — Year in Kibubu
+- New file year.js (window.KY). Story of a year from allTx() + hist.json, corrections left out, linked rows left out except for savings growth.
+- Cards: intro (year chips), money out, money in, weekly rhythm, biggest day, savings, cost of money (Transaction Charges, Fuliza, Loan interest), habits, summary with a title. Fewer than 3 entries in a year gives one "not enough yet" card.
+- Essie: her entries only. Henry: Me (his entries plus the workbook history) or Family.
+- Share builds a 1080x1920 PNG on a canvas and uses the share sheet, or downloads it.
+- Home card 15 Dec to 31 Jan (dismiss per person per year); always under More › Understand. Back button closes it.

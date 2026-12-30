@@ -34,7 +34,7 @@
 
   /* ---------- 2. categories: your rules, then past choices ---------- */
   const RULES = [[/pharm|chemist|dispensing/i, 'Medication'], [/\bpronto\b|pork city/i, 'Treat Eating Out'], [/butch|buchery|supermarket|chokamatt|naivas|leestar|quickmart|carrefour/i, 'Supermarket Shopping'],
-    [/sport ?pesa|betika|odibet|mozzart|sportybet|1xbet|betway|shabiki|betin\b|kwikbet|helabet/i, 'Gambling'], [/\bkplc\b/i, 'Electricity'], [/tingg|direct pay/i, 'Wifi']];
+    [/sport ?pesa|betika|odibet|mozzart|sportybet|1xbet|betway|shabiki|betin\b|kwikbet|helabet/i, 'Gambling'], [/\bkplc\b/i, 'Electricity'], [/tingg|direct pay/i, 'Wifi'], [/kiambu county|county gov|parking|ananas mall/i, 'Parking'], [/lexo energy|shell |rubis|totalenergies|service station|petrol/i, 'Fuel Purchase'], [/chania farm|feeds|agrovet/i, 'Animal Feeds']];
   let hc = { n: -1, map: null };
   const norm = s => String(s || '').toLowerCase().replace(/^(\d+ payments? · |\d+ × |fare\? · |from |sent to |paid: [^·]+· )/g, '').replace(/\s+\d+$/, '').replace(/[^a-z0-9 &'-]/g, ' ').replace(/\s+/g, ' ').trim();
   function histMap() {
