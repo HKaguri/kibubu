@@ -40,10 +40,12 @@ function doGet(e) {
   const vals = n > 1 ? sh.getRange(2, 1, n - 1, HEAD.length).getValues() : [];
   const day = v => v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy-MM-dd') : String(v).slice(0, 10);
   const q = v => { const s = String(v == null ? '' : v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-  const rows = vals.filter(r => r[C.id] && !r[C.del] && r[C.date] !== '' && !/^(recon\b|balance correction\b)/i.test(String(r[C.note] || '').trim()))   // 37.8: balance corrections stay out of the workbook
+  const isCorr = r => /^(recon\b|balance correction\b)/i.test(String(r[C.note] || '').trim());
+  const rows = vals.filter(r => r[C.id] && !r[C.del] && r[C.date] !== '')
     .map(r => ({ d: day(r[C.date]), at: r[C.at] instanceof Date ? r[C.at].getTime() : 0, r: r }))
     .sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : a.at - b.at)
-    .map(x => [x.d, x.r[C.type], x.r[C.cat], Number(x.r[C.amt]) || 0, x.r[C.details], 'k:' + x.r[C.id] + '|' + String(x.r[C.by]).toLowerCase() + '|' + x.at].map(q).join(','));
+    // 37.9: balance corrections go to the workbook as Type "Correction": they count in account balances, never in income, spending or savings
+    .map(x => [x.d, isCorr(x.r) ? 'Correction' : x.r[C.type], x.r[C.cat], Number(x.r[C.amt]) || 0, x.r[C.details], 'k:' + x.r[C.id] + '|' + String(x.r[C.by]).toLowerCase() + '|' + x.at].map(q).join(','));
   return ContentService.createTextOutput(['Date,Type,Category,Amount,Details,Ref'].concat(rows).join('\r\n')).setMimeType(ContentService.MimeType.CSV);
 }
 

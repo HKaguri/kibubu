@@ -652,3 +652,10 @@ Audit fixes approved by Henry on 26 Dec:
 - **Bug fixed:** adding (or removing) only a receipt photo on an entry that was already logged showed "No changes" and threw the photo away. Now it saves straight away, with no edit confirmation, because no money changed.
 - **Sync:** photos are still kept on the phone that took them, and are now also uploaded to a **Kibubu Receipts** folder in the family Google Drive (Code.gs `rc_put`, `rc_get`, `rc_del`; one `<entry id>.jpg` per entry, only inside that folder). Each upload or removal is recorded as the family setting `rc:<entry id>` = {at, by} or {del}. Offline uploads wait in a queue (`kibubu-rcq`) and go out when back online.
 - **Review:** every entry with a receipt shows 📎 on all devices; tapping 📎 opens the photo with the entry, who added it and when, tap-to-zoom, Save photo and Share. Opening the entry also shows the photo, fetched from Drive if this device does not have it.
+
+## 37.9 — Simple Home
+- New file simple.js (window.KU). Per-person setting `home:<who>` = {mode:'simple'|'full', pins:[up to 4 ids]}. Defaults: Essie simple, Henry full.
+- Simple adds `html[data-home=simple]`: hides stats, who-spent, quick add, plan-tool strip, challenges/meals/journal/AI cards, savings bubble and edge tab; shows a big Add button, four shortcut tiles, max 3 alerts, 4 latest entries; Savings tab swaps for More.
+- More screen (#morep) lists every feature in four groups, with Simple/Full switch and star pins. Health & tests only for Henry.
+- Settings › Home layout opens More. Back button closes More. Desktop layout (html.desk) is never simple.
+- Code.gs (37.9): the workbook CSV feed now sends balance corrections as Type "Correction" (was: left out). Workbook v13 adds them to balances only.
