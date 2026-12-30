@@ -671,3 +671,6 @@ Audit fixes approved by Henry on 26 Dec:
 - Music: an original benga-style loop (D–G–A–G, 128 bpm) made live with Web Audio; no audio files. Quieter while the narrator speaks. Stops when the story closes or the app goes to the background.
 - Narration: speechSynthesis reads each card's line. Swahili/Sheng line when the phone has a Swahili voice (sw), otherwise an English line, preferring an en-KE voice.
 - Music and narration each have an on/off button at the top, remembered per person.
+
+## 38.2
+- Narration in English only, rewritten lines; picks the most natural-sounding English voice on the phone (network/neural voices first, en-KE preferred). Music now off by default.

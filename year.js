@@ -66,7 +66,7 @@
     if (ex.length + inc.length < 3) {
       C.push({ pal: 'dark', kick: 'Year in Kibubu', title: (scope === 'family' ? 'The family\u2019s' : who + '\u2019s') + ' ' + year, big: '', intro: true,
         lines: [['Not enough entries yet', ''], ['Log what you spend and receive, and your story builds itself', '']], empty: true,
-        say: ['Sasa ' + who + '! Mwaka huu bado entries ni chache. Andika matumizi yako, na story yako itajijenga.', 'Not enough entries for this year yet. Log what you spend, and your story builds itself.'] });
+        say: 'Not enough entries for this year yet. Log what you spend, and your story builds itself.' });
       return C;
     }
     C.push({ pal: 'dark', kick: 'Year in Kibubu', title: (scope === 'family' ? 'The family\u2019s' : who + '\u2019s') + ' ' + year, big: '', lines: [[fmt(L.length) + ' entries', ''], ['Tap the right side to go on', '']], intro: true });
@@ -98,16 +98,19 @@
     /* narration, Kenyan style: Swahili and Sheng with English where people mix it in; an English line for phones without a Swahili voice */
     const nm = scope === 'family' ? 'familia' : who, n = x => Math.round(x).toString();
     const PERS = { 'The builder': 'mjenzi', 'The provider': 'mlezi wa boma', 'Always on the move': 'mtu wa safari', 'The comeback year': 'mwaka wa comeback', 'Steady hands': 'mkono imara' };
+    const oneIn = p => p >= 40 ? 'almost half of every shilling' : p >= 30 ? 'about 1 in 3 shillings' : p >= 22 ? 'about 1 in 4 shillings' : p >= 17 ? 'almost 1 in 5 shillings' : p + ' percent of your spending';
+    const topDay = top ? new Date(top[0] + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) : '';
+    const N = x => fmt(x);
     const SAY = {
-      'Year in Kibubu': ['Sasa ' + nm + '! Karibu kwa mwaka wako wa ' + year + ' ndani ya Kibubu. Twende pamoja!', 'Hey ' + nm + '! Welcome to your ' + year + ' in Kibubu. Let\u2019s go!'],
-      'Money out': cats[0] ? ['Pesa ilitoka shilingi ' + n(out) + '. Nambari moja ni ' + cats[0][0] + ', asilimia ' + pct(cats[0][1], out) + ' ya yote.', 'Money out: ' + n(out) + ' shillings. Number one was ' + cats[0][0] + ', ' + pct(cats[0][1], out) + ' percent of it all.'] : null,
-      'Money in': src[0] ? ['Pesa iliingia shilingi ' + n(inn) + '. Mostly kutoka ' + src[0][0] + '. Baraka!', 'Money in: ' + n(inn) + ' shillings, mostly from ' + src[0][0] + '.'] : null,
-      'Weekly rhythm': ['Siku yako ya matumizi ni ' + SIKU[peak] + '. Asilimia ' + pct(wd[peak], out) + ' ya pesa yote ilitumika ' + SIKU[peak] + '.', DAYS[peak] + ' led your week, with ' + pct(wd[peak], out) + ' percent of all you spent.'],
-      'Biggest spending day': top ? ['Siku ulitumia zaidi: shilingi ' + n(top[1]) + ' kwa siku moja. Hiyo siku ilikuwa heavy!', 'Your biggest day: ' + n(top[1]) + ' shillings in one day. That was a heavy one!'] : null,
-      'Savings': saved >= 0 ? ['Akiba yako iliongezeka shilingi ' + n(saved) + '. Pole pole ndio mwendo!', 'Your savings grew by ' + n(saved) + ' shillings. Slowly but surely!'] : ['Ulitoa kwa akiba shilingi ' + n(-saved) + '. Hakuna noma, tunajenga tena.', 'You drew ' + n(-saved) + ' shillings from savings. No problem, we build again.'],
-      'Cost of money': ['Pesa yenyewe ilikugharimu shilingi ' + n(costT) + ': charges, Fuliza na riba. Mwaka ujao, tupunguze hizo.', 'Money itself cost you ' + n(costT) + ' shillings in charges, Fuliza and interest. Next year, let\u2019s cut that down.'],
-      'Habits': ['Uliandika entries ' + n(L.length) + '. Streak yako ndefu ni siku ' + streak + ' mfululizo. Respect!', 'You logged ' + n(L.length) + ' entries. Your longest streak was ' + streak + ' days in a row. Respect!'],
-      'That\u2019s your year': ['Mwaka wako kwa kifupi: ' + (PERS[persona[0]] || persona[0]) + '. Asante kwa kuwa na Kibubu. Heri ya mwaka mpya!', 'Your year in a word: ' + persona[0] + '. Thank you for keeping Kibubu. Happy new year!']
+      'Year in Kibubu': (scope === 'family' ? 'Family! ' : who + '! ') + 'This is your ' + year + ', the Kibubu way. Sit back, let\u2019s see where the money went.',
+      'Money out': cats[0] ? N(out) + ' shillings left your pocket this year. ' + cats[0][0] + ' took the biggest bite, ' + pct(cats[0][1], out) + ' percent. Ouch.' : null,
+      'Money in': src[0] ? 'And ' + N(inn) + ' shillings came in. Most of it from ' + src[0][0] + '. We love to see it.' : null,
+      'Weekly rhythm': DAYS[peak] + ' was your big day. ' + oneIn(pct(wd[peak], out)).replace(/^./, c => c.toUpperCase()) + ' went out on a ' + DAYS[peak] + '. ' + (peak === 6 || peak === 0 ? 'Weekend vibes, huh?' : peak === 1 ? 'Monday, and already spending!' : 'Interesting choice.'),
+      'Biggest spending day': top ? topDay + '. ' + N(top[1]) + ' shillings, in one single day. ' + (topItems[0] ? 'Mostly ' + topItems[0][0] + '. ' : '') + 'That day hit different.' : null,
+      'Savings': saved >= 0 ? 'Your savings grew by ' + N(saved) + ' shillings. Quietly building. Respect.' : 'You dipped ' + N(-saved) + ' shillings from savings. It happens. Refill mode starts now.',
+      'Cost of money': 'Charges, Fuliza and loan interest cost you ' + N(costT) + ' shillings. That\u2019s money paying for money. Let\u2019s starve them in ' + (year + 1) + '.',
+      'Habits': N(L.length) + ' entries logged. Your longest streak, ' + streak + ' days straight. ' + (streak >= 30 ? 'Discipline!' : 'Every entry counts.'),
+      'That\u2019s your year': 'So, your ' + year + ' in a few words: ' + persona[0] + '. Thanks for keeping Kibubu. Happy new year' + (scope === 'family' ? ', family!' : ', ' + who + '!')
     };
     C.forEach(c => { if (SAY[c.kick]) c.say = SAY[c.kick]; });
     return C;
@@ -155,7 +158,7 @@
 
   /* ------------------------------------------------------------------ sound: an original benga-style loop made on the phone, and spoken narration */
   const prefKey = k => 'kibubu-yr-' + k + '-' + ((S() && S().who) || '');
-  const getPref = k => { try { return localStorage.getItem(prefKey(k)) !== '0'; } catch (e) { return true; } };
+  const getPref = k => { try { const v = localStorage.getItem(prefKey(k)); return v == null ? k !== 'music' : v === '1'; } catch (e) { return k !== 'music'; } };
   const setPref = (k, v) => { try { localStorage.setItem(prefKey(k), v ? '1' : '0'); } catch (e) {} };
   const M = { ctx: null, master: null, timer: null, next: 0, step: 0, on: false, noise: null };
   const BPM = 128, SIX = 60 / BPM / 4;
@@ -213,12 +216,12 @@
     try { M.master.gain.setTargetAtTime(0.0001, M.ctx.currentTime, 0.15); setTimeout(() => { if (!M.on && M.ctx) M.ctx.suspend(); }, 600); } catch (e) {}
   }
   const duck = on => { try { if (M.on) M.master.gain.setTargetAtTime(on ? 0.07 : 0.22, M.ctx.currentTime, 0.25); } catch (e) {} };
-  let talking = false, swVoice, enVoice, voicesReady = false;
+  let talking = false, enVoice, voicesReady = false;
   function pickVoices() {
-    const vs = (window.speechSynthesis && speechSynthesis.getVoices()) || []; if (!vs.length) return;
-    swVoice = vs.find(v => /^sw/i.test(v.lang)) || null;
-    enVoice = vs.find(v => /en[-_]KE/i.test(v.lang)) || vs.find(v => /en[-_](NG|ZA|GB|IN)/i.test(v.lang)) || vs.find(v => /^en/i.test(v.lang)) || null;
-    voicesReady = true;
+    const vs = ((window.speechSynthesis && speechSynthesis.getVoices()) || []).filter(v => /^en/i.test(v.lang)); if (!vs.length) return;
+    const score = v => (/natural|neural|online|enhanced|premium|wavenet/i.test(v.name) ? 8 : 0) + (v.localService === false ? 4 : 0) + (/google/i.test(v.name) ? 3 : 0)
+      + (/en[-_]KE/i.test(v.lang) ? 3 : /en[-_](GB|US)/i.test(v.lang) ? 2 : 0) + (/female|samantha|serena|libby|sonia|aria|jenny/i.test(v.name) ? 1 : 0);
+    enVoice = vs.slice().sort((x, y) => score(y) - score(x))[0]; voicesReady = true;
   }
   if (window.speechSynthesis) { pickVoices(); speechSynthesis.onvoiceschanged = pickVoices; }
   function speak(c) {
@@ -226,9 +229,9 @@
     speechSynthesis.cancel(); talking = false; duck(false);
     if (!c || !c.say || !getPref('voice')) return;
     if (!voicesReady) pickVoices();
-    const u = new SpeechSynthesisUtterance(swVoice ? c.say[0] : c.say[1]);
-    if (swVoice) { u.voice = swVoice; u.lang = swVoice.lang; } else if (enVoice) { u.voice = enVoice; u.lang = enVoice.lang; } else u.lang = 'en-GB';
-    u.rate = 0.98; u.pitch = 1.02;
+    const u = new SpeechSynthesisUtterance(c.say);
+    if (enVoice) { u.voice = enVoice; u.lang = enVoice.lang; } else u.lang = 'en-GB';
+    u.rate = 1.05; u.pitch = 1;
     u.onstart = () => { talking = true; duck(true); }; u.onend = u.onerror = () => { talking = false; duck(false); };
     setTimeout(() => { if (P && !P.hidden && cards[idx] === c) speechSynthesis.speak(u); }, 350);
   }
