@@ -677,3 +677,9 @@ Audit fixes approved by Henry on 26 Dec:
 
 ## 38.3
 - Credit Bank statements (393, 477) loaded 2023–2025 as mcb#####stmt3012. New accounts Credit Bank 393, Credit Bank 477, CBL Chama (owner Henry). New categories: Welfare; Credit Bank Salary, Refunds, Chama dividends, Loans repaid to me.
+
+## 38.4 (1 Jan 2027)
+- New savings account Absa Essie (owner essie), in appdata.json cats.Savings and owners.
+- Sheet: Waanzilishi Capital (mwzloss3112) and Caritas MFB (mcarloss3112) written off as Expenses > Lost money on 31 Dec 2026; both now 0.
+- Sheet: Essie Thika Sams salary 30 Dec 2026, 15,000 into Absa Essie (mess3012sal), EFT charge 232 (mess3012eft).
+- Workbook v13f: Absa Essie row at Budget Planning 70 and Savings 86.
